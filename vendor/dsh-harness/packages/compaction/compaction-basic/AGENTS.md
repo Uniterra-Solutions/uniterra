@@ -58,12 +58,12 @@ flowchart TD
 
   S(["agent/pre-step"])
   A0 -- "armed" --> S
-  P1{"measurement.totalTokens &lt; spec.thresholdTokens<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:342"}
+  P1{"measurement.totalTokens < spec.thresholdTokens<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:342"}
   S --> P1
   P1 -- "yes" --> B03["B03 under-threshold step leaves context alone"]
   P1 -- "no" --> P2{"prune !== undefined<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:346"}
   P2 -- "yes" --> B04["B04 tool-result prune before summarization"]
-  P2 -- "no" --> P5{"attempt &lt;= spec.compactionRetries<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:353"}
+  P2 -- "no" --> P5{"attempt <= spec.compactionRetries<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:353"}
   P5 -- "no" --> B05["B05 attempt budget exhausted"]
   P5 -- "yes" --> N1["compacted; step proceeds"]
   S -- "compaction threw" --> P6{"catch (error: unknown)<br/>vendor/dsh-harness/packages/compaction/compaction-basic/src/index.ts:165"}

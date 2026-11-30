@@ -72,7 +72,7 @@ flowchart TD
   E4(["locale/change — controller.setLocale(state.active)"])
   P1{"Schema.natural().min(1).max(2_147_483_647).default(600_000)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/config.ts:11"}
   P2{"page[NOTIFICATIONS_CONFIG_GLOBAL] ?? {}<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/index.ts:19"}
-  P3{"state.view?.status === 'credential-stored' &amp;&amp; !state.failed<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/index.ts:45"}
+  P3{"state.view?.status === 'credential-stored' && !state.failed<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/index.ts:45"}
   P4{"reset<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/index.ts:47"}
   P5{"scope === undefined<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:222"}
   P6{"value === locale<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:226"}
@@ -114,13 +114,13 @@ flowchart TD
   P9{"poll !== pollAtRead<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:173"}
   P10{"batch !== null<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:174"}
   P11{"requestedLocale !== locale<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:176"}
-  P12{"foreground !== undefined &amp;&amp; reported.has(foreground.id)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:132"}
-  P13{"retained !== undefined &amp;&amp; !expired(retained.displayUntil, at)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:137"}
-  P14{"!Number.isNaN(expires) &amp;&amp; expires <= at<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:96"}
-  P15{"notices.length === current.length &amp;&amp; notices.every(...)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:114"}
-  P16{"scopeAtCall === undefined &#124;&#124; current.length === 0<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:145"}
-  P17{"scope !== scopeAtCall &#124;&#124; generation !== contentGeneration<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:149"}
-  P18{"response.status === 'fulfilled' &amp;&amp; response.value !== null<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:151"}
+  P12{"foreground !== undefined && reported.has(foreground.id)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:132"}
+  P13{"retained !== undefined && !expired(retained.displayUntil, at)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:137"}
+  P14{"!Number.isNaN(expires) && expires <= at<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:96"}
+  P15{"notices.length === current.length && notices.every(...)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:114"}
+  P16{"scopeAtCall === undefined || current.length === 0<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:145"}
+  P17{"scope !== scopeAtCall || generation !== contentGeneration<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:149"}
+  P18{"response.status === 'fulfilled' && response.value !== null<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:151"}
   B10["B10 read failed: cards kept, retry next poll"]
   B11["B11 superseded reply: no publish, no reschedule"]
   B12["B12 no batch: nothing published, previous delay"]
@@ -172,15 +172,15 @@ flowchart TD
   E9(["close gesture — close icon or dismiss action"])
   E10(["action button click on the foreground card"])
   P19{"current[0]?.id !== id<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:238"}
-  P20{"(event === 'displayed' &amp;&amp; reported.has(id))<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:196"}
+  P20{"(event === 'displayed' && reported.has(id))<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:196"}
   P21{"event dispatch — shown / ctaClicked / dismiss"}
   P22{"options.reportEvent rejects — catch (_error)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notification-controller.ts:199"}
   P23{"active<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:29"}
   P24{"live(notice.displayUntil)<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:90"}
   P25{"typeof requestAnimationFrame !== 'function'<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:55"}
-  P26{"intersecting &amp;&amp; document.visibilityState !== 'hidden' &amp;&amp; !element.closest('[hidden], [inert]')<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:119"}
+  P26{"intersecting && document.visibilityState !== 'hidden' && !element.closest('[hidden], [inert]')<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:119"}
   P27{"action.target.type !== 'dismiss'<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/AccountNotifications.tsx:163"}
-  P28{"typeof card.animate !== 'function' &#124;&#124; getComputedStyle(card).transitionDuration === '0s'<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notice-transition.ts:10"}
+  P28{"typeof card.animate !== 'function' || getComputedStyle(card).transitionDuration === '0s'<br/>vendor/dsh-harness/packages/client/ui-account-notifications/src/client/notice-transition.ts:10"}
   B23["B23 non-foreground interaction ignored"]
   B24["B24 duplicate displayed suppressed"]
   B25["B25 displayed reported once"]

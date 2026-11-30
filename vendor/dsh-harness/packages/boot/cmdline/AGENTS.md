@@ -54,7 +54,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  E2(["dsh --profile &lt;name&gt; &lt;app flags&gt;"])
+  E2(["dsh --profile <name> <app flags>"])
   P2{"args === undefined || exit === undefined<br/>vendor/dsh-harness/packages/boot/cmdline/src/index.ts:170"}
   P3{"!hasAction(program)<br/>vendor/dsh-harness/packages/boot/cmdline/src/index.ts:173"}
   P4{"!isCommanderError(error)<br/>vendor/dsh-harness/packages/boot/cmdline/src/index.ts:183"}

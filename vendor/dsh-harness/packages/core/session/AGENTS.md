@@ -96,7 +96,7 @@ flowchart TD
   P12{"if (live !== source)<br/>vendor/dsh-harness/packages/core/session/src/index.ts:1548"}
   B12["B12 non-live fork source"]
 
-  P13{"if (openTurn === null &#124;&#124; last === undefined) return []<br/>vendor/dsh-harness/packages/core/session/src/repair.ts:83"}
+  P13{"if (openTurn === null || last === undefined) return []<br/>vendor/dsh-harness/packages/core/session/src/repair.ts:83"}
   B13["B13 balanced log repair"]
   P14{"if (failure !== undefined)<br/>vendor/dsh-harness/packages/core/session/src/index.ts:1437"}
   B14["B14 flush outcome"]

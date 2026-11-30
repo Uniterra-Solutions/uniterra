@@ -64,14 +64,14 @@ Excluded, because the caller cannot tell them apart from a diagnostic or a guard
 ```mermaid
 flowchart TD
   E1(["dsh --profile web [--host H] [--port P] [--tls-cert C --tls-key K] [--public-url U]"])
-  P1{"options.host !== undefined &amp;&amp; isWildcardHost(options.host)<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:95"}
-  P2{"options.port !== undefined &amp;&amp; !/^\d+$/.test(options.port)<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:98"}
-  P3{"options.tlsCert !== undefined &amp;&amp; options.tlsKey !== undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:102"}
-  P4{"options.tlsCert !== undefined &#124;&#124; options.tlsKey !== undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:104"}
+  P1{"options.host !== undefined && isWildcardHost(options.host)<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:95"}
+  P2{"options.port !== undefined && !/^\d+$/.test(options.port)<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:98"}
+  P3{"options.tlsCert !== undefined && options.tlsKey !== undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:102"}
+  P4{"options.tlsCert !== undefined || options.tlsKey !== undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:104"}
   P5{"options.publicUrl !== undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/startup.ts:107"}
   P6{"if (/[\u0000-\u0020\u007f]/u.test(value))<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:17"}
   P7{"if (!/^https?:\/\//iu.test(value))<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:20"}
-  P8{"if (value.includes('?') &#124;&#124; value.includes('#'))<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:23"}
+  P8{"if (value.includes('?') || value.includes('#'))<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:23"}
   P9{"if (authority === '')<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:29"}
   P10{"if (authority.includes('@'))<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:32"}
   P11{"if (url === null)<br/>vendor/dsh-harness/packages/bundle/web-app/src/public-url.ts:36"}
@@ -120,15 +120,15 @@ flowchart TD
 ```mermaid
 flowchart TD
   E2(["dsh --profile web mounts row web-runtime (@deepseek-ai/dsh-web-app)"])
-  P1{"publicUrl === undefined &amp;&amp; bindUrlHost(boundHost) === undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:191"}
+  P1{"publicUrl === undefined && bindUrlHost(boundHost) === undefined<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:191"}
   P2{"publicUrl ?? ctx.webServer.getOrigin()<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:204"}
   P3{"if (config.surfaceContext)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:207"}
-  P4{"if (config.printUrl &#124;&#124; handoffBrowser)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:218"}
+  P4{"if (config.printUrl || handoffBrowser)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:218"}
   P5{"if (settled === undefined)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:245"}
-  P6{"&#125;).catch(() =&gt; &#123; — settlement rejects or audit throws<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:255"}
-  P7{"if (connectionCtx.get('webServer') !== undefined &amp;&amp; connectionCtx.get('connection') !== undefined)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:253"}
+  P6{"&#125;).catch(() => &#123; — settlement rejects or audit throws<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:255"}
+  P7{"if (connectionCtx.get('webServer') !== undefined && connectionCtx.get('connection') !== undefined)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:253"}
   P8{"if (config.printUrl)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:230"}
-  P9{"handoffBrowser = config.openBrowser &amp;&amp; !launchedThroughSsh(...)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:202"}
+  P9{"handoffBrowser = config.openBrowser && !launchedThroughSsh(...)<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:202"}
   P10{"internals.openBrowser(...).catch arm?<br/>vendor/dsh-harness/packages/bundle/web-app/src/index.ts:235"}
   B14["B14 advertised root: publicUrl"]
   B15["B15 advertised root: bind origin (default)"]
@@ -174,8 +174,8 @@ flowchart TD
 flowchart TD
   E3(["dsh --profile web applies dsh.bundle.patch: cordis.patch.yml then presets/standard, ptc, minimal, cordis"])
   P1{"disabled: !!js ctx.get('profileContext')?.name !== 'desktop'<br/>vendor/dsh-harness/packages/bundle/web-app/cordis.patch.yml:39"}
-  P2{"disabled: !!js ctx.get('profileContext')?.name !== 'desktop' &#124;&#124; !process.env.DSH_PRIMARY_RUNTIME<br/>vendor/dsh-harness/packages/bundle/web-app/cordis.patch.yml:303"}
-  P3{"pythonEnvironment: !!js ctx.get('profileContext')?.name === 'desktop' &amp;&amp; process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'<br/>vendor/dsh-harness/packages/bundle/web-app/cordis.patch.yml:311"}
+  P2{"disabled: !!js ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME<br/>vendor/dsh-harness/packages/bundle/web-app/cordis.patch.yml:303"}
+  P3{"pythonEnvironment: !!js ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'<br/>vendor/dsh-harness/packages/bundle/web-app/cordis.patch.yml:311"}
   P4{"disabled: !!js process.platform === 'win32'<br/>vendor/dsh-harness/packages/bundle/web-app/presets/standard.patch.yml:23"}
   P5{"disabled: !!js !ctx.get('profileContext')<br/>vendor/dsh-harness/packages/bundle/web-app/presets/standard.patch.yml:134"}
   B28["B28 desktop-gated rows skipped"]

@@ -118,7 +118,7 @@ Convention: each `B` id appears once; a `B` node with a single outgoing `then` e
 flowchart TD
   E1(["ctx.typertGateway.invoke(request)"])
   E2(["ctx.typertGateway.stream(request)"])
-  E3(["POST /api/&lt;namespace&gt;/&lt;method&gt;"])
+  E3(["POST /api/<namespace>/<method>"])
   P0{"endpoint === REMOTE_EVENT_RESULT_ENDPOINT<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:497"}
   B25["B25 waterfall reply routed"]
   P1{"peer.signal.aborted<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:1307"}
@@ -261,11 +261,11 @@ flowchart TD
   B43["B43 gateway/internal"]
   P44{"client.peer !== peer<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:510"}
   B44["B44 gateway/interactions-forbidden"]
-  P47{"pending === undefined &#124;&#124; !pending.deliveries.has(client)<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:715"}
+  P47{"pending === undefined || !pending.deliveries.has(client)<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:715"}
   B47["B47 late reply ignored"]
   P48{"result.outcome.kind<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:717"}
   B48["B48 waterfall settled"]
-  P45{"resources === undefined &#124;&#124; decide(...).kind === 'deny'<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:632"}
+  P45{"resources === undefined || decide(...).kind === 'deny'<br/>vendor/dsh-harness/packages/api/gateway/src/index.ts:632"}
   B45["B45 non-owner emit withheld"]
   B46["B46 owner stream gets every frame"]
   N2["event source dispatches one frame"]

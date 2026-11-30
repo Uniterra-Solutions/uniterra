@@ -153,15 +153,15 @@ flowchart TD
   E4(["recomposeProfile / reconcileProfilePatches(ctx, patches, binName, options?)"])
   P1{"bareModuleBaseUrl === undefined<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:765"}
   P2{"ctx.get('loader') === undefined<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1254"}
-  P3{"required.size &gt; 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1181"}
-  P4{"failures.length &gt; 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1186"}
+  P3{"required.size > 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1181"}
+  P4{"failures.length > 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1186"}
   P5{"cause instanceof StartupError<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:1258"}
   P6{"assembledActivationRejections.has(err)<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:936"}
   P7{"release === undefined<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:912"}
   P8{"withResolution<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:365"}
   P9{"error instanceof ResolutionRestartRequired<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:397"}
-  P10{"introduced.length &gt; 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:426"}
-  P11{"!applying && (stopped.length &gt; 0 #124;#124; running.length &gt; 0)<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:431"}
+  P10{"introduced.length > 0<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:426"}
+  P11{"!applying && (stopped.length > 0 #124;#124; running.length > 0)<br/>vendor/dsh-harness/packages/boot/app-boot/src/index.ts:431"}
   B01["B01 host-resolved bare names"]
   B02["B02 ambient resolution (default)"]
   B03["B03 tree disposed mid-startup"]

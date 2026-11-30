@@ -56,11 +56,11 @@ Both blocks start from the same entry point (`E1`): the first draws the row-moun
 
 ```mermaid
 flowchart TD
-  E1(["dsh --profile &lt;name&gt; applies the base patch"])
+  E1(["dsh --profile <name> applies the base patch"])
   P1{"!ctx.get('profileContext')<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:22"}
   P2{"process.platform === 'win32'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:251"}
   P3{"process.platform !== 'win32'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:257"}
-  P4{"ctx.get('profileContext')?.name === 'desktop' &amp;&amp; ['darwin', 'win32'].includes(process.platform) ? process.platform : null<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:123"}
+  P4{"ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:123"}
   B01["B01 launcher-owned rows absent"]
   B02["B02 launcher-owned rows mount (default)"]
   B03["B03 desktopPlatform = host OS"]
@@ -85,8 +85,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  E1(["dsh --profile &lt;name&gt; resolves the env-driven values"])
-  P5{"process.env.DSH_TELEMETRY_MODE &#124;&#124; 'FEEDBACK_ONLY'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:221"}
+  E1(["dsh --profile <name> resolves the env-driven values"])
+  P5{"process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:221"}
   P6{"process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:225"}
   P7{"process.env.DSH_PERMISSION_MODE ?? 'workspace-write'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:246"}
   P8{"(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'<br/>vendor/dsh-harness/packages/bundle/base/cordis.patch.yml:262"}

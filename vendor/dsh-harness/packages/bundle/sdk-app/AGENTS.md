@@ -43,8 +43,8 @@ The exported plugin's two invocations are drawn together: the plain invocation i
 
 ```mermaid
 flowchart TD
-  E1(["dsh --profile &lt;p&gt; --help"])
-  E2(["dsh --profile &lt;p&gt;"])
+  E1(["dsh --profile <p> --help"])
+  E2(["dsh --profile <p>"])
   P1{"config.profile ?? 'sdk'<br/>vendor/dsh-harness/packages/bundle/sdk-app/src/index.ts:56"}
   B01["B01 help names the configured profile"]
   B02["B02 help names the default sdk"]

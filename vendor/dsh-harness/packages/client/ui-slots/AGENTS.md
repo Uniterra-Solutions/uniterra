@@ -71,7 +71,7 @@ flowchart TD
   P7{"if (!rec.entries.includes(entry)) return<br/>vendor/dsh-harness/packages/client/ui-slots/src/index.ts:1381"}
   P8{"if (record.definition !== undefined)<br/>vendor/dsh-harness/packages/client/ui-slots/src/index.ts:1092"}
   D1(["disposer returned by register(...)"])
-  F1["definition stored, child Slots declared under factory:&lt;name&gt;<br/>vendor/dsh-harness/packages/client/ui-slots/src/index.ts:1110"]
+  F1["definition stored, child Slots declared under factory:<name><br/>vendor/dsh-harness/packages/client/ui-slots/src/index.ts:1110"]
   B01["B01 undeclared slot rejected"]
   B02["B02 kind field missing"]
   B03["B03 cell occupied at the same priority"]

@@ -43,9 +43,9 @@ flowchart TD
   P3{"editor === undefined<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:86"}
   P4{"next.reasoningEffort === undefined<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:89"}
   P5{"provider: z.string().required().volatile()<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:52"}
-  P6{"ownerContext.inject(&#91;'settings'&#93;, (child) =&gt; &#123; child.effect(() =&gt; child.settings.configure(&#123; auto: false &#125;, ownerContext.fiber)) &#125;)<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:60"}
-  P7{"this.saves.then(() =&gt; editor.edit(entry, () =&gt; config))<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:91"}
-  P8{"saved.catch(() =&gt; {})<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:92"}
+  P6{"ownerContext.inject(&#91;'settings'&#93;, (child) => &#123; child.effect(() => child.settings.configure(&#123; auto: false &#125;, ownerContext.fiber)) &#125;)<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:60"}
+  P7{"this.saves.then(() => editor.edit(entry, () => config))<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:91"}
+  P8{"saved.catch(() => {})<br/>vendor/dsh-harness/packages/core/agent-default-model/src/index.ts:92"}
   B01["B01 live read with effort"]
   B02["B02 live read without effort (default)"]
   B03["B03 rejected at load"]

@@ -98,15 +98,15 @@ flowchart TD
   E2(["ctx.terminalController.openForAgent(agent, request, signal)"])
   E3(["remote.terminal.list(sessionId)"])
   P1{"!/^[\w-]#123;1,128#125;$/u.test(request.id)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:195"}
-  P2{"!Number.isSafeInteger(cols) || cols &lt; 2 || cols &gt; this.config.maxCols || !Number.isSafeInteger(rows) || rows &lt; 1 || rows &gt; this.config.maxRows<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:522"}
+  P2{"!Number.isSafeInteger(cols) || cols < 2 || cols > this.config.maxCols || !Number.isSafeInteger(rows) || rows < 1 || rows > this.config.maxRows<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:522"}
   P3{"owner.closedIds.has(id)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:518"}
   P4{"existing !== undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:201"}
   P5{"pending !== undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:203"}
-  P6{"terminals + pending + allocations &gt;= this.config.maxTerminals<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:410"}
+  P6{"terminals + pending + allocations >= this.config.maxTerminals<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:410"}
   P7{"request.shellPath === undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:438"}
   P8{"shell === undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:441"}
-  P9{"title.trim().length === 0 || title.length &gt; 120<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:103"}
-  P10{"controlled.size &gt;= this.config.maxAgentTerminals<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:233"}
+  P9{"title.trim().length === 0 || title.length > 120<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:103"}
+  P10{"controlled.size >= this.config.maxAgentTerminals<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:233"}
   P11{"policy.mode === 'danger-full-access'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:503"}
   P12{"sandbox === undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:505"}
   P13{"platform === 'posix' && request.policy.mode !== 'danger-full-access'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:458"}
@@ -173,7 +173,7 @@ flowchart TD
   E8(["retention observation on a committed terminal"])
   P15{"terminal === undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:512"}
   P16{"case 'write':<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:136"}
-  P17{"Buffer.byteLength(command.data, 'utf8') &gt; limits.maxInputBytes<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:137"}
+  P17{"Buffer.byteLength(command.data, 'utf8') > limits.maxInputBytes<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:137"}
   P18{"command.typed === true && this.info.control === 'agent'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:139"}
   P19{"case 'resize':<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:146"}
   P20{"this.exited || this.closing !== undefined || this.info.state !== 'running'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/terminal.ts:355"}
@@ -181,8 +181,8 @@ flowchart TD
   P22{"terminal.screenReleased<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:256"}
   P23{"terminal === undefined || owner?.closedIds.has(id) === true || owner?.lifetime.signal.aborted === true<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:315"}
   P24{"terminal !== undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/index.ts:360"}
-  P25{"now - this.idle.since &gt;= this.policy.unattendedTimeoutMs<br/>vendor/dsh-harness/packages/api/terminal-controller/src/retention.ts:126"}
-  P26{"!this.closing && (this.holders.size &gt; 0 || this.policy.unattendedTimeoutMs === 0)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/retention.ts:101"}
+  P25{"now - this.idle.since >= this.policy.unattendedTimeoutMs<br/>vendor/dsh-harness/packages/api/terminal-controller/src/retention.ts:126"}
+  P26{"!this.closing && (this.holders.size > 0 || this.policy.unattendedTimeoutMs === 0)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/retention.ts:101"}
   B17["B17 terminal identity missing"]
   B18["B18 write command applied"]
   B19["B19 input exceeds maxInputBytes"]
@@ -245,8 +245,8 @@ flowchart TD
   P30{"this.createWhenMissing<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:139"}
   P31{"path === undefined<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:141"}
   P32{"state.phase === 'idle'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:111"}
-  P34{"attachment.bytes + bytes &gt; (state.environment?.maxInputBytes ?? 0)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:235"}
-  P35{"attachment.bufferedBytes + frameBytes &gt; (environment?.maxBufferedBytes ?? 0) || frameBytes &gt; attachment.window.maxBytes<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:256"}
+  P34{"attachment.bytes + bytes > (state.environment?.maxInputBytes ?? 0)<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:235"}
+  P35{"attachment.bufferedBytes + frameBytes > (environment?.maxBufferedBytes ?? 0) || frameBytes > attachment.window.maxBytes<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:256"}
   P36{"state.info.cols === cols && state.info.rows === rows<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:248"}
   P37{"frame.type !== 'snapshot' on a new generation<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:354"}
   P38{"this.state.getSnapshot().info?.state === 'exited'<br/>vendor/dsh-harness/packages/api/terminal-controller/src/client/model.ts:395"}

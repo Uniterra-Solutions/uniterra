@@ -104,7 +104,7 @@ flowchart TD
   P4{"range.offset === undefined / range.limit === undefined<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:417-418"}
   P4 -- "either omitted" --> B04["B04 default page window"]
   P4 -- "both given" --> P5
-  P5{"limit &gt; this.config.maxLines<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:419"}
+  P5{"limit > this.config.maxLines<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:419"}
   P5 -- "yes" --> B05["B05 page bounds refused"]
   P5 -- "no" --> P1
 
@@ -112,10 +112,10 @@ flowchart TD
   P9{"options.range === undefined<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:277"}
   P9 -- "yes (no range)" --> P12
   P9 -- "no (range given)" --> P11
-  P11{"offset + length &gt; Number.MAX_SAFE_INTEGER<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:429"}
+  P11{"offset + length > Number.MAX_SAFE_INTEGER<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:429"}
   P11 -- "yes" --> B15["B15 byte window bounds refused"]
   P11 -- "no" --> P10
-  P10{"length &gt; this.config.maxBytes<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:432"}
+  P10{"length > this.config.maxBytes<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:432"}
   P10 -- "yes" --> B14["B14 byte window above cap"]
   P10 -- "no" --> P12
   P12{"options.baseFile === undefined<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:278"}
@@ -141,10 +141,10 @@ flowchart TD
   P3 -- "no: read" --> P6
   P3 -- "no: readBytes" --> P15
 
-  P6{"bytes &gt; maxBytes<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:133"}
+  P6{"bytes > maxBytes<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:133"}
   P6 -- "yes" --> B06["B06 page above byte cap"]
   P6 -- "no" --> P7
-  P7{"lineNumber &gt; last<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:149"}
+  P7{"lineNumber > last<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:149"}
   P7 -- "yes" --> B07["B07 page cut before EOF"]
   P7 -- "no" --> P8
   P8{"page.text.includes(NUL)<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:256"}
@@ -158,13 +158,13 @@ flowchart TD
   P14 -- "yes" --> B16["B16 complete file above cap"]
   P14 -- "no" --> B11["B11 complete-file bytes returned"]
 
-  P16{"entry.type !== 'directory' &amp;&amp; entry.type !== 'symlink'<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:322"}
+  P16{"entry.type !== 'directory' && entry.type !== 'symlink'<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:322"}
   P16 -- "yes" --> B18["B18 not a directory"]
   P16 -- "no" --> P17
   P17{"!this.ctx.fs.contains(root, target)<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:464"}
   P17 -- "yes" --> B19["B19 directory outside workspace"]
   P17 -- "no" --> P18
-  P18{"children.length &gt; this.config.maxEntries<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:340"}
+  P18{"children.length > this.config.maxEntries<br/>vendor/dsh-harness/packages/api/workspace-files/src/index.ts:340"}
   P18 -- "yes" --> B20["B20 listing cut at entry cap"]
   P18 -- "no" --> B21["B21 listing returned"]
 
@@ -193,24 +193,24 @@ flowchart TD
   P25{"deadline expires<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:61-62"}
   P25 -- "yes" --> B31["B31 search timed out"]
   P25 -- "no" --> P26
-  P26{"!stopped &amp;&amp; signal set or exit not 0/1/2<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:109"}
+  P26{"!stopped && signal set or exit not 0/1/2<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:109"}
   P26 -- "yes" --> B33["B33 unusable ripgrep exit"]
   P26 -- "no" --> P27
   P27{"listed === spec.maxEntries<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:91"}
   P27 -- "yes (file cap reached)" --> B30["B30 file cap reached"]
   P27 -- "no" --> P28
-  P28{"stopped &#124;&#124; outcome.exitCode === 2<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:119"}
+  P28{"stopped || outcome.exitCode === 2<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:119"}
   P28 -- "yes (exit 2)" --> B36["B36 partial discovery reported"]
   P28 -- "no" --> P29
-  P29{"matches.length &gt; spec.maxResults<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:118"}
+  P29{"matches.length > spec.maxResults<br/>vendor/dsh-harness/packages/api/workspace-files/src/search.ts:118"}
   P29 -- "yes" --> B34["B34 result cap cut"]
   P29 -- "no" --> B35["B35 search result returned"]
 
   E6 --> P32
-  P32{"root === undefined &#124;&#124; aborted() &#124;&#124; follower.isClosed<br/>vendor/dsh-harness/packages/api/workspace-files/src/changes.ts:60"}
+  P32{"root === undefined || aborted() || follower.isClosed<br/>vendor/dsh-harness/packages/api/workspace-files/src/changes.ts:60"}
   P32 -- "yes (setup aborted)" --> B39["B39 generation ends before ready"]
   P32 -- "no" --> P30
-  P30{"info?.type === 'directory' &amp;&amp; !contains(root, target)<br/>vendor/dsh-harness/packages/api/workspace-files/src/changes.ts:71"}
+  P30{"info?.type === 'directory' && !contains(root, target)<br/>vendor/dsh-harness/packages/api/workspace-files/src/changes.ts:71"}
   P30 -- "yes" --> B37["B37 watched directory outside workspace"]
   P30 -- "no" --> P31
   P31{"fs.watch throws<br/>vendor/dsh-harness/packages/api/workspace-files/src/changes.ts:84-87"}

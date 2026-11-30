@@ -136,9 +136,9 @@ flowchart TD
   E5(["ctx.jobs.watchRows(sessionId)"])
   E6(["the returned stop()"])
   P12{"existing !== undefined && !existing.stopped<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:153"}
-  P13{"ended: accepted =&gt; accepted<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:196"}
+  P13{"ended: accepted => accepted<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:196"}
   P14{"jobs.length === 0<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:95"}
-  P15{"entry.refs &gt; 0<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:174"}
+  P15{"entry.refs > 0<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:174"}
   B16["B16 second watcher shares the roster stream"]
   B17["B17 release with watchers left"]
   B18["B18 last release disposes and clears"]
@@ -165,11 +165,11 @@ The false arm of `if (!entry.stopped)` (`vendor/dsh-harness/packages/api/job-con
 ```mermaid
 flowchart TD
   E7(["ctx.jobs.observe(sessionId, id)"])
-  P16{"ended: accepted =&gt; accepted<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:241"}
+  P16{"ended: accepted => accepted<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:241"}
   P17{"frame.type === 'opened'<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:254"}
-  P18{"(existing === undefined || existing.view.text === '') && frame.from &gt; 0<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:132"}
+  P18{"(existing === undefined || existing.view.text === '') && frame.from > 0<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:132"}
   P19{"frame.type === 'output'<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:259"}
-  P20{"text.length &gt; RENDER_TAIL_LIMIT<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:155"}
+  P20{"text.length > RENDER_TAIL_LIMIT<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:155"}
   P21{"!entry.stopped<br/>vendor/dsh-harness/packages/api/job-controller/src/client/service.ts:269"}
   P22{"state === undefined<br/>vendor/dsh-harness/packages/api/job-controller/src/client/model.ts:188"}
   B23["B23 end after the anchor: retryable, resumes from the cursor"]

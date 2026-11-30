@@ -37,17 +37,17 @@ Excluded, because they change no observer's outcome: `Button`'s variant/size cla
 
 ```mermaid
 flowchart TD
-  E1(["&lt;Tooltip&gt; anchor interaction"])
+  E1(["<Tooltip> anchor interaction"])
   E2(["placeTooltip() call"])
   E3(["writeClipboard() call"])
   E4(["useClipboardCopy().onCopy"])
-  E5(["&lt;RiskConfirmation open&gt;"])
-  E6(["&lt;Modal open&gt;"])
+  E5(["<RiskConfirmation open>"])
+  E6(["<Modal open>"])
   P1{"e.pointerType === 'touch'<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:236"}
-  P2{"onlyWhenClipped &amp;&amp; !clipped(el)<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:167"}
-  P3{"pos !== null &amp;&amp; !disabled<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:103"}
-  P4{"openOnClick &amp;&amp; !disabled &amp;&amp; !pinned<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:259"}
-  P5{"position.left &gt;= margin &amp;&amp; position.top &gt;= margin &amp;&amp; position.left + width &lt;= viewportWidth - margin &amp;&amp; position.top + height &lt;= viewportHeight - margin<br/>vendor/dsh-harness/packages/client/ui-primitives/src/tooltip-placement.ts:53"}
+  P2{"onlyWhenClipped && !clipped(el)<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:167"}
+  P3{"pos !== null && !disabled<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:103"}
+  P4{"openOnClick && !disabled && !pinned<br/>vendor/dsh-harness/packages/client/ui-primitives/src/Tooltip.tsx:259"}
+  P5{"position.left >= margin && position.top >= margin && position.left + width <= viewportWidth - margin && position.top + height <= viewportHeight - margin<br/>vendor/dsh-harness/packages/client/ui-primitives/src/tooltip-placement.ts:53"}
   P6{"navigator.clipboard?.writeText<br/>vendor/dsh-harness/packages/client/ui-primitives/src/clipboard.ts:15"}
   P7{"exec === undefined<br/>vendor/dsh-harness/packages/client/ui-primitives/src/clipboard.ts:31"}
   P8{"!ok<br/>vendor/dsh-harness/packages/client/ui-primitives/src/use-clipboard-copy.ts:35"}

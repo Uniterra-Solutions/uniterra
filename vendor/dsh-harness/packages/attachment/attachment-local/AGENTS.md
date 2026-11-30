@@ -109,22 +109,22 @@ entry, which is also the tail of `saveImage` — the publish stage shared by eve
 ```mermaid
 flowchart TD
   E1(["ctx.attachments.saveImage(input) / saveImages(inputs)"])
-  C1{"!Number.isSafeInteger(compressionConcurrency) or &lt; 1 or &gt; MAX_IMAGE_COMPRESSION_CONCURRENCY<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/index.ts:196"}
+  C1{"!Number.isSafeInteger(compressionConcurrency) or < 1 or > MAX_IMAGE_COMPRESSION_CONCURRENCY<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/index.ts:196"}
   B01["B01 mount refused: bad imageCompressionConcurrency"]
-  P1{"input.data.byteLength &gt; limits.maxImageBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/store.ts:104"}
+  P1{"input.data.byteLength > limits.maxImageBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/store.ts:104"}
   B02["B02 rejected: IMAGE_TOO_LARGE"]
   P2{"mediaType === undefined<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/image.ts:66"}
   B03["B03 rejected: INVALID_IMAGE"]
   P3{"detected.mediaType !== declaredMediaType<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/store.ts:63"}
   B04["B04 rejected: IMAGE_TYPE_MISMATCH"]
-  P4{"detected.width * detected.height &gt; limits.maxPixels<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/image.ts:121"}
+  P4{"detected.width * detected.height > limits.maxPixels<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/image.ts:121"}
   B05["B05 rejected: IMAGE_TOO_MANY_PIXELS"]
-  P5{"Math.max(detected.width, detected.height) &gt; limits.maxDimension<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/image.ts:124"}
+  P5{"Math.max(detected.width, detected.height) > limits.maxDimension<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/image.ts:124"}
   B06["B06 rejected: IMAGE_DIMENSION_TOO_LARGE"]
   P6{"canPassThroughNormalization(detected, data.byteLength, policy)<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/normalization.ts:114"}
   B07["B07 stored byte-identically"]
   P7{"hasAlpha ? 'image/webp' : 'image/jpeg'<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/encoding.ts:34"}
-  P8{"candidate.data.byteLength &lt;= maxBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/encoding.ts:66"}
+  P8{"candidate.data.byteLength <= maxBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/encoding.ts:66"}
   B08["B08 stored re-encoded 8-bit sRGB"]
   B09["B09 stored smallest ladder output"]
   P9{"detected.mediaType !== image.mediaType or detected.animated or metadata mismatch<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/normalization.ts:57"}
@@ -194,11 +194,11 @@ flowchart TD
   B20["B20 rejected: ATTACHMENT_CORRUPT"]
   P4{"then readImageRequest projects the stored image<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/index.ts:276"}
   B21["B21 stored image returned verified"]
-  P5{"!Number.isSafeInteger(value) or value &lt;= 0<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:44"}
+  P5{"!Number.isSafeInteger(value) or value <= 0<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:44"}
   B22["B22 rejected: INVALID_ATTACHMENT_REF (target)"]
   P6{"detected.depth !== 'uchar' or detected.space !== 'srgb' or oversized or alpha incompatible<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:133"}
   B23["B23 cached variant reused"]
-  P7{"target.width &gt;= ref.width and target.height &gt;= ref.height and byteLength &lt;= maxBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:103"}
+  P7{"target.width >= ref.width and target.height >= ref.height and byteLength <= maxBytes<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:103"}
   B25["B25 stored bytes returned unchanged"]
   P8{"isExhaustedEncoding(encodedVersion)<br/>vendor/dsh-harness/packages/attachment/attachment-local/src/request-image.ts:117"}
   B26["B26 smallest ladder output returned"]

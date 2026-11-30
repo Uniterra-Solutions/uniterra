@@ -41,15 +41,15 @@ Excluded, because they add no caller-visible decision: the `GOOGLE` shape (`cred
 ```mermaid
 flowchart TD
   E1(["match(text, from)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:110"])
-  P1{"if (start &lt; 0) return undefined<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:164"}
+  P1{"if (start < 0) return undefined<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:164"}
   PD{"const literalKind = this.literalKind[literal] as number<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:141"}
   P3{"if (text.startsWith('://', from - 1)) return this.addressPassword(from - 1)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:305"}
-  P4{"if (end &lt; 0) continue<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:258"}
-  P6{"end - start &gt;= min &amp;&amp; digit &lt; end ? end : -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:341"}
-  P7{"length &lt;= (this.literalMax[literal] as number) &amp;&amp; !this.isWordAt(end) ? end : -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:349"}
-  P8{"if (length &gt; (this.literalMax[literal] as number) &#124;&#124; !text.startsWith('.eyJ', end)) return -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:351"}
-  P9{"else if (candidateEnd &gt; end)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:154"}
-  P10{"if (start &gt;= 0 &amp;&amp; (at &gt;= end &#124;&#124; end === length)) break<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:140"}
+  P4{"if (end < 0) continue<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:258"}
+  P6{"end - start >= min && digit < end ? end : -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:341"}
+  P7{"length <= (this.literalMax[literal] as number) && !this.isWordAt(end) ? end : -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:349"}
+  P8{"if (length > (this.literalMax[literal] as number) || !text.startsWith('.eyJ', end)) return -1<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:351"}
+  P9{"else if (candidateEnd > end)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:154"}
+  P10{"if (start >= 0 && (at >= end || end === length)) break<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/credential-scanner.ts:140"}
   B01["B01 no credential: text drawn as written"]
   B08["B08 address password masked fully"]
   B09["B09 address found from inside"]
@@ -89,8 +89,8 @@ flowchart TD
   E2(["apply(ctx)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/index.ts:27"])
   P11{"ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/index.ts:30"}
   E3(["SecretText props<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:48"])
-  P12{"{interactive &amp;&amp; (<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:55"}
-  P13{"const revealed = interactive &amp;&amp; revealedRaw === raw<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:51"}
+  P12{"{interactive && (<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:55"}
+  P13{"const revealed = interactive && revealedRaw === raw<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:51"}
   P14{"setRevealedRaw(revealed ? undefined : raw)<br/>vendor/dsh-harness/packages/client/ui-secret-mask/src/client/SecretText.tsx:61"}
   B15["B15 renderer waits for the slot declaration"]
   B12["B12 non-interactive: mask only, no control"]

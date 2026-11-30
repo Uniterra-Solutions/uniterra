@@ -123,21 +123,21 @@ flowchart TD
   E4(["event loader/volatile-update"])
   E5(["tool plugin_market { action }"])
 
-  P1{"if (cacheDir === undefined &#124;&#124; !isAbsolute(cacheDir))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:141"}
-  P2{"ctx.inject(['connection'], (scope) =&gt;<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:154"}
+  P1{"if (cacheDir === undefined || !isAbsolute(cacheDir))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:141"}
+  P2{"ctx.inject(['connection'], (scope) =><br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:154"}
   P3{"if (seen.has(url)) return []<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:389"}
   P4{"return normalizeIndexUrl(url) === url ? ...<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:392"}
   P5{"configured.has(url) ? url : normalizeIndexUrl(url)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:203"}
   P6{"new URL(text.trim())<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index-url.ts:14"}
-  P7{"if (url.protocol !== 'https:' &amp;&amp; url.protocol !== 'http:')<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index-url.ts:19"}
-  P8{"if (url.username !== '' &#124;&#124; url.password !== '' &#124;&#124; url.href.includes('#'))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index-url.ts:22"}
+  P7{"if (url.protocol !== 'https:' && url.protocol !== 'http:')<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index-url.ts:19"}
+  P8{"if (url.username !== '' || url.password !== '' || url.href.includes('#'))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index-url.ts:22"}
   P9{"if (repeated !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:207"}
-  P10{"if (settings === undefined &#124;&#124; this.entryId === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:211"}
+  P10{"if (settings === undefined || this.entryId === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:211"}
   P11{"if (!configured.has(url))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:162"}
-  P12{"ctx.inject(['pluginMarket'], (scope) =&gt;<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:67"}
+  P12{"ctx.inject(['pluginMarket'], (scope) =><br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:67"}
   P13{"switch (args.action)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:89"}
   P14{"if (args.target === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:97"}
-  P15{"if (!Number.isInteger(page.offset) &#124;&#124; ... page.limit &lt; 1 &#124;&#124; page.limit &gt; 100)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:48"}
+  P15{"if (!Number.isInteger(page.offset) || ... page.limit < 1 || page.limit > 100)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:48"}
   P16{"text.trim() === ''<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:102"}
   P17{"if (entry === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/tools.ts:128"}
 
@@ -165,51 +165,51 @@ flowchart TD
   B22["B22 tool name not listed"]
   B86["B86 list_plugins without a query keeps index order"]
 
-  E1 --&gt; P1
-  P1 -- "yes" --&gt; B01
-  P1 -- "no" --&gt; P2
-  P2 -- "yes: connection present" --&gt; B02
-  P2 -- "no: absent" --&gt; B03
+  E1 --> P1
+  P1 -- "yes" --> B01
+  P1 -- "no" --> P2
+  P2 -- "yes: connection present" --> B02
+  P2 -- "no: absent" --> B03
 
-  E2 --&gt; P3
-  P3 -- "yes: repeated" --&gt; B04
-  P3 -- "no" --&gt; P4
-  P4 -- "yes: canonical" --&gt; B05
-  P4 -- "no: not canonical" --&gt; B06
-  P4 -- "normalizeIndexUrl throws" --&gt; B07
+  E2 --> P3
+  P3 -- "yes: repeated" --> B04
+  P3 -- "no" --> P4
+  P4 -- "yes: canonical" --> B05
+  P4 -- "no: not canonical" --> B06
+  P4 -- "normalizeIndexUrl throws" --> B07
 
-  E3 --&gt; P5
-  P5 -- "yes: already configured" --&gt; B11
-  P5 -- "no: new URL" --&gt; P6
-  P6 -- "throws" --&gt; B08
-  P6 -- "parses" --&gt; P7
-  P7 -- "yes" --&gt; B09
-  P7 -- "no" --&gt; P8
-  P8 -- "yes" --&gt; B10
-  P8 -- "no" --&gt; P9
-  P9 -- "yes: repeated" --&gt; B13
-  P9 -- "no" --&gt; P10
-  P10 -- "yes" --&gt; B14
-  P10 -- "no" --&gt; B12
+  E3 --> P5
+  P5 -- "yes: already configured" --> B11
+  P5 -- "no: new URL" --> P6
+  P6 -- "throws" --> B08
+  P6 -- "parses" --> P7
+  P7 -- "yes" --> B09
+  P7 -- "no" --> P8
+  P8 -- "yes" --> B10
+  P8 -- "no" --> P9
+  P9 -- "yes: repeated" --> B13
+  P9 -- "no" --> P10
+  P10 -- "yes" --> B14
+  P10 -- "no" --> B12
 
-  E4 --&gt; P11
-  P11 -- "yes: removed" --&gt; B15
-  P11 -- "no: kept" --&gt; B16
+  E4 --> P11
+  P11 -- "yes: removed" --> B15
+  P11 -- "no: kept" --> B16
 
-  E5 --&gt; P12
-  P12 -- "no: service absent" --&gt; B17
-  P12 -- "yes" --&gt; P13
-  P13 -- "list_indexes" --&gt; B18
-  P13 -- "list_plugins" --&gt; P14
-  P14 -- "yes: target missing" --&gt; B21
-  P14 -- "no" --&gt; P15
-  P15 -- "yes: page out of bounds" --&gt; B21
-  P15 -- "no" --&gt; P16
-  P16 -- "yes: empty query" --&gt; B86
-  P16 -- "no: text" --&gt; B19
-  P13 -- "list_versions" --&gt; P17
-  P17 -- "yes: not listed" --&gt; B22
-  P17 -- "no" --&gt; B20
+  E5 --> P12
+  P12 -- "no: service absent" --> B17
+  P12 -- "yes" --> P13
+  P13 -- "list_indexes" --> B18
+  P13 -- "list_plugins" --> P14
+  P14 -- "yes: target missing" --> B21
+  P14 -- "no" --> P15
+  P15 -- "yes: page out of bounds" --> B21
+  P15 -- "no" --> P16
+  P16 -- "yes: empty query" --> B86
+  P16 -- "no: text" --> B19
+  P13 -- "list_versions" --> P17
+  P17 -- "yes: not listed" --> B22
+  P17 -- "no" --> B20
 ```
 
 ```mermaid
@@ -217,28 +217,28 @@ flowchart TD
   E6(["RPC pluginMarket.search(url, query)"])
   E7(["service method entry(url, name)"])
 
-  P18{"if (!Number.isSafeInteger(query.offset) &#124;&#124; query.offset &lt; 0)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:230"}
-  P19{"if (!Number.isInteger(query.limit) &#124;&#124; query.limit &lt; 1 &#124;&#124; query.limit &gt; MAX_LIMIT)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:233"}
+  P18{"if (!Number.isSafeInteger(query.offset) || query.offset < 0)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:230"}
+  P19{"if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > MAX_LIMIT)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:233"}
   P20{"if (source === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:365"}
   P21{"if (source.error !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:366"}
-  P22{"cached !== undefined &amp;&amp; (cached.expiresAt &gt; Date.now() &#124;&#124; cached.document.fetchedAt === fetchedAt)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:370"}
+  P22{"cached !== undefined && (cached.expiresAt > Date.now() || cached.document.fetchedAt === fetchedAt)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:370"}
   P23{"await fetch(url, ...)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:430"}
   P24{"if (!response.ok)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:434"}
-  P25{"if (Number(response.headers.get('content-length') ?? 0) &gt; limit)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:450"}
+  P25{"if (Number(response.headers.get('content-length') ?? 0) > limit)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:450"}
   P26{"if (result.ok) return result.index<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:442"}
   P27{"if (this.configured(url))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:410"}
   P28{"if (searchTerms(text).length === 0)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:74"}
-  P29{"selection.category === undefined &#124;&#124; metadata.category === selection.category<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:83"}
-  P30{"labels.every(label =&gt; metadata.labels.includes(label))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:84"}
+  P29{"selection.category === undefined || metadata.category === selection.category<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:83"}
+  P30{"labels.every(label => metadata.labels.includes(label))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:84"}
   P31{"switch (sort.kind)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/search.ts:133"}
   P32{"plugin === undefined<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:265"}
-  P33{"if (bundle === undefined &#124;&#124; (!bundle.installed &amp;&amp; bundle.availability !== 'installation'))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:504"}
+  P33{"if (bundle === undefined || (!bundle.installed && bundle.availability !== 'installation'))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:504"}
   P34{"if (!bundle.installed)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:505"}
   P35{"if (bundle.version === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:506"}
   P36{"if (installedVersion === version)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:508"}
   P37{"if (issue === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:518"}
-  P38{"origin !== undefined &amp;&amp; installedVersion !== undefined &amp;&amp; semver.gt(version.version, installedVersion)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:485"}
-  P39{"compatible.find(version =&gt; !stable &#124;&#124; semver.prerelease(version.version) === null)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:491"}
+  P38{"origin !== undefined && installedVersion !== undefined && semver.gt(version.version, installedVersion)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:485"}
+  P39{"compatible.find(version => !stable || semver.prerelease(version.version) === null)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:491"}
 
   B23["B23 offset refused"]
   B24["B24 limit refused"]
@@ -269,59 +269,59 @@ flowchart TD
   B49["B49 defaultVersion"]
   B50["B50 incompatible version"]
 
-  E6 --&gt; P18
-  P18 -- "yes" --&gt; B23
-  P18 -- "no" --&gt; P19
-  P19 -- "yes" --&gt; B24
-  P19 -- "no" --&gt; P20
-  E7 --&gt; P20
-  P20 -- "yes: not configured" --&gt; B25
-  P20 -- "no" --&gt; P21
-  P21 -- "yes: unusable" --&gt; B26
-  P21 -- "no" --&gt; P22
-  P22 -- "yes, and refresh !== true" --&gt; B27
-  P22 -- "no, or refresh === true: one fetch starts" --&gt; B28
-  P22 -- "that fetch's outcome" --&gt; P23
-  P23 -- "yes" --&gt; B29
-  P23 -- "no" --&gt; P24
-  P24 -- "yes" --&gt; B30
-  P24 -- "no" --&gt; P25
-  P25 -- "yes" --&gt; B31
-  P25 -- "no" --&gt; P26
-  P26 -- "no" --&gt; B32
-  P26 -- "yes" --&gt; P27
-  P27 -- "no: removed meanwhile" --&gt; B33
-  P27 -- "yes: candidates" --&gt; P28
-  P27 -- "yes: filters" --&gt; P29
-  P28 -- "yes: no letters or digits" --&gt; B35
-  P28 -- "no: text terms" --&gt; B34
-  P29 -- "no: category differs" --&gt; B36
-  P29 -- "yes" --&gt; P30
-  P30 -- "no: a label missing" --&gt; B37
-  P30 -- "yes: all present" --&gt; P31
-  P31 -- "index" --&gt; B38
-  P31 -- "relevance" --&gt; B39
-  P31 -- "published" --&gt; B40
-  P31 -- "key" --&gt; B41
+  E6 --> P18
+  P18 -- "yes" --> B23
+  P18 -- "no" --> P19
+  P19 -- "yes" --> B24
+  P19 -- "no" --> P20
+  E7 --> P20
+  P20 -- "yes: not configured" --> B25
+  P20 -- "no" --> P21
+  P21 -- "yes: unusable" --> B26
+  P21 -- "no" --> P22
+  P22 -- "yes, and refresh !== true" --> B27
+  P22 -- "no, or refresh === true: one fetch starts" --> B28
+  P22 -- "that fetch's outcome" --> P23
+  P23 -- "yes" --> B29
+  P23 -- "no" --> P24
+  P24 -- "yes" --> B30
+  P24 -- "no" --> P25
+  P25 -- "yes" --> B31
+  P25 -- "no" --> P26
+  P26 -- "no" --> B32
+  P26 -- "yes" --> P27
+  P27 -- "no: removed meanwhile" --> B33
+  P27 -- "yes: candidates" --> P28
+  P27 -- "yes: filters" --> P29
+  P28 -- "yes: no letters or digits" --> B35
+  P28 -- "no: text terms" --> B34
+  P29 -- "no: category differs" --> B36
+  P29 -- "yes" --> P30
+  P30 -- "no: a label missing" --> B37
+  P30 -- "yes: all present" --> P31
+  P31 -- "index" --> B38
+  P31 -- "relevance" --> B39
+  P31 -- "published" --> B40
+  P31 -- "key" --> B41
 
-  E7 --&gt; P32
-  P32 -- "yes" --&gt; B42
-  P32 -- "no" --&gt; P33
-  E6 --&gt; P33
-  P33 -- "yes" --&gt; B43
-  P33 -- "no" --&gt; P34
-  P34 -- "yes" --&gt; B44
-  P34 -- "no" --&gt; P35
-  P35 -- "yes" --&gt; B45
-  P35 -- "no" --&gt; P36
-  P36 -- "yes" --&gt; B46
-  P36 -- "no" --&gt; B47
-  E6 --&gt; P38
-  P38 -- "yes: newer, same repository and directory" --&gt; B48
-  E6 --&gt; P39
-  P39 -- "a compatible version found" --&gt; B49
-  E6 --&gt; P37
-  P37 -- "no: an issue is present (yes arm is compatible)" --&gt; B50
+  E7 --> P32
+  P32 -- "yes" --> B42
+  P32 -- "no" --> P33
+  E6 --> P33
+  P33 -- "yes" --> B43
+  P33 -- "no" --> P34
+  P34 -- "yes" --> B44
+  P34 -- "no" --> P35
+  P35 -- "yes" --> B45
+  P35 -- "no" --> P36
+  P36 -- "yes" --> B46
+  P36 -- "no" --> B47
+  E6 --> P38
+  P38 -- "yes: newer, same repository and directory" --> B48
+  E6 --> P39
+  P39 -- "a compatible version found" --> B49
+  E6 --> P37
+  P37 -- "no: an issue is present (yes arm is compatible)" --> B50
 ```
 
 ```mermaid
@@ -330,34 +330,34 @@ flowchart TD
   E9(["GET /api/plugin-market/detail-file?document=&path="])
 
   P40{"languageChain(language)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:318"}
-  P41{"if (plugin === undefined &#124;&#124; listed === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:292"}
-  P42{"if ((parsed.protocol !== 'https:' &amp;&amp; parsed.protocol !== 'http:') &#124;&#124; ... project.split('/').length &lt; 2)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:63"}
+  P41{"if (plugin === undefined || listed === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:292"}
+  P42{"if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || ... project.split('/').length < 2)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:63"}
   P43{"if (source.type === 'git')<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:300"}
   P44{"if (ref === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:303"}
-  P45{"if (repository?.url === ref.url &amp;&amp; repository.directory === dir)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:306"}
-  P46{"source.registry === undefined &#124;&#124; PUBLIC_REGISTRIES.has(new URL(source.registry).host)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:308"}
-  P47{"if (!refresh &amp;&amp; cached !== undefined &amp;&amp; cached.expiresAt &gt; now)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:132"}
-  P48{"error instanceof DetailFailure &amp;&amp; LASTING_FAILURES.has(error.reason)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:143"}
+  P45{"if (repository?.url === ref.url && repository.directory === dir)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:306"}
+  P46{"source.registry === undefined || PUBLIC_REGISTRIES.has(new URL(source.registry).host)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:308"}
+  P47{"if (!refresh && cached !== undefined && cached.expiresAt > now)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:132"}
+  P48{"error instanceof DetailFailure && LASTING_FAILURES.has(error.reason)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:143"}
   P49{"if (!(error instanceof DetailFailure)) throw error<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:342"}
   P50{"if (document !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:195"}
   P51{"if (location.repository === 'manifest')<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:196"}
   P52{"if (repository === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:198"}
   P53{"readme === undefined<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:201"}
   P54{"repository.host === 'github.com' ? 'github' : options.gitlabHosts.includes(repository.host) ? 'gitlab' : undefined<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:48"}
-  P55{"if (body.status !== 404 &amp;&amp; body.status !== 401 &amp;&amp; body.status !== 403)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:54"}
-  P56{"if (bytes !== undefined &#124;&#124; await options.cache.isPublic(repository.url)) return bytes<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:64"}
+  P55{"if (body.status !== 404 && body.status !== 401 && body.status !== 403)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:54"}
+  P56{"if (bytes !== undefined || await options.cache.isPublic(repository.url)) return bytes<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:64"}
   P57{"if (found !== undefined) return found<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:73"}
   P58{"if (await options.cache.isPublic(repository.url))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail-files.ts:74"}
-  P59{"const fields = /^100(?:644&#124;755) blob .../.exec(line)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:376"}
+  P59{"const fields = /^100(?:644|755) blob .../.exec(line)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:376"}
   P60{"if (name === undefined) return undefined<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:201"}
   P61{"if (!this.gitStarts)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:248"}
-  P62{"if (!response.ok &amp;&amp; status !== 401 &amp;&amp; status !== 403 &amp;&amp; status !== 404 &amp;&amp; (status &lt; 300 &#124;&#124; status &gt; 399))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:160"}
-  P63{"if (ssh === undefined &#124;&#124; !(error instanceof DetailFailure) &#124;&#124; error.reason !== 'denied') throw error<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:295"}
-  P64{"if (oversized.signal.aborted &#124;&#124; (!result.failed &amp;&amp; await sizeOf(repository) - before &gt; limit))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:328"}
-  P65{"if (result.failed &amp;&amp; !result.overflowed)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:331"}
+  P62{"if (!response.ok && status !== 401 && status !== 403 && status !== 404 && (status < 300 || status > 399))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:160"}
+  P63{"if (ssh === undefined || !(error instanceof DetailFailure) || error.reason !== 'denied') throw error<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:295"}
+  P64{"if (oversized.signal.aborted || (!result.failed && await sizeOf(repository) - before > limit))<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:328"}
+  P65{"if (result.failed && !result.overflowed)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:331"}
   P66{"if (result.overflowed)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/repository-cache.ts:388"}
-  P67{"if (document === null &#124;&#124; path === null)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:354"}
-  P68{"if (document === undefined &#124;&#124; image === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:165"}
+  P67{"if (document === null || path === null)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:354"}
+  P68{"if (document === undefined || image === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-market/src/detail.ts:165"}
   P69{"if (!(error instanceof DetailFailure)) throw error<br/>vendor/dsh-harness/packages/boot/plugin-market/src/index.ts:358"}
 
   B51["B51 invalid language"]
@@ -396,82 +396,82 @@ flowchart TD
   B84["B84 image served"]
   B85["B85 no image becomes an empty answer"]
 
-  E8 --&gt; P40
-  P40 -- "throws" --&gt; B51
-  P40 -- "chain built" --&gt; P41
-  P41 -- "yes" --&gt; B52
-  P41 -- "no" --&gt; P42
-  P42 -- "no repository" --&gt; B66
-  P42 -- "repository" --&gt; P43
-  P43 -- "git" --&gt; P44
-  P44 -- "yes" --&gt; B54
-  P44 -- "no" --&gt; P45
-  P45 -- "yes: same repository and directory" --&gt; B55
-  P45 -- "no" --&gt; B53
-  P43 -- "npm" --&gt; P46
-  P46 -- "yes: public registry" --&gt; B56
-  P46 -- "no: another registry" --&gt; B57
+  E8 --> P40
+  P40 -- "throws" --> B51
+  P40 -- "chain built" --> P41
+  P41 -- "yes" --> B52
+  P41 -- "no" --> P42
+  P42 -- "no repository" --> B66
+  P42 -- "repository" --> P43
+  P43 -- "git" --> P44
+  P44 -- "yes" --> B54
+  P44 -- "no" --> P45
+  P45 -- "yes: same repository and directory" --> B55
+  P45 -- "no" --> B53
+  P43 -- "npm" --> P46
+  P46 -- "yes: public registry" --> B56
+  P46 -- "no: another registry" --> B57
 
-  E8 -- "read the chosen location" --&gt; P47
-  P47 -- "yes, and refresh !== true" --&gt; B58
-  P47 -- "no" --&gt; P50
-  P50 -- "yes" --&gt; B61
-  P50 -- "no" --&gt; P51
-  P51 -- "yes: manifest" --&gt; B62
-  P51 -- "no" --&gt; P52
-  P52 -- "yes" --&gt; B63
-  P52 -- "no" --&gt; P53
-  P53 -- "yes: undefined" --&gt; B65
-  P53 -- "no" --&gt; B64
+  E8 -- "read the chosen location" --> P47
+  P47 -- "yes, and refresh !== true" --> B58
+  P47 -- "no" --> P50
+  P50 -- "yes" --> B61
+  P50 -- "no" --> P51
+  P51 -- "yes: manifest" --> B62
+  P51 -- "no" --> P52
+  P52 -- "yes" --> B63
+  P52 -- "no" --> P53
+  P53 -- "yes: undefined" --> B65
+  P53 -- "no" --> B64
 
-  E8 -- "any read step throws" --&gt; P48
-  P48 -- "yes" --&gt; B59
-  P48 -- "no" --&gt; P49
-  P49 -- "no: DetailFailure becomes detail-unavailable (yes arm propagates unchanged)" --&gt; B60
+  E8 -- "any read step throws" --> P48
+  P48 -- "yes" --> B59
+  P48 -- "no" --> P49
+  P49 -- "no: DetailFailure becomes detail-unavailable (yes arm propagates unchanged)" --> B60
 
-  E8 -- "single-file API for the host" --&gt; P54
-  P54 -- "github or gitlab host" --&gt; B67
-  P54 -- "no single-file API" --&gt; B70
-  P55 -- "yes: another status" --&gt; B68
-  E8 -- "single-file API answer" --&gt; P55
-  P55 -- "no: 401, 403, 404" --&gt; P56
-  P56 -- "yes: public, a miss is authoritative" --&gt; B69
-  P56 -- "no: not public" --&gt; B70
+  E8 -- "single-file API for the host" --> P54
+  P54 -- "github or gitlab host" --> B67
+  P54 -- "no single-file API" --> B70
+  P55 -- "yes: another status" --> B68
+  E8 -- "single-file API answer" --> P55
+  P55 -- "no: 401, 403, 404" --> P56
+  P56 -- "yes: public, a miss is authoritative" --> B69
+  P56 -- "no: not public" --> B70
 
-  E8 -- "clone read" --&gt; P61
-  P61 -- "git cannot start" --&gt; B75
-  P61 -- "git available" --&gt; P62
-  P62 -- "yes: unexpected status" --&gt; B76
-  P62 -- "no: 401, 403, 404 or 3xx" --&gt; P63
-  P63 -- "yes: not retried" --&gt; B78
-  P63 -- "no: refused as denied, retried over ssh" --&gt; B77
+  E8 -- "clone read" --> P61
+  P61 -- "git cannot start" --> B75
+  P61 -- "git available" --> P62
+  P62 -- "yes: unexpected status" --> B76
+  P62 -- "no: 401, 403, 404 or 3xx" --> P63
+  P63 -- "yes: not retried" --> B78
+  P63 -- "no: refused as denied, retried over ssh" --> B77
 
-  E8 -- "fetch size watch" --&gt; P64
-  P64 -- "yes" --&gt; B79
-  P64 -- "no" --&gt; P65
-  P65 -- "yes" --&gt; B80
-  P65 -- "no" --&gt; P66
-  P66 -- "yes: overflowed" --&gt; B81
+  E8 -- "fetch size watch" --> P64
+  P64 -- "yes" --> B79
+  P64 -- "no" --> P65
+  P65 -- "yes" --> B80
+  P65 -- "no" --> P66
+  P66 -- "yes: overflowed" --> B81
 
-  E8 -- "clone README" --&gt; P59
-  P59 -- "no regular blob" --&gt; B74
-  P59 -- "regular file" --&gt; P60
-  P60 -- "yes: no README name" --&gt; B73
-  P60 -- "no" --&gt; B72
+  E8 -- "clone README" --> P59
+  P59 -- "no regular blob" --> B74
+  P59 -- "regular file" --> P60
+  P60 -- "yes: no README name" --> B73
+  P60 -- "no" --> B72
 
-  E8 -- "README lookup" --&gt; P57
-  P57 -- "yes: the first name was found" --&gt; B71
-  P57 -- "no" --&gt; P58
-  P58 -- "yes: remaining names asked" --&gt; B71
-  P58 -- "no: the clone answers" --&gt; B70
+  E8 -- "README lookup" --> P57
+  P57 -- "yes: the first name was found" --> B71
+  P57 -- "no" --> P58
+  P58 -- "yes: remaining names asked" --> B71
+  P58 -- "no: the clone answers" --> B70
 
-  E9 --&gt; P67
-  P67 -- "yes" --&gt; B82
-  P67 -- "no" --&gt; P68
-  P68 -- "yes" --&gt; B85
-  P68 -- "no" --&gt; B84
-  E9 -- "the image read throws" --&gt; P69
-  P69 -- "no: DetailFailure becomes the reason's status (yes arm propagates)" --&gt; B83
+  E9 --> P67
+  P67 -- "yes" --> B82
+  P67 -- "no" --> P68
+  P68 -- "yes" --> B85
+  P68 -- "no" --> B84
+  E9 -- "the image read throws" --> P69
+  P69 -- "no: DetailFailure becomes the reason's status (yes arm propagates)" --> B83
 ```
 
 ## Invariants and traps

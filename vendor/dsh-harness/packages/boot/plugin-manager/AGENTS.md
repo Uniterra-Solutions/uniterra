@@ -104,13 +104,13 @@ flowchart TD
   P2{"catch (error) at languageChain<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/bundle-detail.ts:77"}
   P3{"if (error instanceof DetailFailure)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/bundle-detail.ts:55"}
   P4{"document === undefined<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/bundle-detail.ts:83"}
-  P5{"if (bundle === null &#124;&#124; document === null &#124;&#124; path === null)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:435"}
+  P5{"if (bundle === null || document === null || path === null)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:435"}
   P6{"if (failure?.code === 'plugin-manager/unknown-bundle')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:441"}
-  P7{"if (PROTECTED_PLUGINS.has(entry.moduleName) &#124;&#124; entry.entryId === this.ownerEntryId)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:483"}
-  P8{"if (candidate === undefined &#124;&#124; candidates.length > 1 &#124;&#124; candidate.name !== entry.moduleName)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:486"}
-  P9{"if (bundle === undefined &#124;&#124; !bundle.installed &#124;&#124; bundle.availability !== 'profile' &#124;&#124; bundle.official &#124;&#124; bundle.source === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:188"}
+  P7{"if (PROTECTED_PLUGINS.has(entry.moduleName) || entry.entryId === this.ownerEntryId)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:483"}
+  P8{"if (candidate === undefined || candidates.length > 1 || candidate.name !== entry.moduleName)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:486"}
+  P9{"if (bundle === undefined || !bundle.installed || bundle.availability !== 'profile' || bundle.official || bundle.source === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:188"}
   P10{"if (origin !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:197"}
-  P11{"if (parsed.kind !== 'registry' &#124;&#124; parsed.name !== bundle.name &#124;&#124; parsed.range?.includes(':') === true)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:200"}
+  P11{"if (parsed.kind !== 'registry' || parsed.name !== bundle.name || parsed.range?.includes(':') === true)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:200"}
   P12{"if (offered !== undefined && !installed && !shipped)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:533"}
   P13{"if (info === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:556"}
   P14{"if (compatibility !== undefined && !compatibility.exempted)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:570"}
@@ -121,7 +121,7 @@ flowchart TD
   P19{"if (known.has(parsed.name))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:656"}
   P20{"if (typeof target === 'string')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:682"}
   P21{"if (answer.status === 'refused')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:710"}
-  P22{"if ((first === null &#124;&#124; firstKey === own) && !ownIsPublic)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/registry.ts:73"}
+  P22{"if ((first === null || firstKey === own) && !ownIsPublic)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/registry.ts:73"}
   P23{"if (!keys.includes(firstKey))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/registry.ts:74"}
 
   B01["B01 unknown bundle"]
@@ -232,23 +232,23 @@ flowchart TD
   P25{"if (row.readOnlyReason !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:933"}
   P26{"current?.enabled !== enabled && this.ownerContext.get('hmr') !== undefined<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:937"}
   P27{"if (this.protectsManager(name))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1284"}
-  P28{"if (spec.trim() === '' &#124;&#124; spec.startsWith('-'))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:978"}
+  P28{"if (spec.trim() === '' || spec.startsWith('-'))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:978"}
   P29{"if (this.ownerContext.get('hmr') !== undefined && known !== undefined && Object.hasOwn(before, known))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:983"}
-  P30{"if (connectionFailure?.kind === 'network' &#124;&#124; connectionFailure?.kind === 'timeout')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1006"}
+  P30{"if (connectionFailure?.kind === 'network' || connectionFailure?.kind === 'timeout')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1006"}
   P31{"if (run.incompatible !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1045"}
-  P32{"if (failedAt !== 'registry' &#124;&#124; index === plan.length - 1)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1058"}
-  P33{"if (installed.length !== 1 &#124;&#124; target === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1081"}
+  P32{"if (failedAt !== 'registry' || index === plan.length - 1)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1058"}
+  P33{"if (installed.length !== 1 || target === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1081"}
   P34{"if (manifest?.dsh?.bundle === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1085"}
   P35{"if (error instanceof InstallCancelledError)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1388"}
-  P36{"if (bundle === undefined &#124;&#124; !bundle.removable)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1152"}
+  P36{"if (bundle === undefined || !bundle.removable)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1152"}
   P37{"if (this.ownerContext.get('hmr') === undefined && startedBundles.includes(name) ...<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1153"}
   P38{"if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null ...)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1163"}
   P39{"if (!installed)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:1169"}
-  P40{"if (semver.valid(version) === null &#124;&#124; !semver.gt(version, from))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:752"}
+  P40{"if (semver.valid(version) === null || !semver.gt(version, from))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:752"}
   P41{"target.kind === 'git'<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:755"}
-  P42{"if (spec === undefined &#124;&#124; pinned === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:812"}
+  P42{"if (spec === undefined || pinned === undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:812"}
   P43{"if (unreachable !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:774"}
-  P44{"if (removal.application === 'failed' &#124;&#124; removal.application === 'cancelled')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:787"}
+  P44{"if (removal.application === 'failed' || removal.application === 'cancelled')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:787"}
   P45{"if (result.application !== 'failed' && result.application !== 'cancelled')<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/index.ts:790"}
 
   B31["B31 setPluginEnabled unknown-plugin"]
@@ -338,8 +338,8 @@ flowchart TD
   E13(["plugin_manager tool call"])
   E14(["dsh plugin <args>"])
 
-  P46{"args.action === 'list_plugins' &#124;&#124; args.action === 'list_bundles'<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/tools.ts:123"}
-  P47{"if (!Number.isInteger(offset) &#124;&#124; offset < 0 &#124;&#124; !Number.isInteger(limit) &#124;&#124; limit < 1 &#124;&#124; limit > 100)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/tools.ts:127"}
+  P46{"args.action === 'list_plugins' || args.action === 'list_bundles'<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/tools.ts:123"}
+  P47{"if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/tools.ts:127"}
   P48{"if (!existsSync(join(dir, 'package.json')))<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/operations.ts:603"}
   P49{"if (active !== undefined)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/operations.ts:316"}
   P50{"if (preflight.length > 0)<br/>vendor/dsh-harness/packages/boot/plugin-manager/src/operations.ts:380"}

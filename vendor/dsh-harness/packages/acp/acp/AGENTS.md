@@ -137,7 +137,7 @@ flowchart TD
   E3(["ACP session/new"])
   P5{"if (closed)<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:114"}
   P6{"if (!isAbsolute(params.cwd))<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:510"}
-  P7{"additionalDirectories !== undefined and !== null and length &gt; 0<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:511"}
+  P7{"additionalDirectories !== undefined and !== null and length > 0<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:511"}
   P8{"create, configOptions or flush rejects?<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:234"}
   P9{"error instanceof AcpMcpConfigError<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:218"}
   B04["B04 bridge disposed"]
@@ -318,7 +318,7 @@ flowchart TD
   P3{"live, activating, owned elsewhere, subagent origin, missing or relative cwd?<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:306"}
   P4{"params.cwd defined and sameDirectory(header.cwd, params.cwd) is false?<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:314"}
   P5{"const remaining = cursor === undefined<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:322"}
-  P6{"remaining.length &gt; page.length<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:326"}
+  P6{"remaining.length > page.length<br/>vendor/dsh-harness/packages/acp/acp/src/index.ts:326"}
   B34["B34 list cwd parameter rejected"]
   B35["B35 list cursor rejected"]
   B36["B36 entry omitted: not resumable"]
@@ -378,7 +378,7 @@ flowchart TD
 
   E3(["session/event: assistant/message"])
   P16{"block.type === 'reasoning'<br/>vendor/dsh-harness/packages/acp/acp/src/updates.ts:23"}
-  P17{"block.text.length &gt; 0<br/>vendor/dsh-harness/packages/acp/acp/src/updates.ts:24"}
+  P17{"block.text.length > 0<br/>vendor/dsh-harness/packages/acp/acp/src/updates.ts:24"}
   P18{"block.type === 'text'<br/>vendor/dsh-harness/packages/acp/acp/src/content.ts:218"}
   P19{"block.text.length === 0<br/>vendor/dsh-harness/packages/acp/acp/src/content.ts:219"}
   P20{"block.type !== 'image'<br/>vendor/dsh-harness/packages/acp/acp/src/content.ts:221"}

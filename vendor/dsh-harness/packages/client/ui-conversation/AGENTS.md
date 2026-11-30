@@ -56,7 +56,7 @@ flowchart TD
   P5{"!running #124;#124; !steeringAvailable<br/>vendor/dsh-harness/packages/client/ui-conversation/src/client/input/submission-policy.ts:36"}
   P6{"gesture === 'enter'<br/>vendor/dsh-harness/packages/client/ui-conversation/src/client/input/submission-policy.ts:37"}
   P0{"trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true<br/>vendor/dsh-harness/packages/client/ui-conversation/src/client/input/machine.ts:147"}
-  P7{"first !== undefined && performance.now() &lt;= first.deadline<br/>vendor/dsh-harness/packages/client/ui-conversation/src/client/stop-sequence.ts:41"}
+  P7{"first !== undefined && performance.now() <= first.deadline<br/>vendor/dsh-harness/packages/client/ui-conversation/src/client/stop-sequence.ts:41"}
   B01["B01 claimed command"]
   B02["B02 slash adjudicated"]
   B03["B03 plain message sent (default)"]

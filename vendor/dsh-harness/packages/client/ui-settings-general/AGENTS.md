@@ -62,7 +62,7 @@ flowchart TD
   P07 -- "held error, no view" --> B08["B08 document status unavailable"]
   HS --> P08{"const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id<br/>vendor/dsh-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx:60"}
   P08 -- "activeId no longer registered" --> B09["B09 first section rendered instead"]
-  HS --> P09{"return state.phase === 'ready' && (main === undefined &#124;&#124; main.blank)<br/>vendor/dsh-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx:146"}
+  HS --> P09{"return state.phase === 'ready' && (main === undefined || main.blank)<br/>vendor/dsh-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx:146"}
   P09 -- "ready and main view blank" --> B10["B10 onboarding step mounts"]
   HS --> P10{"if (appeared && open) close()<br/>vendor/dsh-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx:166"}
   P10 -- "step appears while panel open" --> B11["B11 panel closes"]

@@ -56,7 +56,7 @@ flowchart TD
   P2{"counts.get(entry.options.id) === 1<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:43"}
   P3{"row.group && Array.isArray(row.config)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:22"}
   P4{"overridden.has(entry.options.id)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:63"}
-  P5{"patch.id !== entry.options.id &#124;&#124; patch.insert !== undefined<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:74"}
+  P5{"patch.id !== entry.options.id || patch.insert !== undefined<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:74"}
   B01["B01 entry listed"]
   B02["B02 omitted: duplicate id"]
   B03["B03 omitted: not under the root Include, empty list when none pass"]
@@ -84,7 +84,7 @@ Edit admission and document shaping. `B12` is a row-bearing state (the edit cont
 ```mermaid
 flowchart TD
   E3(["ctx.configEditor.edit(entry, change)"])
-  P6{"!this.entries().includes(entry) &#124;&#124; entry.fiber === undefined<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:94"}
+  P6{"!this.entries().includes(entry) || entry.fiber === undefined<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:94"}
   P7{"!this.entries().includes(entry)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:97"}
   P8{"fiber.state !== FiberState.ACTIVE<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:102"}
   P9{"fiber.resolveConfig(next) raises ValidationError<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:103"}
@@ -92,7 +92,7 @@ flowchart TD
   P11{"document.errors[0] !== undefined<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:113"}
   P12{"!isSeq(document.contents)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:114"}
   P13{"isDeepStrictEqual(next, inherited)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:119"}
-  P14{"index &lt; 0<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:126"}
+  P14{"index < 0<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:126"}
   B08["B08 reject: entry no longer available"]
   B09["B09 reject: entry changed during reload"]
   B10["B10 reject: plugin no longer active"]
@@ -132,7 +132,7 @@ Commit phase of the same `edit()` call: the candidate document is built, `visit(
 ```mermaid
 flowchart TD
   E4(["edit(): candidate document built"])
-  P15{"node.items.length !== 1 &#124;&#124; typeof node.get('__jsExpr') !== 'string'<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:129"}
+  P15{"node.items.length !== 1 || typeof node.get('__jsExpr') !== 'string'<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:129"}
   P16{"!isDeepStrictEqual(effective?.config ?? {}, next)<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:138"}
   P17{"reconcileProfilePatches raises, catch at :144<br/>vendor/dsh-harness/packages/boot/config-editor/src/index.ts:143"}
   B19["B19 __jsExpr map rewritten as a !!js scalar"]
