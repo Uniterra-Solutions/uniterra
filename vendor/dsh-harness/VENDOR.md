@@ -1,0 +1,126 @@
+# Vendored DeepSeek Harness source (dsh)
+
+The complete source tree of the DeepSeek Harness monorepo, pinned by release
+tag and copied into `vendor/dsh-harness/`, so this workspace builds and runs dsh
+from source instead of from the installed npm packages.
+
+## Pin ledger
+
+| Directory             | Upstream                         | Pinned tag       | Pinned commit                              | License |
+| --------------------- | -------------------------------- | ---------------- | ------------------------------------------ | ------- |
+| `vendor/dsh-harness/` | `deepseek-ai/deepseek-harness`   | `dsh-v0.2.2-rc.5` | `9c2670d3bce5275e0d1610272958121af87787bb` | MIT     |
+
+The tag is lightweight (it points at that commit directly); the commit was read
+from `git ls-remote` on 2026-12-01. The source is the GitHub tag archive
+`https://github.com/deepseek-ai/deepseek-harness/archive/refs/tags/dsh-v0.2.2-rc.5.tar.gz`,
+41 MiB, SHA-256
+`4e24e132a9fc267d5cdc5724525873db2575680e073fd2db4519b92553614215`.
+It was unpacked and copied in with
+`rsync -a --exclude node_modules --exclude .dsh-build`; the copy therefore has
+no `.git` and must stay a plain directory inside the uniterra worktree.
+
+The pin is the family the installed app runs: DeepSeek Harness 0.2.2-rc.5
+(`dsh --version`, app bundle 0.2.2-rc.5).
+
+## What is in the tree
+
+- 21,062 regular files and 13 relative symlinks, 195 MiB on disk.
+- 374 packages at `packages/<group>/<pkg>/` across 59 groups, plus 5 apps
+  (`cli`, `desktop`, `desktop-host`, `plugin-market-generator`, `web`).
+- Its own workspace manifest and install state: `pnpm-workspace.yaml`,
+  `pnpm-lock.yaml` (lockfile version 9.0), and `patches/` (12 dependency
+  patches applied through pnpm `patchedDependencies`). The tree is
+  self-contained; it is never a member of this repository's workspace.
+- Upstream toolchain: Node >= 24.9.0 and pnpm 11.28.5.
+- Build entry `tsx scripts/build.ts` (`pnpm run build`), host-only entry
+  `pnpm run build:lib:host`, and the CLI entry `apps/cli/lib/bin.js`
+  (package `@deepseek-ai/dsh`, bin name `dsh`). Build outputs (`lib/`, `dist/`,
+  `apps/web/dist/`, `node_modules/`, `.dsh-build/`) are ignored by the root
+  `.gitignore` and never committed.
+
+## Why source instead of the npm packages
+
+A published tarball gives you compiled `lib/` and, at this pin, `src/` as well —
+376 of 379 package manifests list `src` in `files`. What a tarball cannot give
+you is the workspace: no tsconfig project graph, no `scripts/build.ts`, no
+`patches/`, no test suites or recorded-session snapshots, and no lockfile. Any
+change that spans packages, or that must be built and tested as upstream builds
+it, needs this tree.
+
+## Local divergences
+
+Everything else is pristine upstream source at this tag. The audit in the next
+section proves this; never edit an upstream file without recording the change
+here.
+
+| File                                                  | Upstream                                        | Change                                                       | Why                                                                                                                                                                                                                                                                        | Status at `dsh-v0.2.2-rc.5`                                                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `package.json`                                        | `"postinstall": "node scripts/install-lefthook.mjs"` | `"postinstall": "node scripts/install-vendored-nopostinstall.mjs"` | Upstream's postinstall configures Git for the repository it runs in: it writes `extensions.worktreeConfig` and worktree-level `core.hooksPath` into that repository's config and installs lefthook hooks. This copy lives INSIDE the uniterra worktree, so the upstream script would reconfigure OUR Git hooks. | **STILL APPLIED.** The 0.2.2-rc.5 installer still writes those keys (`scripts/install-lefthook.mjs` sets `extensions.worktreeConfig` and `core.hooksPath`). |
+| `scripts/install-vendored-nopostinstall.mjs`          | (absent)                                        | added: prints one line and exits                             | The no-op the row above points at. Keeps `pnpm install` in the vendored tree from mutating the parent repository.                                                                                                                                                            | **STILL APPLIED.**                                                                                                             |
+
+Ours, not upstream (excluded from the audit below): this `VENDOR.md`.
+
+### Not applied at this pin
+
+The earlier `dsh-v0.1.5-rc.2` pin carried two compatibility aliases
+(`isJsonValue`/`snapshotJsonValue` re-exported from `dsh-session`, and
+`CallId`/`assertNever`/`deepFreeze` re-exported from `dsh-llm`). They existed to
+keep plugins built against the older npm family loadable against newer source.
+This workspace installs no `@deepseek-ai/*` npm family, so neither alias is
+applied and the tree is pristine there. Re-add one only if a package here pins
+an npm family that still imports the retired spellings.
+
+## Audit (audited, not assumed)
+
+Run against the extracted archive and the vendored copy for this pin:
+
+```sh
+rsync -rlcn --delete --exclude node_modules --exclude .dsh-build \
+  <extract>/deepseek-harness-dsh-v0.2.2-rc.5/ vendor/dsh-harness/
+```
+
+`-c` compares file contents and `-l` compares symlink targets, so the dry run
+reports every byte that differs. At this pin it reports exactly two entries:
+
+```
+*deleting scripts/install-vendored-nopostinstall.mjs
+>fcsT.... package.json
+```
+
+The deletion is our added no-op script; `package.json` differs by the single
+`postinstall` line shown above. `diff -rq` reports the same two differences
+(its `Directory loop detected` lines are the `.claude/skills -> ../.agents/skills`
+symlink, present on both sides, not a difference).
+
+## Updating the pin
+
+1. Resolve the tag commit:
+   `git ls-remote https://github.com/deepseek-ai/deepseek-harness.git 'refs/tags/<tag>'`.
+2. Download `https://github.com/deepseek-ai/deepseek-harness/archive/refs/tags/<tag>.tar.gz`,
+   record its SHA-256, and unpack it.
+3. `rsync -a --delete --exclude node_modules --exclude .dsh-build <extract>/ vendor/dsh-harness/`.
+4. Re-apply each divergence above (or retire it with the stated condition) and
+   rewrite this ledger with the new tag, commit, archive hash, and tree facts.
+5. Run the audit command above and confirm only the recorded differences appear.
+6. `pnpm run build:vendored-dsh` from the repository root, then commit the tree,
+   this ledger, and the lockfile together.
+
+## Development loop
+
+From the repository root:
+
+```sh
+# one-time, and after every pin update: install (frozen lockfile) + full build
+pnpm run build:vendored-dsh
+
+# after changing only a host (server-side) package under vendor/dsh-harness
+pnpm run build:vendored-dsh --no-install --host-only
+
+# verify the built CLI standalone
+node vendor/dsh-harness/apps/cli/lib/bin.js --version   # 0.2.2-rc.5
+```
+
+`pnpm run build:vendored-dsh` refuses to run on Node older than 24.9.0, which is
+upstream's own engine floor. It runs `pnpm install --frozen-lockfile` inside the
+vendored tree and then upstream's `pnpm run build`; `--host-only` runs
+`pnpm run build:lib:host` instead (the fast loop for server-side edits).

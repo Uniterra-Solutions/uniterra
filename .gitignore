@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output (the vendored dsh tree emits lib/, dist/ and .dsh-build/)
+lib/
+dist/
+.dsh-build/
+*.tsbuildinfo
+
+# logs
+*.log
+
+# OS
+.DS_Store
