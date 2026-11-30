@@ -36,7 +36,7 @@ whether progress and cancellation exist at all.
 | Client plugin `apply` (export `./client`) | `ctx.plugin({ apply })`, `inject = ['remote']` | `vendor/dsh-harness/packages/client/file-upload/src/client/index.ts:24` |
 | Client `upload` | `ctx.fileUpload.upload(sessionId, data, name?, signal?, onProgress?)` | `vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:192` |
 | Client `uploadImage` | `ctx.fileUpload.uploadImage(sessionId, blob, mediaType, name?, signal?, onProgress?)` | `vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:224` |
-| Client `post` (transport seam) | `ctx.fileUpload.post({ path, body, headers?, signal?, onProgress? })` | `vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:179` |
+| Client `post` (transport seam) | `(ctx.fileUpload as FileUploadRuntime).post({ path, body, headers?, signal?, onProgress? })` — `post` is not a `FileUploadService` member, so the cast is required; verified by round 2: vendor/dsh-harness/packages/client/file-upload/src/client/AGENTS.md | `vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:179` |
 
 The `./typert` and `./remote` exports resolve to generated `lib/typert.host.js` / `lib/typert.remote-client.js`,
 produced from the `@Remote('upload')` decorator at `vendor/dsh-harness/packages/client/file-upload/src/index.ts:112`
@@ -401,9 +401,16 @@ pnpm run test:gui    # vitest run packages/client packages/host
 | `vendor/dsh-harness/packages/client/file-upload/src/client/` | own `./client` export and its own browser compile face (`tsconfig.client.json`); `apply` provides `ctx.fileUpload` | 2 |
 
 The rows for that root (B33–B51) are already in this file because the `./client` export is part of this member's
-caller surface; a round-2 pass over that directory would confirm them rather than derive new ones. No other
-directory in this unit owns an entry point: `src/http-route.ts`, `src/protocol.ts`, and `src/types.ts` are
-imported only through the Host face.
+caller surface; round 2 confirmed them and derived two directory-local rows this table does not carry — the
+child file's `B01` (`progress.lengthComputable` at
+`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:96`) and `B02` (the page carrier's
+`duplex: 'half'` for a stream body at
+`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:265`) — recorded in
+`vendor/dsh-harness/packages/client/file-upload/src/client/AGENTS.md`. No other directory in this unit owns an
+entry point: `src/http-route.ts` is imported only through the Host face, while `src/protocol.ts` and
+`src/types.ts` are shared with the Client face
+(`vendor/dsh-harness/packages/client/file-upload/tsconfig.client.json:8`–`:14`). verified by round 2:
+vendor/dsh-harness/packages/client/file-upload/src/client/AGENTS.md
 
 ## Provenance
 

@@ -133,11 +133,13 @@ flowchart TD
   reach the caller, and the numeric checks are non-negative *safe integers*
   (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:392`), so `bytes: 1.5` and
   `width: 2 ** 53` are rejected as invalid receipts.
-- **Both carriers send cookies explicitly**: the Worker's XHR sets `withCredentials = true`
-  (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:90`) and the page carrier's fetch
-  sets `credentials: 'include'`
-  (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:137`). Dropping either silently
-  unauthenticates one carrier.
+- **Cookie credentials are explicit only on the Worker carrier**: the Blob protocol's XHR sets
+  `withCredentials = true` (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:90`) and
+  the stream protocol's `doFetch` init sets `credentials: 'include'`
+  (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:137`). The page carrier's init
+  (`customTransport`, `vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:261`) carries
+  `method`, `headers`, `body`, an optional `duplex`, and an optional `signal`, with no `credentials`
+  member, so the page hook's fetch applies its own default credentials mode.
 - **The page carrier propagates the hook's error unchanged**
   (`vendor/dsh-harness/packages/client/file-upload/src/client/runtime.ts:268`), while a Worker-side failure
   is flattened to message text

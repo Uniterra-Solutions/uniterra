@@ -9,8 +9,13 @@ placeholder. Each document is plain HTML plus an optional script pair; it owns n
 its preload (or, on Windows, a MessagePort shim) hands it, and sends back only a response index or a
 named action with a version. What a caller observes is the copy, which buttons exist, the progress line,
 the error line and the download-page fallback of a shell document, and which action a click sends. The
-parent file owns the `dsh-app://` protocol arm that serves these files (`vendor/dsh-harness/apps/desktop/AGENTS.md`, `B11`);
-this file starts at the loaded document.
+parent file owns the `dsh-app://` protocol arm, `if (url.hostname === 'shell') return
+serveWebDocument(request, join(app.getAppPath(), url.pathname === '/design-platform.css' ? 'lib/welcome'
+: 'renderer'))`, which serves the shell documents — `update-dialog.html` and
+`mandatory-update.html` (`vendor/dsh-harness/apps/desktop/src/main.ts:800-801`,
+`vendor/dsh-harness/apps/desktop/AGENTS.md`, `B11`); `welcome.html` and `policy-login-loading.html` are
+`loadFile` documents and never take that arm (`vendor/dsh-harness/apps/desktop/src/welcome-window.ts:120`,
+`vendor/dsh-harness/apps/desktop/src/policy-test-auth.ts:127`). This file starts at the loaded document.
 
 ## Entry points
 

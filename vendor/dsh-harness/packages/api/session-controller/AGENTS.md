@@ -30,8 +30,10 @@ The 25 rows below cover the five entry points above. They are a deliberate subse
 remaining Remote methods (`fork`, `selectModel`, `rename`, `updateQueue`, `cancel`, `attachment`, `wait`,
 `state`, `observeState`, `observeEvent`, `observeProjections`, `control`, `list`, `search`, `modelCatalog`,
 `initializeDefaultModel`, `canOpenWorkspacePath`, `workspaceDesktop`, `openWorkspacePath`,
-`workspacePathApplications`), the `skills` / `fileReferences` plugins, and the whole `src/client/` browser face
-are **unstudied gaps, not exclusions** — do not read their absence as "no branches there".
+`workspacePathApplications`) and the `skills` / `fileReferences` plugins are **unstudied gaps, not
+exclusions** — do not read their absence as "no branches there". The `src/client/` browser face is no longer one
+of them: round 2 studied it as the nested unit below, with 15 rows over its 7 entry points
+(verified by round 2: `vendor/dsh-harness/packages/api/session-controller/src/client/AGENTS.md`).
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -234,7 +236,7 @@ These commands were not executed during this study (read-only pass).
 
 | Path | Why it is a separate unit | Round |
 | --- | --- | --- |
-| `vendor/dsh-harness/packages/api/session-controller/src/client/` | own import entry (`./client` in `package.json`, built from `tsconfig.client.json`): the browser `Session` objects, the journal/transport layer, and the wire contract validators under `src/client/contract/` | 2 |
+| `vendor/dsh-harness/packages/api/session-controller/src/client/` | own import entry (`./client` in `package.json`, built from `tsconfig.client.json`): the `ctx.sessions` catalog and its browser `Session` objects, the Agent scope generations, the list and projection stores, the Host-wide control stream and one journal per opened Session, and the wire-event validator at `src/client/session-wire-event.ts` — the `src/client/contract/` files hold the outward `SessionFace` / `ISessions` / snapshot / event-window declarations, not validators; verified by round 2: `vendor/dsh-harness/packages/api/session-controller/src/client/AGENTS.md` | 2 |
 
 `src/history/`, `src/state/`, and `src/web/` are module trees reached only through the Host controller; they own
 no export entry point, so they are not separate units and their branches belong to the rows above.

@@ -64,7 +64,7 @@ the locale and title effects at `vendor/dsh-harness/apps/desktop/src/client/Welc
 
 ```mermaid
 flowchart TD
-  E1(["dsh-app://shell/welcome.html loads lib/welcome/welcome.js"])
+  E1(["loadFile of renderer/welcome.html on a file:// base (vendor/dsh-harness/apps/desktop/src/welcome-window.ts:120) loads ../lib/welcome/welcome.js; via dsh-app://shell/welcome.html that script 404s — only /design-platform.css maps into lib/welcome (vendor/dsh-harness/apps/desktop/src/main.ts:801)"])
   B01["B01 mount into the React root, unmount on pagehide (default)"]
   E2(["Welcome mounted with window.dshWelcome"])
   P1{"page state, initial 'entry'<br/>vendor/dsh-harness/apps/desktop/src/client/WelcomePage.tsx:20"}

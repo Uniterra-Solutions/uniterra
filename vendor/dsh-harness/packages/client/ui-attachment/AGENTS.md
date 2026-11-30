@@ -7,9 +7,12 @@ This package is every pixel the conversation UI shows about attachments, and not
 state, no upload transport, and no attachment bytes. A consuming plugin mounts it and gets five slot entries
 filled from data the slot owners already hold — the composer's draft rail (one ordered row of image thumbnails
 and generic-file cards, upload progress, retry, removal), the full-viewport drop invitation that appears while
-an external file drag is over the page, and one shared image gallery that renders a lone image large, several as
-64px tiles, or contained list thumbnails in Chat, Trajectory and tool results — plus the document-level
-`ImageLightbox` behind a click. The user can tell which way every branch went: a card shows a spinner, an
+an external file drag is over the page, and one shared image gallery that fills the Chat, Trajectory and
+tool-result image positions and renders a lone image large, several as 64px tiles, or contained list thumbnails
+(the last only where the owner supplies the `thumbnail` hint, which only the Trajectory attachment list does,
+`vendor/dsh-harness/packages/client/ui-trajectory/src/client/TrajectoryTable.tsx:1284`; verified by round 2:
+`vendor/dsh-harness/packages/client/ui-attachment/src/client/AGENTS.md`) — plus the document-level `ImageLightbox`
+behind a click. The user can tell which way every branch went: a card shows a spinner, an
 extension and byte size, or a retry control; a thumbnail explains a Host refusal or offers retry; a rail arrow or
 a drop overlay is present or absent; the drop either adds attachments or does nothing. Strings come from the
 `conversation` locale namespace, and a Factory replacement may pass its own complete label set.
@@ -31,7 +34,7 @@ browser plugin that does all registration (`vendor/dsh-harness/packages/client/u
 | Trajectory image slot | `conversation.trajectory.images`, `priority: 100` | `vendor/dsh-harness/packages/client/ui-attachment/src/client/index.ts:41` |
 | Tool-result image slot | `tool.call.images`, `priority: 100` | `vendor/dsh-harness/packages/client/ui-attachment/src/client/index.ts:44` |
 | User gesture: file drop | document `dragenter` / `dragover` / `dragleave` / `drop` + window `dragend`, installed by the mounted composer | `vendor/dsh-harness/packages/client/ui-attachment/src/client/drop-events.ts:82` |
-| User gesture: original-image open | click a loaded thumbnail → `ImageLightbox`; click a composer thumbnail → `ImageLightbox` | `vendor/dsh-harness/packages/client/ui-attachment/src/MessageImage.tsx:155` |
+| User gesture: original-image open | click a loaded gallery thumbnail → `ImageLightbox`; click a composer thumbnail → `ImageLightbox` | `vendor/dsh-harness/packages/client/ui-attachment/src/MessageImage.tsx:155` (gallery); `vendor/dsh-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx:159` (composer, opened by `setPreview` at `vendor/dsh-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx:130`) — verified by round 2: `vendor/dsh-harness/packages/client/ui-attachment/src/client/AGENTS.md` |
 
 The export map's other faces are not entry points with branches: `./src/*` re-exports raw sources, `./locale/*.json`
 ships the package's own `meta` strings, and `./package.json` is metadata.
@@ -131,7 +134,11 @@ selected by the trajectory slot's own props, not by image count.
   the returned cleanup is the only thing that removes them (`:87`).
 - **The token's retained file wins over `dataTransfer.files`.** `const files = image === undefined ? [...dataTransfer.files] : [image]`
   (`vendor/dsh-harness/packages/client/ui-attachment/src/client/drop-events.ts:78`) — a browser drag that carries files
-  must still deliver the original bytes, and a foreign or expired token without files is ignored (`B06`).
+  must still deliver the original bytes, and a foreign or expired token with no files adds nothing: on a composer
+  card the drop is consumed (`vendor/dsh-harness/packages/client/ui-attachment/src/client/drop-events.ts:74`, `:75`) and the
+  empty-list guard `files.length > 0` (`vendor/dsh-harness/packages/client/ui-attachment/src/client/drop-events.ts:79`) is what
+  keeps `onAddFiles` silent — `B06` admits the token type at `:41`, so it never takes this path (verified by round 2:
+  `vendor/dsh-harness/packages/client/ui-attachment/src/client/AGENTS.md`).
 - **A local preview must never call the loader.** The load effect returns early on `if (attachment === undefined) return`
   (`vendor/dsh-harness/packages/client/ui-attachment/src/MessageImage.tsx:104`), and the source is
   `preview?.url ?? loaded` (`:112`); turning the preview arm into a gateway load would break submission echoes.
@@ -175,10 +182,14 @@ package is consumed through; the GUI HMR path needs the client bundle rebuilt fo
 
 | Path | Why it is a separate unit | Round |
 | --- | --- | --- |
-| `vendor/dsh-harness/packages/client/ui-attachment/src/client/` | own `./client` export, its own `apply`, and the browser-only inject face (`slots`, `fileDrag`) | 2 |
+| `vendor/dsh-harness/packages/client/ui-attachment/src/client/` | the package's `./client` export resolves here (the directory carries no manifest): its own `apply`, and the browser-only inject face (`slots`, `fileDrag`) | 2 |
 
 The rows for that half (B02–B11, B15) are already in this file because the `./client` export is part of this
-member's caller surface; a round-2 pass over that directory would confirm them rather than derive new ones. No other
+member's caller surface. The round-2 study re-checked every one of them against the code and they stand, and it
+additionally recorded eight rows of its own for decisions this table carries only in passing or not at all — the
+clickable thumbnail default, the uploading image's progress track, the file/image dispatch, the drop's directory
+scan, the unnamed-file label fallbacks, the layout-hint forwarding and the limits line (verified by round 2:
+`vendor/dsh-harness/packages/client/ui-attachment/src/client/AGENTS.md`). No other
 directory owns an entry point: `src/AttachmentRail.tsx`, `src/FileCard.tsx`, `src/MessageImage.tsx` and
 `src/DropOverlay.tsx` are shared components rendered only through `src/client/` (`vendor/dsh-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx:8`,
 `vendor/dsh-harness/packages/client/ui-attachment/src/client/MessageImages.tsx:5`), and `locale/` is data.

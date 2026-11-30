@@ -5,12 +5,14 @@
 
 The Electron shell that ships the dsh Web workspace as a native application. It owns the application
 profile directory, the `dsh-app://` document protocol, the windows (workspace, native welcome, update
-dialog, mandatory-update overlay), the single-instance lock, the quit path, and the desktop release
-updater. Its callers are a person launching the app and the preload/renderer pairs inside it; what they
-observe is which window appears, which HTTP status a `dsh-app://` request receives, whether an IPC call
-is answered or rejected, which update prompt is shown, and whether a quit happens now or after a
-confirmation. The Electron main bundle is `lib/main.js` built from `src/main.ts`; the workspace itself
-is served by the separately launched Host process, not by this unit.
+dialog, policy login), the mandatory-update overlay (a standalone window, or a win32 iframe inside the
+workspace window), the single-instance lock, the quit path, and the desktop release updater. Its callers
+are a person launching the app and the preload/renderer pairs inside it; what they observe is which
+window appears, which HTTP status a `dsh-app://` request receives, whether an IPC call is answered or
+rejected, which update prompt is shown, and whether a quit happens now or after a confirmation. The
+window list and the overlay form are verified by round 2: vendor/dsh-harness/apps/desktop/renderer/AGENTS.md.
+The Electron main bundle is `lib/main.js` built from `src/main.ts`; the workspace itself is served by the
+separately launched Host process, not by this unit.
 
 ## Entry points
 
@@ -38,7 +40,7 @@ is served by the separately launched Host process, not by this unit.
 | `B08` | quit during installer handoff | `before-quit` does not prevent default; the installer owns the exit and Host cleanup is skipped | `if (shellInstallerOwnsQuit) {` | `vendor/dsh-harness/apps/desktop/src/main.ts:1525` | the restart after a confirmed update install | flag set at `vendor/dsh-harness/apps/desktop/src/main.ts:749` |
 | `B09` | quit without asking | quit proceeds immediately, no dialog | `if (skipQuitConfirmation \|\| sessionEnding) { finishQuit(); return }` | `vendor/dsh-harness/apps/desktop/src/main.ts:1539` | OS session end; crash-recovery "restart" | `skipQuitConfirmation` is set only by `quitWithoutConfirmation()` (`vendor/dsh-harness/apps/desktop/src/main.ts:101`) |
 | `B10` | quit confirmation | no prompt when nothing would be interrupted (app exits); otherwise a native box — response 0 quits, any other response keeps the app running | `if (inspection === undefined) return true` / `if (prompt === undefined) return true` / `return result.response === 0` | `vendor/dsh-harness/apps/desktop/src/quit-confirmation.ts:76` | quit with an active task versus quit with nothing running | a failed or slow Host inspection counts as `unknown` → `quitActiveTasks` (`vendor/dsh-harness/apps/desktop/src/quit-confirmation.ts:16`, 2 s deadline `vendor/dsh-harness/apps/desktop/src/host-process.ts:59`) |
-| `B11` | shell-owned document | a file from the packaged `renderer/` directory is returned (`design-platform.css` from `lib/welcome`) | `if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),` | `vendor/dsh-harness/apps/desktop/src/main.ts:800` | `dsh-app://shell/welcome.html` | also the update dialog and mandatory overlay documents |
+| `B11` | shell-owned document | a file from the packaged `renderer/` directory is returned (`design-platform.css` from `lib/welcome`) | `if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),` | `vendor/dsh-harness/apps/desktop/src/main.ts:800` | `dsh-app://shell/update-dialog.html` | the mandatory overlay takes the same route; `welcome.html` and the login placeholder `policy-login-loading.html` are `file://` documents loaded by `loadFile`, never served here — verified by round 2: vendor/dsh-harness/apps/desktop/renderer/AGENTS.md |
 | `B12` | workspace entry document | the built Web `index.html` (or an asset) is served with `__DSH_BOOT_READY__` injected into `<head>` | `url.pathname === '/' \|\| url.pathname === '/index.html' \|\| url.pathname.startsWith('/assets/')` (plus `/favicon.svg`, `/manifest.webmanifest`) | `vendor/dsh-harness/apps/desktop/src/main.ts:803` | first paint of the workspace window | missing asset → 404 from `vendor/dsh-harness/apps/desktop/src/web-document.ts:28` |
 | `B13` | Host not ready | `503` with no body | `if (backend.host === undefined \|\| hostUrl === undefined \|\| hostCookie === undefined) {` | `vendor/dsh-harness/apps/desktop/src/main.ts:807` | reload the workspace while the Host is restarting | |
 | `B14` | forwarded to the Host (default) | the request is proxied to the authenticated Host URL with the shell's cookie; `/plugins/*` responses become `cache-control: no-store` | fall-through of the `app` host branch (`return forwardWebRequest(request, hostUrl, hostCookie)`) | `vendor/dsh-harness/apps/desktop/src/main.ts:810` | `dsh-app://app/api/session` with the Host up | default of the `app` host; `no-store` at `vendor/dsh-harness/apps/desktop/src/web-document.ts:111` |
@@ -258,8 +260,8 @@ pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/dev.ts
 
 | Path | Why it is a separate unit | Round |
 | --- | --- | --- |
-| `vendor/dsh-harness/apps/desktop/scripts/` | its own argv entry points for packaging, signing, publication and upload (`package-target.ts`, `upload-target.ts`, `desktop-publish.ts`), none of which the app process calls | 2 |
-| `vendor/dsh-harness/apps/desktop/renderer/` | shell-owned documents loaded as separate browser documents (`welcome.html`, `update-dialog.html`, `mandatory-update.html`), each with its own script and paired preload | 2 |
+| `vendor/dsh-harness/apps/desktop/scripts/` | its own argv entry points for packaging, signing, publication and upload (`package-target.ts`, `upload-target.ts`, `publish-desktop-ci.ts`, `windows-signing-preflight.ts`, `sign-primary-runtime.ts`); `desktop-publish.ts` is a library reached from `publish-desktop-ci.ts`, never run from a terminal, and the app process calls none of them — verified by round 2: vendor/dsh-harness/apps/desktop/scripts/AGENTS.md | 2 |
+| `vendor/dsh-harness/apps/desktop/renderer/` | static documents loaded as separate browser documents: `update-dialog.html` and `mandatory-update.html` through `dsh-app://shell/`, `welcome.html` and the login placeholder `policy-login-loading.html` through `loadFile` (`file://`); each has its own script, and all but the preload-free placeholder have a paired preload — verified by round 2: vendor/dsh-harness/apps/desktop/renderer/AGENTS.md | 2 |
 | `vendor/dsh-harness/apps/desktop/src/client/` | the native welcome renderer bundle, built from `welcome.tsx` into `lib/welcome/welcome.js` by the inline Vite config, with its own IPC surface | 2 |
 
 `vendor/dsh-harness/apps/desktop/src/updates/electron-updater/` is not a package root: it exports three
