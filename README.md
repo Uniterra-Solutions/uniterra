@@ -45,3 +45,12 @@ divergences, the re-audit command, and the update procedure live in
 `vendor/dsh-harness/VENDOR.md`. Never edit a vendored upstream file without
 recording the divergence there, and never run `pnpm install` inside
 `vendor/dsh-harness` expecting it to touch this repository's Git config.
+
+## The dsh study
+
+`vendor/dsh-harness` carries a `pdd-study` branch inventory: every one of its
+391 workspace members has an `AGENTS.md` with entry points, a cited branch
+table, and the mermaid selection paths that reach each branch. Start at the
+root [AGENTS.md](AGENTS.md); the per-member index is
+[docs/study-index.md](docs/study-index.md). Read the member's file before
+editing that member, and re-check any citation against the pinned tree.
