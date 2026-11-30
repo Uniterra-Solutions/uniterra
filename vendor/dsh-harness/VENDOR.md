@@ -85,7 +85,9 @@ that workspace member, generated against this pin. It is ours, not upstream sour
   against the recorded base (Workflow B of the skill) rather than trusting the old
   rows; delete any study file whose unit no longer exists.
 - The files are the only upstream-absent members of this tree, so the audit below
-  excludes exactly those two globs plus this ledger — nothing else.
+  excludes every `AGENTS.md` plus this ledger — nothing else. The 30 upstream-owned
+  `AGENTS.md` files are covered by a second read: `git diff --stat <import-commit>
+  HEAD -- <the 30 paths>` must be empty.
 
 ## Audit (audited, not assumed)
 
@@ -93,7 +95,7 @@ Run against the extracted archive and the vendored copy for this pin:
 
 ```sh
 rsync -rlcn --delete --exclude node_modules --exclude .dsh-build --exclude '/VENDOR.md' \
-  --exclude 'packages/*/*/AGENTS.md' --exclude 'apps/*/AGENTS.md' \
+  --exclude '**/AGENTS.md' \
   <extract>/deepseek-harness-dsh-v0.2.2-rc.5/ vendor/dsh-harness/
 ```
 
