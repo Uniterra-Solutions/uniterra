@@ -57,8 +57,10 @@ here.
 | ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `package.json`                                        | `"postinstall": "node scripts/install-lefthook.mjs"` | `"postinstall": "node scripts/install-vendored-nopostinstall.mjs"` | Upstream's postinstall configures Git for the repository it runs in: it writes `extensions.worktreeConfig` and worktree-level `core.hooksPath` into that repository's config and installs lefthook hooks. This copy lives INSIDE the uniterra worktree, so the upstream script would reconfigure OUR Git hooks. | **STILL APPLIED.** The 0.2.2-rc.5 installer still writes those keys (`scripts/install-lefthook.mjs` sets `extensions.worktreeConfig` and `core.hooksPath`). |
 | `scripts/install-vendored-nopostinstall.mjs`          | (absent)                                        | added: prints one line and exits                             | The no-op the row above points at. Keeps `pnpm install` in the vendored tree from mutating the parent repository.                                                                                                                                                            | **STILL APPLIED.**                                                                                                             |
+| `packages/*/*/AGENTS.md`, `apps/*/AGENTS.md`          | (absent)                                        | added: a `pdd-study` study block per workspace member        | Branch inventories an agent reads before editing that package. Upstream has no `AGENTS.md` at member level; its 30 files live at group/root paths and are untouched.                                                                                                          | **STILL APPLIED at this pin.** A re-pin invalidates them; see Study output.                                                    |
 
-Ours, not upstream (excluded from the audit below): this `VENDOR.md`.
+Ours, not upstream (excluded from the audit below): this `VENDOR.md` and the study files
+listed in the row above.
 
 ### Not applied at this pin
 
@@ -70,12 +72,28 @@ This workspace installs no `@deepseek-ai/*` npm family, so neither alias is
 applied and the tree is pristine there. Re-add one only if a package here pins
 an npm family that still imports the retired spellings.
 
+## Study output (pdd-study)
+
+Every `packages/*/*/AGENTS.md` and `apps/*/AGENTS.md` file whose body is wrapped in
+`<!-- study:begin -->` / `<!-- study:end -->` is a `pdd-study` branch inventory of
+that workspace member, generated against this pin. It is ours, not upstream source:
+
+- It describes upstream code **at this pin**. Its provenance block names the commit
+  the study read (`generated:`) plus `by: pdd-study round 1`; a `delta` refresh
+  rewrites `by:` and the rows whose evidence moved.
+- A re-pin invalidates it. After extracting a new tag, re-run the study as a delta
+  against the recorded base (Workflow B of the skill) rather than trusting the old
+  rows; delete any study file whose unit no longer exists.
+- The files are the only upstream-absent members of this tree, so the audit below
+  excludes exactly those two globs plus this ledger — nothing else.
+
 ## Audit (audited, not assumed)
 
 Run against the extracted archive and the vendored copy for this pin:
 
 ```sh
-rsync -rlcn --delete --exclude node_modules --exclude .dsh-build \
+rsync -rlcn --delete --exclude node_modules --exclude .dsh-build --exclude '/VENDOR.md' \
+  --exclude 'packages/*/*/AGENTS.md' --exclude 'apps/*/AGENTS.md' \
   <extract>/deepseek-harness-dsh-v0.2.2-rc.5/ vendor/dsh-harness/
 ```
 
@@ -98,12 +116,16 @@ symlink, present on both sides, not a difference).
    `git ls-remote https://github.com/deepseek-ai/deepseek-harness.git 'refs/tags/<tag>'`.
 2. Download `https://github.com/deepseek-ai/deepseek-harness/archive/refs/tags/<tag>.tar.gz`,
    record its SHA-256, and unpack it.
-3. `rsync -a --delete --exclude node_modules --exclude .dsh-build <extract>/ vendor/dsh-harness/`.
+3. `rsync -a --delete --exclude node_modules --exclude .dsh-build --exclude 'packages/*/*/AGENTS.md' --exclude 'apps/*/AGENTS.md' <extract>/ vendor/dsh-harness/`
+   (the two study excludes keep the knowledge base; delete the study files of any
+   package the new tag removed).
 4. Re-apply each divergence above (or retire it with the stated condition) and
    rewrite this ledger with the new tag, commit, archive hash, and tree facts.
 5. Run the audit command above and confirm only the recorded differences appear.
-6. `pnpm run build:vendored-dsh` from the repository root, then commit the tree,
-   this ledger, and the lockfile together.
+6. Re-run `pdd-study` as a delta against each file's recorded base: a re-pin moves
+   every cited line, so the study files must be refreshed before they are trusted.
+7. `pnpm run build:vendored-dsh` from the repository root, then commit the tree,
+   this ledger, the study refresh, and the lockfile together.
 
 ## Development loop
 
