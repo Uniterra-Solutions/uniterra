@@ -99,7 +99,7 @@ Excluded conditionals, with the reason each earns no row (all sites opened):
 
 ```mermaid
 flowchart TD
-  E1(["plugin-market-generator --input &lt;list&gt; --output &lt;index.json&gt; --title &lt;text&gt;"])
+  E1(["plugin-market-generator --input <list> --output <index.json> --title <text>"])
   P1{"catch (error) around program().parse(...)<br/>vendor/dsh-harness/apps/plugin-market-generator/src/cli.ts:105"}
   P2{"error.code === 'commander.helpDisplayed'<br/>vendor/dsh-harness/apps/plugin-market-generator/src/cli.ts:108"}
   P3{"catch (error) around run(options)<br/>vendor/dsh-harness/apps/plugin-market-generator/src/cli.ts:112"}
