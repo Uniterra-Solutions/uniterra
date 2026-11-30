@@ -84,7 +84,7 @@ flowchart TD
   P11 -- "false" --> B11["B11 badge before name in trigger, after in menus"]
   P11 -- "true" --> D7(["plain catalog name"])
 
-  SY({"per-session ModelDirectory syncInputs"})
+  SY{"per-session ModelDirectory syncInputs"}
   H -.-> SY
   E1 -.-> SY
   SY --> P13{"catalog.status !== 'ready' || catalog.value === null || projected === undefined<br/>vendor/dsh-harness/packages/client/ui-model-selection/src/client/directory.ts:167"}

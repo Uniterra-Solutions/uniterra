@@ -47,7 +47,7 @@ Excluded, with reasons: `isIP(host) === 0` and the wildcard rejection (`vendor/d
 ```mermaid
 flowchart TD
   E0(["activation: WebServer [Service.init] — vendor/dsh-harness/packages/host/webserver/src/index.ts:528"])
-  P_TLS{"`tls === undefined`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:565"}
+  P_TLS{"tls === undefined<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:565"}
   B01["B01 plain HTTP listener (default)"]
   B02["B02 HTTPS listener"]
   E0 --> P_TLS
@@ -58,12 +58,12 @@ flowchart TD
 ```mermaid
 flowchart TD
   E1(["request on the bound listener"])
-  P_GZIP{"`resolved.compression === 'gzip'`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:402"}
-  P_SSE{"`typeof contentType === 'string' && contentType.toLowerCase().startsWith('text/event-stream')`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:248"}
-  P_EXACT{"`exact !== undefined`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:657"}
-  P_PREFIX{"`best === undefined || prefix.length > best.path.length`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:661"}
-  P_SEAT{"`this.match(pathname) ?? this.fallback`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:651"}
-  P_404{"`responder === undefined`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:534"}
+  P_GZIP{"resolved.compression === 'gzip'<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:402"}
+  P_SSE{"typeof contentType === 'string' && contentType.toLowerCase().startsWith('text/event-stream')<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:248"}
+  P_EXACT{"exact !== undefined<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:657"}
+  P_PREFIX{"best === undefined || prefix.length > best.path.length<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:661"}
+  P_SEAT{"this.match(pathname) ?? this.fallback<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:651"}
+  P_404{"responder === undefined<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:534"}
   B03["B03 gzip mode"]
   B04["B04 SSE bypasses gzip"]
   B05["B05 exact route answers first"]
@@ -84,7 +84,7 @@ flowchart TD
   P_404 -- "yes" --> B08
 
   E_RES(["HTTP resource route reached"])
-  P_METHOD{"`req.method !== 'GET' && req.method !== 'HEAD'`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:676"}
+  P_METHOD{"req.method !== 'GET' && req.method !== 'HEAD'<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:676"}
   B09["B09 resource 405"]
   OK_RES["resource writes the Fetch response"]
   E_RES --> P_METHOD
@@ -92,14 +92,14 @@ flowchart TD
   P_METHOD -- "no" --> OK_RES
 
   E_THROW(["handler or resource rejects"])
-  P_SENT{"`res.headersSent`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:551"}
+  P_SENT{"res.headersSent<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:551"}
   B12["B12 400 or socket destroy"]
   E_THROW --> P_SENT
   P_SENT -- "yes: destroy socket" --> B12
   P_SENT -- "no: 400 empty body" --> B12
 
   E_UP(["HTTP upgrade request"])
-  P_UP{"`route === undefined`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:603"}
+  P_UP{"route === undefined<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:603"}
   B14["B14 unmatched upgrade closed"]
   OK_UP["upgrade handler owns the socket"]
   E_UP --> P_UP
@@ -107,7 +107,7 @@ flowchart TD
   P_UP -- "no" --> OK_UP
 
   E_REG(["plugin activation registers a route or seat"])
-  P_DUP{"`table.has(route.path)`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:447"}
+  P_DUP{"table.has(route.path)<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:447"}
   B13["B13 duplicate registration throws"]
   OK_REG["registered; disposer returned"]
   E_REG --> P_DUP
@@ -115,8 +115,8 @@ flowchart TD
   P_DUP -- "no" --> OK_REG
 
   E_READ(["readResource(request, peer)"])
-  P_RM{"`request.method !== 'GET' && request.method !== 'HEAD'`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:501"}
-  P_RR{"`typeof responder !== 'object' || !('resource' in responder)`<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:505"}
+  P_RM{"request.method !== 'GET' && request.method !== 'HEAD'<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:501"}
+  P_RR{"typeof responder !== 'object' || !('resource' in responder)<br/>vendor/dsh-harness/packages/host/webserver/src/index.ts:505"}
   B10["B10 read 405"]
   B11["B11 read 404 for handler or unclaimed seat"]
   OK_READ["resource response for the Peer"]
@@ -127,7 +127,7 @@ flowchart TD
   P_RR -- "no" --> OK_READ
 
   E_IDX(["renderIndex(html, peer)"])
-  P_IX{"`rendered.placement === 'head'`<br/>vendor/dsh-harness/packages/host/webserver/src/injections.ts:101"}
+  P_IX{"rendered.placement === 'head'<br/>vendor/dsh-harness/packages/host/webserver/src/injections.ts:101"}
   B15["B15 index row placement"]
   E_IDX --> P_IX
   P_IX -- "yes: after the opening head tag" --> B15

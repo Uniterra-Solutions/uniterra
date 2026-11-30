@@ -47,38 +47,38 @@ flowchart TD
   E1(["Host apply — @deepseek-ai/dsh-client-ui-theme<br/>vendor/dsh-harness/packages/client/ui-theme/src/index.ts:52"])
   E2(["webserver/index-inject, prepended<br/>vendor/dsh-harness/packages/client/ui-theme/src/index.ts:54"])
   E3(["bootThemeInjections()<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:55"])
-  P1{"`preference === 'light'`<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:22"}
+  P1{"preference === 'light'<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:22"}
   B01["B01 boot light palette"]
-  P2{"`preference === 'dark'`<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:23"}
+  P2{"preference === 'dark'<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:23"}
   B02["B02 boot dark palette"]
   B03["B03 boot system palette (default)"]
-  P3{"`preference === 'dark' || systemDark`<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:40"}
+  P3{"preference === 'dark' || systemDark<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:40"}
   B04["B04 boot dark attribute"]
-  P4{"`list === ''`<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:33"}
+  P4{"list === ''<br/>vendor/dsh-harness/packages/client/ui-theme/src/boot-theme.ts:33"}
   B05["B05 empty font list keeps built-in stack"]
   E4(["Client apply — ./client export<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:604"])
-  P6{"`isThemePreference(preference) ? preference : DEFAULT_PREFERENCE`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:447"}
+  P6{"isThemePreference(preference) ? preference : DEFAULT_PREFERENCE<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:447"}
   B06["B06 bootstrap preference from first paint (default)"]
   E5(["ctx.theme ThemeRuntime<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:181"])
-  P7{"`id !== 'system' && !this.themes.some(t => t.id === id)`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:259"}
+  P7{"id !== 'system' && !this.themes.some(t => t.id === id)<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:259"}
   B07["B07 unknown theme id rejected"]
-  P8{"`isThemePreference(id)`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:264"}
+  P8{"isThemePreference(id)<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:264"}
   B08["B08 persistence follows the id family"]
-  P9{"`definition.id === 'system'`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:355"}
+  P9{"definition.id === 'system'<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:355"}
   B09["B09 system is not a theme id"]
-  P10{"`this.themes.some(t => t.id === definition.id)`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:356"}
+  P10{"this.themes.some(t => t.id === definition.id)<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:356"}
   B10["B10 duplicate id rejected"]
   ACC(["accepted — theme appended, theme/change<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:360"])
-  P11{"`this.preference === definition.id`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:365"}
+  P11{"this.preference === definition.id<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:365"}
   B11["B11 disposer resets an active custom theme"]
-  P12{"`typeof value === 'string'`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:496"}
+  P12{"typeof value === 'string'<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:496"}
   B12["B12 bare-string override rejected"]
-  P13{"`typeof value !== 'object' || value === null`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:502"}
+  P13{"typeof value !== 'object' || value === null<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:502"}
   B13["B13 incomplete mode pair rejected"]
-  P14{"`this.media?.matches === true ? 'dark' : 'light'`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:401"}
+  P14{"this.media?.matches === true ? 'dark' : 'light'<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:401"}
   B14["B14 system resolves through the OS scheme"]
   E6(["settings.general.item rows (order 10, 11)<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/index.ts:630"])
-  P15{"`open`<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/FontSettingsGroup.tsx:46"}
+  P15{"open<br/>vendor/dsh-harness/packages/client/ui-theme/src/client/FontSettingsGroup.tsx:46"}
   B15["B15 font settings region collapsed"]
   E1 --> E2
   E2 --> E3

@@ -47,17 +47,17 @@ Excluded, because the caller cannot tell them apart: `isErrno`'s code comparison
 ```mermaid
 flowchart TD
   E1(["mount @deepseek-ai/dsh-spill-local / ctx.spillStore.saveText"])
-  P0{"`z.number().step(1).min(0).default(30)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:68"}
+  P0{"z.number().step(1).min(0).default(30)<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:68"}
   B03["B03 config rejected or defaulted"]
-  P1{"`config.root !== undefined ? resolve(config.root) : privateRoot()`<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:88"}
+  P1{"config.root !== undefined ? resolve(config.root) : privateRoot()<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:88"}
   B01["B01 configured root or private default"]
-  P2{"`this.config.cleanupPeriodDays > 0`<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:96"}
+  P2{"this.config.cleanupPeriodDays > 0<br/>vendor/dsh-harness/packages/spill/spill-local/src/index.ts:96"}
   B02["B02 sweep launched or cleanup disabled"]
-  P3{"`isErrno(error, 'ENOENT')`<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:120"}
+  P3{"isErrno(error, 'ENOENT')<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:120"}
   B04["B04 ENOENT retry or saveText rejected"]
-  P4{"`raw.length === 0`<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:56"}
+  P4{"raw.length === 0<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:56"}
   B05["B05 whole-segment token escaped"]
-  P5{"`ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:63"}
+  P5{"ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch)<br/>vendor/dsh-harness/packages/spill/spill-local/src/store.ts:63"}
   B06["B06 char escaped as ~XXXX or kept literal"]
   E1 --> P0
   P0 -- "rejected or unset" --> B03
@@ -73,23 +73,23 @@ flowchart TD
   P3 -- "open attempted" --> B04
 
   E2(["startup sweep: gatherSweepRoots / sweepSpillRoots"])
-  P6{"`!DEFAULT_ROOT_RE.test(name)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:389"}
+  P6{"!DEFAULT_ROOT_RE.test(name)<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:389"}
   B15["B15 lookalike ignored"]
-  P7{"`!isTrustedDirectory(initial)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:121"}
+  P7{"!isTrustedDirectory(initial)<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:121"}
   B11["B11 root skipped"]
-  P8{"`writableByOthers && !sticky`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:88"}
+  P8{"writableByOthers && !sticky<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:88"}
   B12["B12 unsafe ancestry skipped"]
-  P9{"`active !== undefined`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:429"}
+  P9{"active !== undefined<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:429"}
   B13["B13 active root non-prunable"]
-  P10{"`!SESSION_DIR_RE.test(name)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:306"}
+  P10{"!SESSION_DIR_RE.test(name)<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:306"}
   B09["B09 foreign child untouched"]
-  P11{"`!isTrustedDirectory(stats)`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:322"}
+  P11{"!isTrustedDirectory(stats)<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:322"}
   B10["B10 session dir skipped"]
-  P12{"`!stats.isFile()`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:255"}
+  P12{"!stats.isFile()<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:255"}
   B08["B08 non-regular entry kept"]
-  P13{"`stats.mtimeMs >= cutoffMs`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:256"}
+  P13{"stats.mtimeMs >= cutoffMs<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:256"}
   B07["B07 expired or kept"]
-  P14{"`root.pruneWhenEmpty && rootEmptiable`<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:346"}
+  P14{"root.pruneWhenEmpty && rootEmptiable<br/>vendor/dsh-harness/packages/spill/spill-local/src/cleanup.ts:346"}
   B14["B14 default root pruned or kept"]
   E2 --> P6
   P6 -- "exact shape" --> P7

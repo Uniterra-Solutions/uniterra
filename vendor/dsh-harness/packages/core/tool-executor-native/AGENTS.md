@@ -43,27 +43,27 @@ Excluded, because nothing the caller can observe differs: the lossless-JSON guar
 
 ```mermaid
 flowchart TD
-  E1(["mount plugin `@deepseek-ai/dsh-tool-executor-native`"])
-  P1{"`export const inject = ['tools']`<br/>vendor/dsh-harness/packages/core/tool-executor-native/src/index.ts:27"}
-  P2{"`if (existing?.executor !== undefined) throw new Error('Only one tool executor may be registered in each scope')`<br/>vendor/dsh-harness/packages/core/tools/src/index.ts:328"}
+  E1(["mount plugin @deepseek-ai/dsh-tool-executor-native"])
+  P1{"export const inject = ['tools']<br/>vendor/dsh-harness/packages/core/tool-executor-native/src/index.ts:27"}
+  P2{"if (existing?.executor !== undefined) throw new Error('Only one tool executor may be registered in each scope')<br/>vendor/dsh-harness/packages/core/tools/src/index.ts:328"}
   E1 --> P1
   P1 -- "tools service present" --> P2
   P1 -- "tools service absent" --> B02["B02 mount gated on tools"]
   P2 -- "scope has no executor" --> B01["B01 native executor installed"]
   P2 -- "scope already has one" --> B03["B03 duplicate mount rejected"]
 
-  E2(["`ctx.tools` renders tool section -> `executor.describe(definitions)`"])
-  P3{"`detachParameters ? snapshotJsonValue(parameters) : parameters`<br/>vendor/dsh-harness/packages/core/tools/src/schema.ts:643"}
-  P4{"`...deferLoading === true ? { deferLoading } : {}`<br/>vendor/dsh-harness/packages/core/tools/src/schema.ts:645"}
+  E2(["ctx.tools renders tool section -> executor.describe(definitions)"])
+  P3{"detachParameters ? snapshotJsonValue(parameters) : parameters<br/>vendor/dsh-harness/packages/core/tools/src/schema.ts:643"}
+  P4{"...deferLoading === true ? { deferLoading } : {}<br/>vendor/dsh-harness/packages/core/tools/src/schema.ts:645"}
   E2 --> P3
   P3 -- "detachParameters=false" --> P4
   P4 -- "false" --> B04["B04 schema projection, no copy"]
   P4 -- "true" --> B05["B05 deferred-loading marker"]
 
-  E3(["`ctx.tools.execute(batch)` -> `NativeToolExecutor.execute`"])
-  P5{"`if (maxParallelToolCalls !== undefined && (!Number.isInteger(maxParallelToolCalls) || maxParallelToolCalls < 1))`<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:56"}
-  P6{"`maxParallelToolCalls ?? maxParallel()`<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:83"}
-  P7{"`mode === 'parallel' ? planned.slice(next) : [first]`<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:81"}
+  E3(["ctx.tools.execute(batch) -> NativeToolExecutor.execute"])
+  P5{"if (maxParallelToolCalls !== undefined && (!Number.isInteger(maxParallelToolCalls) || maxParallelToolCalls < 1))<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:56"}
+  P6{"maxParallelToolCalls ?? maxParallel()<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:83"}
+  P7{"mode === 'parallel' ? planned.slice(next) : [first]<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:81"}
   E3 --> P5
   P5 -- "override invalid" --> B08["B08 invalid override rejected"]
   P5 -- "override valid or absent" --> P6
@@ -73,10 +73,10 @@ flowchart TD
   P7 -- "exclusive" --> B09["B09 exclusive barrier"]
   P7 -- "parallel" --> B10["B10 parallel pool"]
   P7 -. "pipeline throws" .-> B13["B13 internal failure rejects"]
-  B09 --> A1{"`if (outcome.aborted)`<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:87"}
+  B09 --> A1{"if (outcome.aborted)<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:87"}
   B10 --> A1
   A1 -- "yes" --> B11["B11 abort resolves, not rejects"]
-  A1 -- "no" --> C1{"`results.some(({ result }) => result.concludesTurn === true)`<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:282"}
+  A1 -- "no" --> C1{"results.some(({ result }) => result.concludesTurn === true)<br/>vendor/dsh-harness/packages/core/tools/src/batch.ts:282"}
   B11 --> C1
   C1 -- "true" --> B12["B12 concluded turn reported"]
   C1 -- "false" --> OK(["batch returned; turn continues"])

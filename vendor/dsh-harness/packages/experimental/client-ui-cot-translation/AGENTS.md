@@ -50,16 +50,16 @@ flowchart TD
   E_BODY(["slot conversation.chat.reasoning.body"])
   E_SETTINGS(["slot plugins.bundle.config"])
 
-  P_ABORT{"`signal.throwIfAborted()`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:65"}
-  P_PROV{"`if (provider !== accepted)`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:97"}
-  P_LANG{"`if (targetLanguage !== 'auto' && request.targetLanguage !== targetLanguage)`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:99"}
-  P_INACTIVE{"`error.code !== 'TRANSLATION_SESSION_INACTIVE'`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:71"}
-  P_INIT{"`if (!initial.ok) throw initial.error`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/mount.ts:57"}
-  P_AUTO{"`preferences.targetLanguage === 'auto'`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationBody.tsx:35"}
-  P_FRAG{"`fragment.complete && fragment.text.trim() !== '' && !this.cache.has(fragment.text)`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/translation.ts:95"}
-  P_SPLIT{"`while (remaining.length > maxTextChars)`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/translation.ts:27"}
-  P_FAILED{"`disabled={state.failed}`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationBody.tsx:53"}
-  P_MISS{"`state.provider.text !== '' && !availableProviders.some(provider => provider === state.provider.text)`<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationSettings.tsx:41"}
+  P_ABORT{"signal.throwIfAborted()<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:65"}
+  P_PROV{"if (provider !== accepted)<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:97"}
+  P_LANG{"if (targetLanguage !== 'auto' && request.targetLanguage !== targetLanguage)<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:99"}
+  P_INACTIVE{"error.code !== 'TRANSLATION_SESSION_INACTIVE'<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/index.ts:71"}
+  P_INIT{"if (!initial.ok) throw initial.error<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/mount.ts:57"}
+  P_AUTO{"preferences.targetLanguage === 'auto'<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationBody.tsx:35"}
+  P_FRAG{"fragment.complete && fragment.text.trim() !== '' && !this.cache.has(fragment.text)<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/translation.ts:95"}
+  P_SPLIT{"while (remaining.length > maxTextChars)<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/translation.ts:27"}
+  P_FAILED{"disabled={state.failed}<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationBody.tsx:53"}
+  P_MISS{"state.provider.text !== '' && !availableProviders.some(provider => provider === state.provider.text)<br/>vendor/dsh-harness/packages/experimental/client-ui-cot-translation/src/client/TranslationSettings.tsx:41"}
 
   B01["B01 limits snapshot"]
   B02["B02 accepted translation"]

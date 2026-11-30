@@ -32,17 +32,17 @@ Registers one additional `SubagentProvider` on `ctx.subagents`, named `fork` by 
 
 ```mermaid
 flowchart TD
-  E1(["mount `@deepseek-ai/dsh-subagent-fork-in-process`"])
-  P8{"`export const inject = ['subagents']`<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:26"}
+  E1(["mount @deepseek-ai/dsh-subagent-fork-in-process"])
+  P8{"export const inject = ['subagents']<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:26"}
   B08["B08 inert — fork absent, NO_PROVIDER"]
-  P1{"`providerName: z.string().default('fork')`<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:35"}
+  P1{"providerName: z.string().default('fork')<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:35"}
   B01["B01 registered under configured name"]
   E2(["prepareContinuable from startActivation"])
-  P2{"`if (lastEnd === undefined) return []`<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:50"}
+  P2{"if (lastEnd === undefined) return []<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:50"}
   B02["B02 fresh unseeded child — default"]
-  P4{"`events.findLast(e => e.type === 'turn/end')`<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:49"}
+  P4{"events.findLast(e => e.type === 'turn/end')<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:49"}
   B04["B04 seed stops at last closed turn"]
-  P3{"`seed.length > 0`<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:77"}
+  P3{"seed.length > 0<br/>vendor/dsh-harness/packages/subagent/subagent-fork-in-process/src/index.ts:77"}
   B03["B03 seeded child — inherited prefix"]
 
   E1 --> P8
@@ -61,14 +61,14 @@ flowchart TD
 ```mermaid
 flowchart TD
   E3(["delegation carrying agentPreset / outputSchema / maxDepth"])
-  P5{"`request.agentPreset !== undefined && (!provider.capabilities.agentPreset || provider.inheritsParentContext)`<br/>vendor/dsh-harness/packages/subagent/subagent/src/index.ts:581"}
+  P5{"request.agentPreset !== undefined && (!provider.capabilities.agentPreset || provider.inheritsParentContext)<br/>vendor/dsh-harness/packages/subagent/subagent/src/index.ts:581"}
   B05["B05 preset rejected — UNSUPPORTED_CAPABILITY"]
-  P9{"`if (when && !provider.capabilities[cap]) {`<br/>vendor/dsh-harness/packages/subagent/subagent/src/index.ts:593"}
+  P9{"if (when && !provider.capabilities[cap]) {<br/>vendor/dsh-harness/packages/subagent/subagent/src/index.ts:593"}
   B09["B09 accepted — outputSchema, agentOptions, maxDepth"]
   E4(["delegation tool mounts this provider"])
-  P6{"`subagentProvider.inheritsParentContext`<br/>vendor/dsh-harness/packages/subagent/tool-subagent/src/index.ts:202"}
+  P6{"subagentProvider.inheritsParentContext<br/>vendor/dsh-harness/packages/subagent/tool-subagent/src/index.ts:202"}
   B06["B06 tool description says the child inherits context"]
-  P7{"`subagentProvider.prepareContinuable !== undefined`<br/>vendor/dsh-harness/packages/subagent/tool-subagent/src/index.ts:211"}
+  P7{"subagentProvider.prepareContinuable !== undefined<br/>vendor/dsh-harness/packages/subagent/tool-subagent/src/index.ts:211"}
   B07["B07 tool description promises send_message follow-ups"]
 
   E3 --> P5

@@ -39,33 +39,33 @@ Registers the model-facing `workflow` tool and owns its run lifecycle, not the s
 ```mermaid
 flowchart TD
   E0(["ctx.plugin(toolWorkflow, config)"])
-  C15{"`toolName: z.string().default('workflow')`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:60"}
-  C04{"`...enableRunInBackground ? {`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:371"}
+  C15{"toolName: z.string().default('workflow')<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:60"}
+  C04{"...enableRunInBackground ? {<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:371"}
   B15["B15 tool name configured"]
   B04["B04 background control hidden"]
   E1(["model tool call: script + meta"])
-  P05{"`!parent`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:411"}
+  P05{"!parent<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:411"}
   B05["B05 no calling agent"]
-  P01{"`args.run_in_background === true`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:417"}
-  P03{"`!enableRunInBackground`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:418"}
+  P01{"args.run_in_background === true<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:417"}
+  P03{"!enableRunInBackground<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:418"}
   B03["B03 background disabled, call rejected"]
-  P06{"`jobs === undefined`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:272"}
+  P06{"jobs === undefined<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:272"}
   B06["B06 no job registry"]
-  P14{"`exec.parent === undefined`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:443"}
+  P14{"exec.parent === undefined<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:443"}
   B14["B14 nested execution writes no durable record"]
-  P07{"`meta === undefined`<br/>vendor/dsh-harness/packages/workflow/workflow-ptc/src/meta.ts:78"}
+  P07{"meta === undefined<br/>vendor/dsh-harness/packages/workflow/workflow-ptc/src/meta.ts:78"}
   B07["B07 engine rejects the request"]
-  F1{"`case 'completed':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:199"}
-  F2{"`case 'cancelled':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:201"}
-  F3{"`case 'error':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:203"}
+  F1{"case 'completed':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:199"}
+  F2{"case 'cancelled':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:201"}
+  F3{"case 'error':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:203"}
   B08["B08 run cancelled"]
   B09["B09 run failed"]
-  P10{"`rendered.length > maxChars`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:242"}
+  P10{"rendered.length > maxChars<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:242"}
   B10["B10 rendered value truncated"]
   B02["B02 foreground (default)"]
-  J1{"`case 'completed':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:221"}
-  J2{"`case 'cancelled':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:227"}
-  J3{"`case 'error':`<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:229"}
+  J1{"case 'completed':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:221"}
+  J2{"case 'cancelled':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:227"}
+  J3{"case 'error':<br/>vendor/dsh-harness/packages/workflow/tool-workflow/src/index.ts:229"}
   B11["B11 background job completed"]
   B12["B12 background job killed"]
   B13["B13 background job failed"]

@@ -44,12 +44,12 @@ Excluded (not caller-observable, one reason each): `parseSse` frame/JSON validat
 ```mermaid
 flowchart TD
   E1(["DeepSeekAdapter.stream / prepareCall<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:55"])
-  P46{"`if (model?.inputModalities?.includes('image') !== true || attachments === undefined)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/images.ts:46"}
-  P84{"`if (offloadImages > 0)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/images.ts:84"}
-  P109{"`if (!inline)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:109"}
-  P113{"`if (!(error instanceof FileResolutionFailure)) throw error`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:113"}
-  P77{"`if (timeoutOf(watchdog.signal, 'MESSAGES_IDLE') !== undefined)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:77"}
-  P136{"`if (this.used.length === 0 || !providerRejectedFileId(detail)) return false`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/request-files.ts:136"}
+  P46{"if (model?.inputModalities?.includes('image') !== true || attachments === undefined)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/images.ts:46"}
+  P84{"if (offloadImages > 0)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/images.ts:84"}
+  P109{"if (!inline)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:109"}
+  P113{"if (!(error instanceof FileResolutionFailure)) throw error<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:113"}
+  P77{"if (timeoutOf(watchdog.signal, 'MESSAGES_IDLE') !== undefined)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:77"}
+  P136{"if (this.used.length === 0 || !providerRejectedFileId(detail)) return false<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/request-files.ts:136"}
   B05["B05 image input rejected"]
   B04["B04 image offload required"]
   B01["B01 files-reference image (default)"]
@@ -79,25 +79,25 @@ flowchart TD
 ```mermaid
 flowchart TD
   E2(["resolveAdapterOptions(config, environment)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/config.ts:225"])
-  P311{"`config.baseURL ?? environment?.get(BASE_URL_ENV)?.value ?? PUBLIC_BASE_URL`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/config.ts:311"}
+  P311{"config.baseURL ?? environment?.get(BASE_URL_ENV)?.value ?? PUBLIC_BASE_URL<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/config.ts:311"}
   B08["B08 public endpoint default"]
   E7(["registerDeepSeekProvider(ctx, provider, dependencies)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/host.ts:44"])
-  P37{"`this.dependencies.discoverModels?.(provider) ?? []`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:37"}
+  P37{"this.dependencies.discoverModels?.(provider) ?? []<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/adapter.ts:37"}
   B09["B09 empty listModels"]
   E3(["requestModelListing / parseModelListing<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing.ts:182"])
-  P104{"`if (entry.client_requirements === undefined)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing.ts:104"}
+  P104{"if (entry.client_requirements === undefined)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing.ts:104"}
   B10["B10 requirement none (default)"]
-  P83{"`return semver.gte(clientVersion, requirement.version)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listed-catalog.ts:83"}
+  P83{"return semver.gte(clientVersion, requirement.version)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listed-catalog.ts:83"}
   B12["B12 CLIENT_UPGRADE_REQUIRED"]
-  P80{"`return known ? undefined : { kind: 'unsupported' }`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listed-catalog.ts:80"}
+  P80{"return known ? undefined : { kind: 'unsupported' }<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listed-catalog.ts:80"}
   B11["B11 MODEL_UNSUPPORTED (default)"]
   E5(["ModelListingCache.view(settings, signal)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing-cache.ts:82"])
-  P89{"`if (this.settledAt === undefined)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing-cache.ts:89"}
+  P89{"if (this.settledAt === undefined)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing-cache.ts:89"}
   B13["B13 first access awaits the load"]
-  P142{"`if (!this.failing)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing-cache.ts:142"}
+  P142{"if (!this.failing)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/listing-cache.ts:142"}
   B14["B14 last-good listing retained"]
   E6(["DeepSeekFileStore.ensureUploaded(version, connection, policy, signal)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/file-store.ts:152"])
-  P201{"`if (cached !== undefined)`<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/file-store.ts:201"}
+  P201{"if (cached !== undefined)<br/>vendor/dsh-harness/packages/llm/llm-deepseek/src/file-store.ts:201"}
   B15["B15 durable index reuse"]
   E2 --> P311
   P311 -- "all three absent" --> B08

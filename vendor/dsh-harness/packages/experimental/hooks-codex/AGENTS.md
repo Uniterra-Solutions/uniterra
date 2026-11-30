@@ -41,31 +41,31 @@ A compatibility bridge: it loads one Codex `hooks.json` at plugin mount and regi
 
 ```mermaid
 flowchart TD
-  M(["mount `@deepseek-ai/dsh-hooks-codex`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:86"]) --> V{"`if (!Number.isInteger(value) || value < 1) {`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:81"}
+  M(["mount @deepseek-ai/dsh-hooks-codex<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:86"]) --> V{"if (!Number.isInteger(value) || value < 1) {<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:81"}
   V -- "yes" --> B02["B02 invalid summary cap: mount throws"]
-  V -- "no" --> L{"`} catch (error: unknown) {`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:99"}
+  V -- "no" --> L{"} catch (error: unknown) {<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:99"}
   L -- "readFileSync / JSON.parse / parseCodexConfig throws" --> B01["B01 config unusable: no hooks"]
   L -- "parseCodexConfig throws SyntaxError" --> B15["B15 invalid matcher rejects whole config"]
   L -- "parsed" --> S(["five listeners bound<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:187"])
-  S --> G{"`if (groups.length === 0) return mergeHookOutputs([])`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:130"}
+  S --> G{"if (groups.length === 0) return mergeHookOutputs([])<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:130"}
   G -- "no group" --> B03["B03 hook point no-op"]
-  G -- "SessionStart group" --> Q1{"`if (opts.plainStdoutAsContext === true && output.exitCode === 0`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:154"}
+  G -- "SessionStart group" --> Q1{"if (opts.plainStdoutAsContext === true && output.exitCode === 0<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:154"}
   Q1 -- "yes" --> B04["B04 plain stdout becomes context"]
-  Q1 -- "no" --> Q2{"`if (context) agent.inject(context)`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:192"}
+  Q1 -- "no" --> Q2{"if (context) agent.inject(context)<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:192"}
   Q2 -- "yes" --> B05["B05 SessionStart context injected"]
   Q2 -- "no" --> R1["no injection; session starts bare"]
-  G -- "UserPromptSubmit group" --> Q3{"`if (merged.decision === 'deny') {`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:212"}
+  G -- "UserPromptSubmit group" --> Q3{"if (merged.decision === 'deny') {<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:212"}
   Q3 -- "yes" --> B06["B06 prompt rejected"]
   Q3 -- "no" --> B07["B07 prompt delegated unchanged"]
-  G -- "PreToolUse group" --> Q4{"`if (merged.decision === 'deny') return { kind: 'deny', reason: merged.reason ?? 'blocked by PreToolUse hook' }`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:231"}
+  G -- "PreToolUse group" --> Q4{"if (merged.decision === 'deny') return { kind: 'deny', reason: merged.reason ?? 'blocked by PreToolUse hook' }<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:231"}
   Q4 -- "yes" --> B08["B08 tool denied"]
   Q4 -- "no" --> B09["B09 tool proceeds via next()"]
-  G -- "PostToolUse group" --> Q5{"`if (merged.decision === 'deny') {`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:241"}
+  G -- "PostToolUse group" --> Q5{"if (merged.decision === 'deny') {<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:241"}
   Q5 -- "yes" --> B10["B10 tool result blocked with feedback"]
-  Q5 -- "no" --> Q6{"`if (!context) return downstream`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:247"}
+  Q5 -- "no" --> Q6{"if (!context) return downstream<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:247"}
   Q6 -- "yes" --> B12["B12 tool result unchanged"]
   Q6 -- "no" --> B11["B11 tool context folded onto downstream"]
-  G -- "Stop group" --> Q7{"`if (merged.decision === 'deny') {`<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:265"}
+  G -- "Stop group" --> Q7{"if (merged.decision === 'deny') {<br/>vendor/dsh-harness/packages/experimental/hooks-codex/src/index.ts:265"}
   Q7 -- "yes" --> B13["B13 stop forced to continue"]
   Q7 -- "no" --> B14["B14 turn stops"]
 ```

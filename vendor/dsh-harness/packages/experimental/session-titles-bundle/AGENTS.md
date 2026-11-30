@@ -36,10 +36,10 @@ This directory is a profile bundle, not a runtime module: it ships no code (`exp
 ```mermaid
 flowchart TD
   E1(["enable the bundle in a profile<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/package.json:41"])
-  P1{"`files` lists `cordis.patch.yml`<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/package.json:32"}
-  P2{"`- id: session-title-llm`<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:1"}
-  P3{"`- insert:`<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:4"}
-  P4{"`config:` values<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:8-12"}
+  P1{"files lists cordis.patch.yml<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/package.json:32"}
+  P2{"- id: session-title-llm<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:1"}
+  P3{"- insert:<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:4"}
+  P4{"config: values<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:8-12"}
   E1 --> P1
   P1 -- "file present in package dir" --> P2
   P1 -- "absent" --> B10["B10 patch missing, bundle skipped"]
@@ -47,16 +47,16 @@ flowchart TD
   P2 -- "list continues in file order" --> P3
   P3 -- "unconditional" --> B02["B02 replacement provider inserted, default"]
   B02 --> P4
-  P4 -- "`targetWords: 5`" --> B03["B03 non-CJK length target"]
-  P4 -- "`targetCjkCharacters: 10`" --> B04["B04 CJK length target"]
-  P4 -- "`maxInputBytes: 4096`" --> B05["B05 oversized input rejected"]
-  P4 -- "`maxOutputTokens: 64`" --> B06["B06 capped output rejected"]
-  P4 -- "`timeoutMs: 60000`" --> B07["B07 title request times out"]
-  B02 --> P5{"bare `name:` for the provider row<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:6"}
+  P4 -- "targetWords: 5" --> B03["B03 non-CJK length target"]
+  P4 -- "targetCjkCharacters: 10" --> B04["B04 CJK length target"]
+  P4 -- "maxInputBytes: 4096" --> B05["B05 oversized input rejected"]
+  P4 -- "maxOutputTokens: 64" --> B06["B06 capped output rejected"]
+  P4 -- "timeoutMs: 60000" --> B07["B07 title request times out"]
+  B02 --> P5{"bare name: for the provider row<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/cordis.patch.yml:6"}
   P5 -- "declared as dependency" --> B12["B12 capability package installed with the bundle"]
-  E2(["open the Plugins catalog or detail page<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/locale/en.json:3"]) --> P6{"catalog `meta` block<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/locale/en.json:3-5"}
-  P6 -- "`title` and `description`" --> B08["B08 localized title and description"]
-  P6 -- "`detail: docs/DETAIL.md`" --> B09["B09 preview image on detail page"]
+  E2(["open the Plugins catalog or detail page<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/locale/en.json:3"]) --> P6{"catalog meta block<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/locale/en.json:3-5"}
+  P6 -- "title and description" --> B08["B08 localized title and description"]
+  P6 -- "detail: docs/DETAIL.md" --> B09["B09 preview image on detail page"]
   E3(["import the package<br/>vendor/dsh-harness/packages/experimental/session-titles-bundle/src/index.ts:2"]) --> B11["B11 empty runtime module"]
 ```
 

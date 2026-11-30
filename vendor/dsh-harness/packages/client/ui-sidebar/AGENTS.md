@@ -44,7 +44,7 @@ Shell decisions and their order of precedence; two graphs because the unit answe
 ```mermaid
 flowchart TD
   E1(["apply(ctx)<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/index.ts:53"])
-  E2(["`sidebar` slot render<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:151"])
+  E2(["sidebar slot render<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:151"])
   P1{"drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:189"}
   P2{"!wide && css.collapsed<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:317"}
   P3{"drawer && !collapsed<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:219"}
@@ -86,9 +86,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  E3(["`shell.leading` slot render<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/index.ts:113"])
-  E4(["`setPinned` call<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/index.ts:84"])
-  E5(["`sidebar` panel rows<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:416"])
+  E3(["shell.leading slot render<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/index.ts:113"])
+  E4(["setPinned call<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/index.ts:84"])
+  E5(["sidebar panel rows<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:416"])
   P9{"desktop && canStartSession && (<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/HeaderLeadingControls.tsx:46"}
   P10{"panels.length > 0 && (<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:416"}
   P11{"panels.filter(({ id }) => id === FIXED_PANEL_ID || !hasEntryActions || !unpinned.includes(id))<br/>vendor/dsh-harness/packages/client/ui-sidebar/src/client/SidebarRoot.tsx:418"}

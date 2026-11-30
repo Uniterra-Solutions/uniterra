@@ -43,7 +43,7 @@ flowchart TD
   E2(["DesktopFileDrag.prepare(source, requestId)<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:34"])
   D0{"const { name = 'file', mediaType, outputExtension } = request<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:50"}
   D1{".replace(/^[. ]+\|[. ]+$/gu, '') \|\| 'file'<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:51"}
-  D2["`name.replace(/[<>:"/\\|?*\x00-\x1f]/gu, '_')`<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:51"]
+  D2["name.replace(/[<>:&quot;/\\|?*\x00-\x1f]/gu, '_')<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:51"]
   D3{"const extension = explicit \|\| (suffix === '' \|\| (preferred !== null && !compatible) ? preferred : suffix)<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:58"}
   D4{"suffix === ''<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:58"}
   D5{"preferred !== null && !compatible<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:58"}
@@ -51,7 +51,7 @@ flowchart TD
   D7{"if (extension)<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:59"}
   D8{"const extensionTail = truncate(tail, 32)<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:74"}
   D9{"255 - encoder.encode(extensionTail).length<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:75"}
-  D10{"`/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\\.|$)/iu`<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:60"}
+  D10{"/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\\.|$)/iu<br/>vendor/dsh-harness/packages/util/file-drag/src/index.ts:60"}
   B01["B01 reserved characters replaced"]
   B02["B02 absent name"]
   B03["B03 name trims to nothing"]

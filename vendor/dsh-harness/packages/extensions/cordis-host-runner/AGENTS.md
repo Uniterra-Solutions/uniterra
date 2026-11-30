@@ -44,41 +44,41 @@ The Host half of model-mounted dual-half packages: it owns the process-local reg
 
 ```mermaid
 flowchart TD
-  E1(["define({ sessionId, plugin, name, purpose, code })"]) --> P1{"`request.code.host !== undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:177"}
+  E1(["define({ sessionId, plugin, name, purpose, code })"]) --> P1{"request.code.host !== undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:177"}
   P1 -- "SyntaxError" --> B01["B01 define refuses unparseable half"]
-  P1 -- "parses" --> P2{"`request.plugin.kind === 'new'`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:181"}
+  P1 -- "parses" --> P2{"request.plugin.kind === 'new'<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:181"}
   P2 -- "new or existing arm" --> B02["B02 define targets a new vs existing Plugin"]
 
-  E2(["run(agent, pluginId, packageId, mode, signal?)"]) --> P3{"`plugin?.sessionId === agent.id`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:1250"}
+  E2(["run(agent, pluginId, packageId, mode, signal?)"]) --> P3{"plugin?.sessionId === agent.id<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:1250"}
   P3 -- "no" --> B14["B14 a Plugin owned by another Session is absent"]
-  P3 -- "yes" --> P4{"`mode === 'update' && (current === undefined || current === packageId)`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:801"}
+  P3 -- "yes" --> P4{"mode === 'update' && (current === undefined || current === packageId)<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:801"}
   P4 -- "yes" --> B03["B03 run refuses an invalid mode for the target version"]
-  P4 -- "no" --> P5{"`signal?.aborted === true`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:275"}
+  P4 -- "no" --> P5{"signal?.aborted === true<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:275"}
   P5 -- "yes" --> B04["B04 run cancelled before activation"]
-  P5 -- "no" --> P6{"`this.registry.pendingRequestFor(pluginId) !== undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:282"}
+  P5 -- "no" --> P6{"this.registry.pendingRequestFor(pluginId) !== undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:282"}
   P6 -- "yes" --> B05["B05 run refuses while a transition is in flight"]
-  P6 -- "no" --> P7{"`plan.definition.clientCode === undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:288"}
+  P6 -- "no" --> P7{"plan.definition.clientCode === undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:288"}
   P7 -- "yes, no Client half" --> B06["B06 run commits a Host-only Package immediately"]
-  P7 -- "no, Client half exists" --> P8{"`!plan.plugin.clientVersionUpdatesApproved`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:296"}
+  P7 -- "no, Client half exists" --> P8{"!plan.plugin.clientVersionUpdatesApproved<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:296"}
   P8 -- "approval required or already authorized" --> B07["B07 run suspends a Client-bearing Package for approval"]
 
-  E3(["runHostHalf(..., requestId, approveFutureVersions)"]) --> P9{"`pending === undefined || pending.pluginId !== pluginId || pending.packageId !== packageId || pending.mode !== mode`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:356"}
+  E3(["runHostHalf(..., requestId, approveFutureVersions)"]) --> P9{"pending === undefined || pending.pluginId !== pluginId || pending.packageId !== packageId || pending.mode !== mode<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:356"}
   P9 -- "mismatch" --> B08["B08 runHostHalf refuses a request token that does not authorize this triple"]
-  P9 -- "token authorizes" --> P10{"`plan.plugin.run?.packageId === packageId`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:373"}
+  P9 -- "token authorizes" --> P10{"plan.plugin.run?.packageId === packageId<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:373"}
   P10 -- "attach the live run" --> B09["B09 runHostHalf attaches an already-active run (panel path)"]
-  P10 -- "fresh attempt" --> P11{"`failure !== undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:873"}
+  P10 -- "fresh attempt" --> P11{"failure !== undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:873"}
   P11 -- "yes" --> B10["B10 Host-half start failure is a typed failure, not a half-mounted plugin"]
 
-  E4(["getClientCode(agent, pluginId, pluginRunId)"]) --> P12{"`run === undefined || run.pluginRunId !== pluginRunId`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:410"}
+  E4(["getClientCode(agent, pluginId, pluginRunId)"]) --> P12{"run === undefined || run.pluginRunId !== pluginRunId<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:410"}
   P12 -- "either arm" --> B11["B11 getClientCode refuses any run but the exact active one"]
 
-  E5(["resolveRequestRun(requestId, resolution)"]) --> P13{"`pending === undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:436"}
+  E5(["resolveRequestRun(requestId, resolution)"]) --> P13{"pending === undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:436"}
   P13 -- "unknown, or the second answer" --> B12["B12 resolveRequestRun settles a request once, first answer wins"]
 
-  E6(["invoke(pluginId, pluginRunId, method, args)"]) --> P14{"`handler === undefined`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:775"}
+  E6(["invoke(pluginId, pluginRunId, method, args)"]) --> P14{"handler === undefined<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/index.ts:775"}
   P14 -- "either arm" --> B13["B13 invoke refuses a method the active run never registered"]
 
-  E7(["cordisInspect.query(platform, providerId, methodName, input, agent, signal)"]) --> P15{"`platform === 'host'`<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/inspect-registry.ts:127"}
+  E7(["cordisInspect.query(platform, providerId, methodName, input, agent, signal)"]) --> P15{"platform === 'host'<br/>vendor/dsh-harness/packages/extensions/cordis-host-runner/src/inspect-registry.ts:127"}
   P15 -- "host or client" --> B15["B15 inspect query dispatch: hosted in-process vs round trip to a page"]
 
   E8(["stop(agent, pluginId) / undefine(agent, pluginId)"]) --> P3

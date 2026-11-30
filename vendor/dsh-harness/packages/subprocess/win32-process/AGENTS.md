@@ -101,9 +101,9 @@ flowchart TD
   Q0(["quoteArg(argument)"])
   Q1{"argument === ''<br/>vendor/dsh-harness/packages/subprocess/win32-process/src/process.ts:27"}
   B01["B01 empty argv entry"]
-  Q2{!/[\s"]/u.test(argument)<br/>vendor/dsh-harness/packages/subprocess/win32-process/src/process.ts:28}
+  Q2{"!/[\s&quot;]/u.test(argument)<br/>vendor/dsh-harness/packages/subprocess/win32-process/src/process.ts:28"}
   B02["B02 bare argv entry"]
-  Q3(["quoted, backslashes doubled (:29-44)"])
+  Q3["quoted, backslashes doubled (:29-44)"]
   Q0 --> Q1
   Q1 -- "yes" --> B01
   Q1 -- "no" --> Q2

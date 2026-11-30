@@ -45,18 +45,18 @@ only projects Session state plus Host preferences.
 
 ```mermaid
 flowchart TD
-  HostApply["`ctx.inject(['settings'], (child) =>`<br/>vendor/dsh-harness/packages/client/ui-chat/src/index.ts:44"] --> B01["`ctx.inject(['settings'], ...)` : settings section absent<br/>src/index.ts:44"]
+  HostApply["ctx.inject(['settings'], (child) =><br/>vendor/dsh-harness/packages/client/ui-chat/src/index.ts:44"] --> B01["ctx.inject(['settings'], ...) : settings section absent<br/>src/index.ts:44"]
   ClientApply["client apply, inject [... services]<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:89"]
-  ClientApply --> B02["`'dshDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE`<br/>src/client/apply.ts:172"]
-  ClientApply --> B06["`linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined`<br/>src/client/apply.ts:284"]
-  ClientApply --> B10["`quotaNoticeHolds.size > 0 || (code !== 'QUOTA' && code !== 'ACCOUNT_QUOTA')`<br/>src/client/apply.ts:114"]
-  SettingsRow["settings.general.item id transcript-view<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:194"] --> B03["`saved === LEGACY_TRANSCRIPT_VIEW_MODE || saved === LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE ? 'detailed' : saved ?? this.defaultMode`<br/>src/client/transcript-view.ts:73"]
-  DockPill["conversation.composer.dock ids activity, usage<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:343"] --> B08["`mode === 'compact'`<br/>src/client/chat/StatsPills.tsx:256"]
+  ClientApply --> B02["'dshDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE<br/>src/client/apply.ts:172"]
+  ClientApply --> B06["linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined<br/>src/client/apply.ts:284"]
+  ClientApply --> B10["quotaNoticeHolds.size > 0 || (code !== 'QUOTA' && code !== 'ACCOUNT_QUOTA')<br/>src/client/apply.ts:114"]
+  SettingsRow["settings.general.item id transcript-view<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:194"] --> B03["saved === LEGACY_TRANSCRIPT_VIEW_MODE || saved === LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE ? 'detailed' : saved ?? this.defaultMode<br/>src/client/transcript-view.ts:73"]
+  DockPill["conversation.composer.dock ids activity, usage<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:343"] --> B08["mode === 'compact'<br/>src/client/chat/StatsPills.tsx:256"]
   ChatViewSlot["conversation.view id chat<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/apply.ts:237"]
-  ChatViewSlot --> B05["`policy.collapseTiming === 'next-input'`<br/>src/client/chat/ChatView.tsx:86"]
-  ChatViewSlot --> B07["`!scroll.followingTail`<br/>src/client/chat/ChatView.tsx:301"]
-  NodeSeat["conversation.chat.node keyed seat<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/chat/register-node-renderers.ts:41"] --> B04["`policy.foldedReplies === 'all'`<br/>src/client/chat/ChatNodeSeat.tsx:73"]
-  Fallback["unknown-surface fallback Definition<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/conversation-nodes/fallback.ts:16"] --> B09["`event.type !== 'assistant/live-chunk' && isAppendSurfaceEvent(event)`<br/>src/client/conversation-nodes/fallback.ts:19"]
+  ChatViewSlot --> B05["policy.collapseTiming === 'next-input'<br/>src/client/chat/ChatView.tsx:86"]
+  ChatViewSlot --> B07["!scroll.followingTail<br/>src/client/chat/ChatView.tsx:301"]
+  NodeSeat["conversation.chat.node keyed seat<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/chat/register-node-renderers.ts:41"] --> B04["policy.foldedReplies === 'all'<br/>src/client/chat/ChatNodeSeat.tsx:73"]
+  Fallback["unknown-surface fallback Definition<br/>vendor/dsh-harness/packages/client/ui-chat/src/client/conversation-nodes/fallback.ts:16"] --> B09["event.type !== 'assistant/live-chunk' && isAppendSurfaceEvent(event)<br/>src/client/conversation-nodes/fallback.ts:19"]
 ```
 
 ## Invariants and traps

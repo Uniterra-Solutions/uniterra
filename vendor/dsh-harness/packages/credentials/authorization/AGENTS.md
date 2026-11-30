@@ -62,20 +62,20 @@ flowchart TD
   E3(["session.commit(record) inside flow.run()"])
   E4(["ctx.authorization.cancel(key)"])
 
-  P1{"`flow === undefined`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:286"}
-  P2{"`request.method ?? flow.methods[0].id`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:289"}
-  P3{"`!flow.methods.some(candidate => candidate.id === method)`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:290"}
-  P4{"`this.running.has(key)`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:294"}
-  P5{"`request.signal?.aborted === true`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:303"}
-  P6{"`=== 'withdrawn'`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:419"}
-  P7{"`signal.aborted || observed.declined`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:429"}
-  P8{"`!observed.committed`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:435"}
-  P9{"`!stored.configured`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:441"}
-  P10{"`this.flows.has(flow.key)`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:211"}
-  P11{"`signal.throwIfAborted()`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:394"}
-  P12{"`attempt === undefined || attempt.controller.signal !== signal`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:396"}
-  P13{"`running !== undefined && !running.committing`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:263"}
-  P14{"`error instanceof AuthorizationDeclinedError`<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:414"}
+  P1{"flow === undefined<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:286"}
+  P2{"request.method ?? flow.methods[0].id<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:289"}
+  P3{"!flow.methods.some(candidate => candidate.id === method)<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:290"}
+  P4{"this.running.has(key)<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:294"}
+  P5{"request.signal?.aborted === true<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:303"}
+  P6{"=== 'withdrawn'<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:419"}
+  P7{"signal.aborted || observed.declined<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:429"}
+  P8{"!observed.committed<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:435"}
+  P9{"!stored.configured<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:441"}
+  P10{"this.flows.has(flow.key)<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:211"}
+  P11{"signal.throwIfAborted()<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:394"}
+  P12{"attempt === undefined || attempt.controller.signal !== signal<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:396"}
+  P13{"running !== undefined && !running.committing<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:263"}
+  P14{"error instanceof AuthorizationDeclinedError<br/>vendor/dsh-harness/packages/credentials/authorization/src/index.ts:414"}
 
   B01["B01 NO_FLOW"]
   B02["B02 first method runs"]

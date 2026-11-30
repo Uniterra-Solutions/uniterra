@@ -43,22 +43,22 @@
 ```mermaid
 flowchart TD
   E1(["ctx.translator.resolve(request)"])
-  E1 --> P2{"`text.length > this.config.maxTextChars`<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:183"}
+  E1 --> P2{"text.length > this.config.maxTextChars<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:183"}
   P2 -- "yes: TRANSLATION_TEXT_LIMIT" --> B02["B02 text too large"]
-  P2 -- "no" --> P1{"`request.provider ?? this.config.provider`<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:101"}
+  P2 -- "no" --> P1{"request.provider ?? this.config.provider<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:101"}
   P1 -- "omitted: configured provider, default bing (index.ts:55)" --> B01["B01 provider default"]
-  P1 -- "supplied" --> P3{"`request.sessionId === undefined`<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:108"}
+  P1 -- "supplied" --> P3{"request.sessionId === undefined<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:108"}
   P3 -- "paid arm: TRANSLATION_SESSION_REQUIRED" --> B03["B03 paid without Session"]
   P3 -- "anonymous arm: spec returned" --> E2(["ctx.translator.translate(spec, signal?)"])
-  E2 --> P4{"`spec.sessionId === undefined`<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:151"}
+  E2 --> P4{"spec.sessionId === undefined<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:151"}
   P4 -- "yes: direct endpoint call, no records" --> B04["B04 stateless anonymous (default)"]
-  P4 -- "no: storage.run" --> P7{"`persistence === undefined`<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:82"}
+  P4 -- "no: storage.run" --> P7{"persistence === undefined<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:82"}
   P7 -- "yes: TRANSLATION_SESSION_REQUIRED" --> B08["B08 no durable Session storage"]
-  P7 -- "no" --> P5{"`cached !== undefined`<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:93"}
+  P7 -- "no" --> P5{"cached !== undefined<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:93"}
   P5 -- "yes: saved text, no provider call" --> B06["B06 stored result reused"]
-  P5 -- "no" --> P6{"`sessions === undefined || session === undefined`<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:95"}
+  P5 -- "no" --> P6{"sessions === undefined || session === undefined<br/>vendor/dsh-harness/packages/experimental/translator/src/storage.ts:95"}
   P6 -- "yes: TRANSLATION_SESSION_INACTIVE" --> B07["B07 cache miss, Session inactive"]
-  P6 -- "no: live writer pinned" --> P8{"`case 'deepseek-account':`<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:152"}
+  P6 -- "no: live writer pinned" --> P8{"case 'deepseek-account':<br/>vendor/dsh-harness/packages/experimental/translator/src/index.ts:152"}
   P8 -- "paid: one native Flash call" --> B05["B05 paid native dispatch"]
   P8 -- "anonymous: request, fetch, result records" --> W(["records flushed before return"])
 ```
@@ -66,22 +66,22 @@ flowchart TD
 ```mermaid
 flowchart TD
   E3(["ctx.translator.availableProviders(signal?)"])
-  E3 --> P15{"`llm === undefined || loader === undefined || !llm.listProviders().some(row => row.id === provider)`<br/>vendor/dsh-harness/packages/experimental/translator/src/deepseek.ts:69"}
+  E3 --> P15{"llm === undefined || loader === undefined || !llm.listProviders().some(row => row.id === provider)<br/>vendor/dsh-harness/packages/experimental/translator/src/deepseek.ts:69"}
   P15 -- "gate fails: route omitted from list" --> B09["B09 native route eligibility"]
   P15 -- "gate passes: route listed and usable" --> B09
   E6(["translateText(spec, config, signal)"])
-  E6 --> P9{"`case 'google':`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:33"}
+  E6 --> P9{"case 'google':<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:33"}
   P9 -- "google: gtx form POST, segments joined" --> B10["B10 endpoint protocol"]
   P9 -- "bing: JSON text array, translations[0].text" --> B10
-  E6 --> P10{"`spec.text === ''`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:125"}
+  E6 --> P10{"spec.text === ''<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:125"}
   P10 -- "yes: no network request" --> B11["B11 empty text"]
-  P10 -- "no" --> P11{"`!response.ok`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:128"}
+  P10 -- "no" --> P11{"!response.ok<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:128"}
   P11 -- "yes: TRANSLATION_HTTP_ERROR" --> B12["B12 HTTP failure"]
-  P11 -- "no" --> P12{"`bytes > config.maxResponseBytes`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:97"}
+  P11 -- "no" --> P12{"bytes > config.maxResponseBytes<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:97"}
   P12 -- "yes: TRANSLATION_RESPONSE_LIMIT" --> B13["B13 response body too large"]
-  P12 -- "no" --> P13{"`expired !== undefined && expired !== signal.reason`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:137"}
+  P12 -- "no" --> P13{"expired !== undefined && expired !== signal.reason<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:137"}
   P13 -- "yes: TRANSLATION_TIMEOUT" --> B14["B14 deadline vs caller abort"]
-  P13 -- "no, caller reason preserved" --> P14{"`!Array.isArray(payload)`<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:59"}
+  P13 -- "no, caller reason preserved" --> P14{"!Array.isArray(payload)<br/>vendor/dsh-harness/packages/experimental/translator/src/provider.ts:59"}
   P14 -- "yes: TRANSLATION_INVALID_RESPONSE" --> B15["B15 invalid provider payload"]
   P14 -- "no: translated text returned" --> OK(["translated text"])
 ```

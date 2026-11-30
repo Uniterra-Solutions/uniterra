@@ -49,43 +49,43 @@ flowchart TD
   CMD(["parseTunnelWorkerCommand(value)"])
   EVT(["parseTunnelWorkerEvent(value)"])
 
-  GW --> G1{"`value.type === 'share-rpc-res'`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:317"}
-  G1 -- "yes" --> G2{"`!Number.isSafeInteger(value.status) || Number(value.status) < 100 || Number(value.status) > 599`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:318"}
+  GW --> G1{"value.type === 'share-rpc-res'<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:317"}
+  G1 -- "yes" --> G2{"!Number.isSafeInteger(value.status) || Number(value.status) < 100 || Number(value.status) > 599<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:318"}
   G1 -- "no" --> B02
   G2 -- "false" --> B01["B01 gateway answer accepted"]
   G2 -- "true" --> B02["B02 gateway frame dropped"]
 
-  RELAY --> R1{"`if (state !== undefined) return state`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:338"}
+  RELAY --> R1{"if (state !== undefined) return state<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:338"}
   R1 -- "yes" --> B03["B03 Relay authority snapshot accepted"]
-  R1 -- "no" --> R2{"`if (envelope === undefined) return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:340"}
+  R1 -- "no" --> R2{"if (envelope === undefined) return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:340"}
   R2 -- "yes" --> B06["B06 Relay frame dropped"]
-  R2 -- "no" --> R3{"`frame.type === 'share-rpc'`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:342"}
-  R3 -- "yes" --> R4{"`if (!isShareRpcActor(frame.actor)) return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:346"}
+  R2 -- "no" --> R3{"frame.type === 'share-rpc'<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:342"}
+  R3 -- "yes" --> R4{"if (!isShareRpcActor(frame.actor)) return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:346"}
   R4 -- "true" --> B06
   R4 -- "false" --> B04["B04 anonymous share-rpc refused"]
-  R3 -- "no" --> R5{"`frame.type === 'share-rpc-cancel'`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:349"}
+  R3 -- "no" --> R5{"frame.type === 'share-rpc-cancel'<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:349"}
   R5 -- "yes" --> B05["B05 share-rpc-cancel accepted"]
   R5 -- "no" --> B06
 
-  REF --> F1{"`if (parseRelayValue(value) !== undefined) return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:390"}
+  REF --> F1{"if (parseRelayValue(value) !== undefined) return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:390"}
   F1 -- "yes" --> B09["B09 no refusal sent"]
-  F1 -- "no" --> F2{"`if (envelope === undefined) return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:392"}
+  F1 -- "no" --> F2{"if (envelope === undefined) return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:392"}
   F2 -- "yes" --> B09
-  F2 -- "no" --> F3{"`if (type === 'share-rpc')`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:394"}
+  F2 -- "no" --> F3{"if (type === 'share-rpc')<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:394"}
   F3 -- "yes" --> B08["B08 refused request answered 400"]
-  F3 -- "no" --> F4{"`type === 'share-rpc-res' || type === 'share-rpc-cancel'`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:404"}
+  F3 -- "no" --> F4{"type === 'share-rpc-res' || type === 'share-rpc-cancel'<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:404"}
   F4 -- "yes" --> B09
-  F4 -- "no" --> F5{"`if (typeof type !== 'string' || type === '') return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:405"}
+  F4 -- "no" --> F5{"if (typeof type !== 'string' || type === '') return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:405"}
   F5 -- "yes" --> B09
   F5 -- "no" --> B07["B07 unknown frame answered 501"]
 
-  CMD --> C1{"`isRegistrationToken(value.registrationToken) && isTunnelShareSpec(value.share)`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:450"}
-  C1 -- "yes" --> C2{"`value.share.connection` absent, default `mode: 'relay'`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:454"}
+  CMD --> C1{"isRegistrationToken(value.registrationToken) && isTunnelShareSpec(value.share)<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:450"}
+  C1 -- "yes" --> C2{"value.share.connection absent, default mode: 'relay'<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:454"}
   C2 -- "relay" --> B10["B10 add-share defaults the transport"]
-  C1 -- "no" --> C3{"`default:`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:470"}
+  C1 -- "no" --> C3{"default:<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:470"}
   C3 -- "dropped" --> B11["B11 IPC command dropped"]
 
-  EVT --> E1{"`state !== undefined && isTunnelRegistrationIdentity(value)`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:493"}
+  EVT --> E1{"state !== undefined && isTunnelRegistrationIdentity(value)<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/tunnel-protocol.ts:493"}
   E1 -- "yes" --> B12["B12 worker authority event accepted"]
   E1 -- "no" --> E2(["dropped: undefined"])
 ```
@@ -95,16 +95,16 @@ flowchart TD
   NORM(["normalizeIdentity(identity, tenantFallback?)"])
   CAR(["installViewerCarrier: readable(answer, subject)"])
 
-  NORM --> N1{"`if (identity.tenantId !== '') return identity`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/identity/keys.ts:58"}
+  NORM --> N1{"if (identity.tenantId !== '') return identity<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/identity/keys.ts:58"}
   N1 -- "non-empty: unchanged" --> B13["B13 tenant placeholder filled"]
-  N1 -- "empty" --> N2{"`if (tenantFallback === '') return undefined`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/identity/keys.ts:59"}
+  N1 -- "empty" --> N2{"if (tenantFallback === '') return undefined<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/identity/keys.ts:59"}
   N2 -- "true" --> N3(["undefined"])
   N2 -- "false: fallback used" --> B13
 
-  CAR --> V1{"`if (answer.status === 200) {`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:106"}
+  CAR --> V1{"if (answer.status === 200) {<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:106"}
   V1 -- "yes, record body" --> V0(["body returned to the caller"])
-  V1 -- "no" --> V2{"`answer.status !== 401 && answer.status !== 403`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:111"}
-  V2 -- "yes" --> V3{"`carrierStatus.has(answer.status) || (code !== undefined && carrierCodes.has(code))`<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:112"}
+  V1 -- "no" --> V2{"answer.status !== 401 && answer.status !== 403<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:111"}
+  V2 -- "yes" --> V3{"carrierStatus.has(answer.status) || (code !== undefined && carrierCodes.has(code))<br/>vendor/dsh-harness/packages/experimental/liveshare-protocol/src/viewer-carrier.ts:112"}
   V3 -- "true" --> B14["B14 carrier loss marked retryable"]
   V3 -- "false" --> B15["B15 owner refusal marked terminal"]
   V2 -- "no: 401/403" --> B15
