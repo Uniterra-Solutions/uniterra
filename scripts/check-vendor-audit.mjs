@@ -1,0 +1,852 @@
+#!/usr/bin/env node
+/**
+ * Audit `vendor/dsh-harness/` against the upstream archive recorded in its ledger.
+ *
+ * `REQ-A-C-1` is one rule: the vendored tree differs from its upstream archive
+ * only in what `vendor/dsh-harness/VENDOR.md` records. This check reads the
+ * ledger and performs both reads it requires.
+ *
+ *   read 1   The ledger's own rsync dry run over the extracted archive, whose
+ *            recorded output is the expected set. A changed, added or deleted
+ *            file beyond that set fails the check with its path. The dry run
+ *            needs `--itemize-changes` to print anything at all; the ledger's
+ *            recorded output is itemized, so the recorded invocation runs with
+ *            `-i` appended.
+ *   read 1b  The recorded `package.json` exception is a single line, so the
+ *            file's content is compared as JSON: every leaf except
+ *            `scripts.postinstall` must equal upstream, and that leaf must carry
+ *            the two values the divergence table quotes.
+ *   read 2   The ledger records 30 upstream-owned `AGENTS.md` files as
+ *            untouched, but read 1 excludes every `AGENTS.md` (the study files
+ *            are ours and carry that name). `git diff --stat <import-commit>
+ *            HEAD -- <the 30 paths>` must be empty; the same diff against the
+ *            working tree must be empty too, because this check runs before the
+ *            work is committed.
+ *
+ * The archive is obtained the way the ledger's update procedure obtains it: the
+ * pinned tag's GitHub archive URL, checked against the ledger's SHA-256. It is
+ * cached outside the repository and re-verified on every run; without a fetch
+ * or a cache that verifies, the check fails with `upstream-unavailable` rather
+ * than skipping — a skipped audit is the one result that proves nothing.
+ *
+ *   node scripts/check-vendor-audit.mjs
+ *
+ * Exit 0: pass. Exit 1: the tree differs without a recorded reason. Exit 2: the
+ * audit could not be performed (network, tool, or unreadable ledger).
+ *
+ * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/V08-vendor-audit.md.
+ */
+
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ledgerRelative = 'vendor/dsh-harness/VENDOR.md';
+const ledgerPath = join(repoRoot, ledgerRelative);
+const vendoredTreeRelative = 'vendor/dsh-harness';
+const vendoredTree = join(repoRoot, vendoredTreeRelative);
+
+/** The ledger states the second read covers this many upstream-owned `AGENTS.md` files. */
+const upstreamOwnedAgentsCount = 30;
+
+/** `VENDOR.md` reports "exactly two entries"; any other count means the ledger itself moved. */
+const recordedExceptionCount = 2;
+
+/** A leading `.` is `rsync -i`'s "no update" for an unchanged file (openrsync lists every file). */
+const unchangedItem = /^\./;
+
+/** `rsync -v` summary lines, which name no path and report no difference. */
+const rsyncInfoLine = /^(Transfer starting:|sent |total size is |Number of files:|created directory:)/;
+
+/** A failure the caller reports as a pass/fail verdict instead of a stack trace. */
+class AuditFailure extends Error {
+  /**
+   * @param {string} reason Stable printed code for the failure.
+   * @param {1 | 2} exitCode `1` for a rule violation, `2` for an unusable instrument.
+   * @param {string[]} detail Lines printed under the header.
+   */
+  constructor(reason, exitCode, detail) {
+    super(reason);
+    this.reason = reason;
+    this.exitCode = exitCode;
+    this.detail = detail;
+  }
+}
+
+/**
+ * A difference the tree is not allowed to have.
+ *
+ * @param {string} reason Stable printed code.
+ * @param {string[]} detail Lines printed under the header.
+ * @returns {AuditFailure}
+ */
+const ruleViolation = (reason, detail) => new AuditFailure(reason, 1, detail);
+
+/**
+ * A failure of the audit itself, which is never reported as a pass.
+ *
+ * @param {string} reason Stable printed code.
+ * @param {string[]} detail Lines printed under the header.
+ * @returns {AuditFailure}
+ */
+const instrumentFailure = (reason, detail) => new AuditFailure(reason, 2, detail);
+
+/**
+ * Run a command to completion and capture both streams.
+ *
+ * @param {string} command Executable name.
+ * @param {string[]} args Arguments, already split.
+ * @returns {Promise<{ code: number, stdout: string, stderr: string }>}
+ */
+function run(command, args) {
+  return new Promise((settle, reject) => {
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const stdout = [];
+    const stderr = [];
+    child.stdout.on('data', (chunk) => stdout.push(chunk));
+    child.stderr.on('data', (chunk) => stderr.push(chunk));
+    child.on('error', (error) => {
+      reject(
+        instrumentFailure('tool-unavailable', [
+          `${command} could not be started: ${error.message}`,
+          'the audit needs git, rsync, curl and tar on PATH',
+        ]),
+      );
+    });
+    child.on('close', (code) => {
+      settle({
+        code: code ?? -1,
+        stdout: Buffer.concat(stdout).toString('utf8'),
+        stderr: Buffer.concat(stderr).toString('utf8'),
+      });
+    });
+  });
+}
+
+/**
+ * Strip the inline-code markers a ledger cell uses around its value.
+ *
+ * @param {string} cell One markdown table cell.
+ * @returns {string}
+ */
+function unquoteCell(cell) {
+  return cell.trim().replace(/^`(.*)`$/, '$1').trim();
+}
+
+/**
+ * Read the fenced code blocks of the ledger, in file order.
+ *
+ * @param {string} text The ledger.
+ * @returns {string[]} Block bodies, without the fences.
+ */
+function fencedBlocks(text) {
+  const blocks = [];
+  for (const match of text.matchAll(/```[a-z]*\n([\s\S]*?)```/g)) blocks.push(match[1]);
+  return blocks;
+}
+
+/**
+ * Split one shell command into tokens, keeping quoted arguments whole.
+ *
+ * @param {string} body One fenced block.
+ * @returns {string[]}
+ */
+function tokenizeShell(body) {
+  const tokens = [];
+  for (const match of body.replace(/\\\n/g, ' ').matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)) {
+    tokens.push(match[1] ?? match[2] ?? match[3]);
+  }
+  return tokens;
+}
+
+/**
+ * Read the pin ledger row: upstream repository, tag and commit.
+ *
+ * @param {string} text The ledger.
+ * @returns {{ upstream: string, tag: string, commit: string }}
+ */
+function readPin(text) {
+  const pin = readPinOrNull(text);
+  if (pin === null) {
+    throw instrumentFailure('ledger-unreadable', [
+      `${ledgerRelative} has no pin row carrying a tag and a 40-hex commit`,
+    ]);
+  }
+  const row = /^\|\s*`vendor\/dsh-harness\/`\s*\|([^\n]*)$/m.exec(text);
+  return { upstream: row[1].split('|').map(unquoteCell)[0], ...pin };
+}
+
+/**
+ * Read the pin row's tag and commit without failing loudly, so an older revision
+ * of the ledger can be compared with the current one.
+ *
+ * @param {string} text A revision of the ledger.
+ * @returns {{ tag: string, commit: string } | null}
+ */
+function readPinOrNull(text) {
+  const row = /^\|\s*`vendor\/dsh-harness\/`\s*\|([^\n]*)$/m.exec(text);
+  if (row === null) return null;
+  const [, tag, commit] = row[1].split('|').map(unquoteCell);
+  if (tag === '' || !/^[0-9a-f]{40}$/.test(commit ?? '')) return null;
+  return { tag, commit };
+}
+
+/**
+ * Read the archive URL and its recorded SHA-256.
+ *
+ * @param {string} text The ledger.
+ * @param {string} tag The pinned tag.
+ * @returns {{ url: string, sha256: string, tag: string }}
+ */
+function readArchiveFacts(text, tag) {
+  const url = /(https:\/\/[^\s`)]*\/archive\/refs\/tags\/([^/\s`)]+)\.tar\.gz)/.exec(text);
+  if (url === null) {
+    throw instrumentFailure('ledger-unreadable', ['the ledger records no archive URL']);
+  }
+  if (url[2] !== tag) {
+    throw instrumentFailure('ledger-pin-inconsistent', [
+      `the archive URL names tag ${url[2]} but the pin row names ${tag}`,
+    ]);
+  }
+  const hash = /SHA-256[^0-9a-f]{0,120}([0-9a-f]{64})/.exec(text);
+  if (hash === null) {
+    throw instrumentFailure('ledger-unreadable', ['the ledger records no SHA-256 for the archive']);
+  }
+  return { url: url[1], sha256: hash[1], tag };
+}
+
+/**
+ * Read the recorded audit invocation and the facts the audit depends on.
+ *
+ * The invocation is executed, not paraphrased, so a ledger that changes its
+ * excludes or its flags changes the audit. It must stay a dry run that compares
+ * contents and deletes nothing: `-n` protects `vendor/`, `-c` is what makes the
+ * comparison about bytes rather than timestamps, and `--delete` is what makes a
+ * file the import added visible at all.
+ *
+ * @param {string} text The ledger.
+ * @param {string} tag The pinned tag, which names the extracted archive root.
+ * @returns {{ shortFlags: string, longFlags: string[], excludes: string[], sourceName: string }}
+ */
+function readAuditInvocation(text, tag) {
+  const block = fencedBlocks(text).find((body) => /^rsync\b/.test(body.trim()));
+  if (block === undefined) {
+    throw instrumentFailure('ledger-unreadable', ['the audit section has no rsync invocation']);
+  }
+  const tokens = tokenizeShell(block);
+  const shortFlags = [];
+  const longFlags = [];
+  const excludes = [];
+  const positional = [];
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === '--exclude') {
+      const pattern = tokens[index + 1];
+      if (pattern === undefined) {
+        throw instrumentFailure('ledger-unreadable', ['the audit invocation ends with --exclude']);
+      }
+      excludes.push(pattern);
+      index += 1;
+    } else if (token.startsWith('--exclude=')) {
+      excludes.push(token.slice('--exclude='.length));
+    } else if (token === '--delete') {
+      longFlags.push(token);
+    } else if (token.startsWith('--')) {
+      throw instrumentFailure('ledger-unreadable', [
+        `the audit invocation uses a flag this check does not execute: ${token}`,
+      ]);
+    } else if (/^-[^-]/.test(token)) {
+      for (const flag of token.slice(1)) shortFlags.push(flag);
+    } else {
+      positional.push(token);
+    }
+  }
+  if (positional.length !== 2) {
+    throw instrumentFailure('ledger-unreadable', [
+      `the audit invocation needs a source and a destination; it names ${positional.length} paths`,
+    ]);
+  }
+  if (!shortFlags.includes('n')) {
+    throw instrumentFailure('ledger-audit-not-dry-run', [
+      'the recorded rsync invocation is not a dry run (no -n); refusing to run it over vendor/',
+    ]);
+  }
+  if (!shortFlags.includes('c')) {
+    throw instrumentFailure('ledger-unreadable', [
+      'the recorded rsync invocation does not compare contents (no -c)',
+    ]);
+  }
+  if (!longFlags.includes('--delete')) {
+    throw instrumentFailure('ledger-unreadable', [
+      'the recorded rsync invocation does not use --delete, so an added file would be invisible',
+    ]);
+  }
+  const [source, destination] = positional;
+  if (resolve(repoRoot, destination) !== vendoredTree) {
+    throw instrumentFailure('ledger-audit-target', [
+      `the audit destination is ${destination}, which is not ${vendoredTreeRelative}`,
+    ]);
+  }
+  const sourceName = basename(source.replace(/\/+$/, ''));
+  const expectedName = `deepseek-harness-${tag}`;
+  if (sourceName !== expectedName) {
+    throw instrumentFailure('ledger-unreadable', [
+      `the audit source is ${sourceName}; the pinned tag extracts to ${expectedName}`,
+    ]);
+  }
+  return { shortFlags: shortFlags.join(''), longFlags, excludes, sourceName };
+}
+
+/**
+ * Read the two differences the ledger records as the audit's entire output.
+ *
+ * @param {string} text The ledger.
+ * @returns {{ kind: 'deleting' | 'changed', path: string, raw: string }[]}
+ */
+function readRecordedExceptions(text) {
+  const block = fencedBlocks(text).find((body) => /^\*deleting .+/m.test(body));
+  if (block === undefined) {
+    throw instrumentFailure('ledger-unreadable', ['the audit section records no output']);
+  }
+  const entries = [];
+  for (const raw of block.split('\n')) {
+    const line = raw.trim();
+    if (line === '') continue;
+    const deleted = /^\*deleting (.+)$/.exec(line);
+    if (deleted !== null) {
+      entries.push({ kind: 'deleting', path: deleted[1].replace(/\/+$/, ''), raw: line });
+      continue;
+    }
+    const changed = /^([<>ch])[^ ]*\s+(.+)$/.exec(line);
+    if (changed !== null) {
+      entries.push({ kind: 'changed', path: changed[2], raw: line });
+      continue;
+    }
+    throw instrumentFailure('ledger-unreadable', [`unrecognized recorded audit line: ${line}`]);
+  }
+  if (entries.length !== recordedExceptionCount) {
+    throw ruleViolation('ledger-exception-count', [
+      `the ledger records ${entries.length} exception(s); the rule allows exactly ${recordedExceptionCount}`,
+      ...entries.map((entry) => `  ${entry.raw}`),
+    ]);
+  }
+  return entries;
+}
+
+/**
+ * Read the two `postinstall` values the divergence table quotes for `package.json`.
+ *
+ * @param {string} text The ledger.
+ * @returns {{ upstream: string, changed: string }}
+ */
+function readPostinstallDivergence(text) {
+  const row = /^\|\s*`package\.json`\s*\|([^\n]*)$/m.exec(text);
+  if (row === null) {
+    throw instrumentFailure('ledger-unreadable', ['the divergence table has no package.json row']);
+  }
+  const cells = row[1].split('|');
+  const upstream = /"postinstall":\s*"([^"]+)"/.exec(cells[0] ?? '');
+  const changed = /"postinstall":\s*"([^"]+)"/.exec(cells[1] ?? '');
+  if (upstream === null || changed === null) {
+    throw instrumentFailure('ledger-unreadable', [
+      'the package.json divergence row does not quote both postinstall values',
+    ]);
+  }
+  return { upstream: upstream[1], changed: changed[1] };
+}
+
+/** Read and cross-check every fact this audit takes from the ledger. */
+function readLedger() {
+  let text;
+  try {
+    text = readFileSync(ledgerPath, 'utf8');
+  } catch (error) {
+    throw instrumentFailure('ledger-unreadable', [`${ledgerRelative}: ${error.message}`]);
+  }
+  const pin = readPin(text);
+  return {
+    pin,
+    archive: readArchiveFacts(text, pin.tag),
+    audit: readAuditInvocation(text, pin.tag),
+    recordedExceptions: readRecordedExceptions(text),
+    divergence: readPostinstallDivergence(text),
+  };
+}
+
+/**
+ * Hash a file with SHA-256.
+ *
+ * @param {string} path The file.
+ * @returns {string}
+ */
+function sha256OfFile(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+/**
+ * Download the pinned archive, or reuse a cache entry that verifies against the
+ * ledger's SHA-256.
+ *
+ * @param {{ url: string, sha256: string }} archive The recorded archive.
+ * @param {string} cacheDir Where the archive may be cached.
+ * @returns {Promise<{ path: string, source: 'network' | 'cache' }>}
+ */
+async function obtainArchive(archive, cacheDir) {
+  const archivePath = join(cacheDir, `${basename(archive.url)}`);
+  const cached = existsSync(archivePath) && sha256OfFile(archivePath) === archive.sha256;
+  if (cached) return { path: archivePath, source: 'cache' };
+  rmSync(archivePath, { force: true });
+  const partial = `${archivePath}.part`;
+  rmSync(partial, { force: true });
+  const fetched = await run('curl', [
+    '-fsSL',
+    '--retry',
+    '3',
+    '--max-time',
+    '900',
+    '-o',
+    partial,
+    archive.url,
+  ]);
+  if (fetched.code !== 0) {
+    rmSync(partial, { force: true });
+    throw instrumentFailure('upstream-unavailable', [
+      `could not fetch ${archive.url} (curl exited ${fetched.code})`,
+      'no verified archive is cached, so the audit cannot run and is not reported as a pass',
+      fetched.stderr.trim(),
+    ].filter((line) => line !== ''));
+  }
+  renameSync(partial, archivePath);
+  return { path: archivePath, source: 'network' };
+}
+
+/**
+ * Fetch and extract the pinned archive, verifying its SHA-256, and locate the
+ * extracted tree the recorded invocation names.
+ *
+ * @param {{ pin: object, archive: { url: string, sha256: string }, audit: { sourceName: string } }} ledger
+ * @returns {Promise<object>} The extract location and archive evidence.
+ */
+async function prepareUpstream(ledger) {
+  const cacheDir = join(tmpdir(), 'dsh-vendor-audit');
+  mkdirSync(cacheDir, { recursive: true });
+  const obtained = await obtainArchive(ledger.archive, cacheDir);
+  const sha256 = sha256OfFile(obtained.path);
+  if (sha256 !== ledger.archive.sha256) {
+    throw instrumentFailure('upstream-unavailable', [
+      `the archive at ${obtained.path} hashes to ${sha256}`,
+      `the ledger records ${ledger.archive.sha256}; refusing to audit a different archive`,
+    ]);
+  }
+  const bytes = statSync(obtained.path).size;
+  const extractRoot = mkdtempSync(join(cacheDir, 'extract-'));
+  const untar = await run('tar', ['-xzf', obtained.path, '-C', extractRoot]);
+  if (untar.code !== 0) {
+    rmSync(extractRoot, { recursive: true, force: true });
+    throw instrumentFailure('upstream-unavailable', [
+      `could not unpack ${obtained.path} (tar exited ${untar.code})`,
+      untar.stderr.trim(),
+    ]);
+  }
+  const srcRoot = join(extractRoot, ledger.audit.sourceName);
+  if (!existsSync(join(srcRoot, 'package.json'))) {
+    rmSync(extractRoot, { recursive: true, force: true });
+    throw instrumentFailure('upstream-unavailable', [
+      `the archive did not unpack ${ledger.audit.sourceName}`,
+      `unpacked: ${readdirSync(extractRoot).join(', ')}`,
+    ]);
+  }
+  return { archivePath: obtained.path, sha256, bytes, source: obtained.source, extractRoot, srcRoot };
+}
+
+/**
+ * Build the executed rsync argument list from the recorded invocation.
+ *
+ * @param {{ shortFlags: string, longFlags: string[], excludes: string[], sourceName: string }} invocation
+ * @param {string} extractRoot Where the archive was unpacked.
+ * @returns {string[]}
+ */
+function rsyncArguments(invocation, extractRoot) {
+  const flags = invocation.shortFlags.includes('i')
+    ? invocation.shortFlags
+    : `${invocation.shortFlags}i`;
+  const args = [`-${flags}`, ...invocation.longFlags];
+  for (const pattern of invocation.excludes) args.push('--exclude', pattern);
+  args.push(`${join(extractRoot, invocation.sourceName)}/`, `${vendoredTree}/`);
+  return args;
+}
+
+/**
+ * Render the executed invocation for the report, with the extract location
+ * elided so the printed command is the ledger's own.
+ *
+ * @param {{ shortFlags: string, longFlags: string[], excludes: string[], sourceName: string }} invocation
+ * @returns {string}
+ */
+function formatAuditCommand(invocation) {
+  const flags = invocation.shortFlags.includes('i')
+    ? invocation.shortFlags
+    : `${invocation.shortFlags}i`;
+  const parts = ['rsync', `-${flags}`, ...invocation.longFlags];
+  for (const pattern of invocation.excludes) parts.push('--exclude', `'${pattern}'`);
+  parts.push(`<extract>/${invocation.sourceName}/`, `${vendoredTreeRelative}/`);
+  return parts.join(' ');
+}
+
+/**
+ * Turn the rsync dry run's output into the difference set.
+ *
+ * @param {string} stdout The dry run's stdout.
+ * @returns {{ kind: 'deleting' | 'changed', path: string, raw: string }[]}
+ */
+function parseAuditOutput(stdout) {
+  const differences = [];
+  const unrecognized = [];
+  for (const raw of stdout.split('\n')) {
+    const line = raw.trimEnd();
+    if (line === '') continue;
+    if (unchangedItem.test(line)) continue;
+    if (rsyncInfoLine.test(line)) continue;
+    const deleted = /^\*deleting (.+)$/.exec(line);
+    if (deleted !== null) {
+      differences.push({
+        kind: 'deleting',
+        path: deleted[1].trim().replace(/\/+$/, ''),
+        raw: line,
+      });
+      continue;
+    }
+    const changed = /^([<>ch])[^ ]*\s+(.+)$/.exec(line);
+    if (changed !== null) {
+      differences.push({ kind: 'changed', path: changed[2].trim(), raw: line });
+      continue;
+    }
+    unrecognized.push(line);
+  }
+  if (unrecognized.length > 0) {
+    throw instrumentFailure('audit-output-unrecognized', [
+      'the audit printed lines this check cannot judge, so it cannot call the tree clean:',
+      ...unrecognized.map((line) => `  ${line}`),
+    ]);
+  }
+  return differences;
+}
+
+/**
+ * Compare a difference against an expected one: the kind and the path, because
+ * the itemize flags differ between rsync implementations.
+ *
+ * @param {{ kind: string, path: string }} entry
+ * @returns {string}
+ */
+const entryKey = (entry) => `${entry.kind} ${entry.path}`;
+
+/**
+ * Read 1: run the recorded audit and compare its output with the recorded set.
+ *
+ * @param {object} upstream The extracted archive.
+ * @param {object} ledger The parsed ledger.
+ * @returns {Promise<{ differences: object[], command: string }>}
+ */
+async function readOne(upstream, ledger) {
+  const executed = await run('rsync', rsyncArguments(ledger.audit, upstream.extractRoot));
+  if (executed.code !== 0) {
+    throw instrumentFailure('audit-command-failed', [
+      `rsync exited ${executed.code}`,
+      executed.stderr.trim(),
+    ]);
+  }
+  const differences = parseAuditOutput(executed.stdout);
+  const expected = ledger.recordedExceptions;
+  const expectedKeys = new Set(expected.map(entryKey));
+  const observedKeys = new Set(differences.map(entryKey));
+  const unrecorded = differences.filter((entry) => !expectedKeys.has(entryKey(entry)));
+  const missing = expected.filter((entry) => !observedKeys.has(entryKey(entry)));
+  if (unrecorded.length > 0) {
+    throw ruleViolation('unrecorded-difference', [
+      'read 1: the tree differs from the upstream archive beyond the ledger:',
+      ...unrecorded.map((entry) => `  ${entry.raw}`),
+      'recorded exceptions:',
+      ...expected.map((entry) => `  ${entry.raw}`),
+    ]);
+  }
+  if (missing.length > 0) {
+    throw ruleViolation('unrecorded-difference', [
+      'read 1: the ledger records a difference the audit does not report:',
+      ...missing.map((entry) => `  ${entry.raw}`),
+      'the exception is gone from the tree, or the ledger records something else now',
+    ]);
+  }
+  return { differences, command: formatAuditCommand(ledger.audit) };
+}
+
+/**
+ * Collect every leaf whose value differs between two JSON values.
+ *
+ * @param {unknown} left The upstream value.
+ * @param {unknown} right The vendored value.
+ * @param {string} at JSON path of the current node.
+ * @returns {{ at: string, left: unknown, right: unknown }[]}
+ */
+function deepDifferences(left, right, at = '$') {
+  if (left === right) return [];
+  if (Array.isArray(left) && Array.isArray(right)) {
+    const differences = [];
+    const length = Math.max(left.length, right.length);
+    for (let index = 0; index < length; index += 1) {
+      differences.push(...deepDifferences(left[index], right[index], `${at}[${index}]`));
+    }
+    return differences;
+  }
+  if (!isRecord(left) || !isRecord(right)) return [{ at, left, right }];
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  const differences = [];
+  for (const key of keys) {
+    differences.push(...deepDifferences(left[key], right[key], `${at}.${key}`));
+  }
+  return differences;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Render a value for a failure message.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+function preview(value) {
+  return value === undefined ? '(absent)' : JSON.stringify(value);
+}
+
+/**
+ * Read and parse one JSON file.
+ *
+ * @param {string} path The file.
+ * @param {string} label How to name it in a failure.
+ * @returns {Record<string, unknown>}
+ */
+function readJson(path, label) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw instrumentFailure('file-unreadable', [`${label}: ${error.message}`]);
+  }
+}
+
+/**
+ * Read 1b: prove the recorded `package.json` exception is the whole difference.
+ *
+ * @param {object} upstream The extracted archive.
+ * @param {object} ledger The parsed ledger.
+ * @returns {{ upstream: string, changed: string }}
+ */
+function readOneContent(upstream, ledger) {
+  const changed = ledger.recordedExceptions.filter((entry) => entry.kind === 'changed');
+  const unsupported = changed.filter((entry) => entry.path !== 'package.json');
+  if (unsupported.length > 0) {
+    throw instrumentFailure('ledger-divergence-unverifiable', [
+      'the ledger records a content divergence this check does not know how to verify:',
+      ...unsupported.map((entry) => `  ${entry.raw}`),
+      'a decision is needed: record the expected content of that file, or extend this check',
+    ]);
+  }
+  const upstreamPackage = readJson(join(upstream.srcRoot, 'package.json'), 'archive package.json');
+  const vendoredPackage = readJson(join(vendoredTree, 'package.json'), 'vendored package.json');
+  const recordedAt = '$.scripts.postinstall';
+  const differences = deepDifferences(upstreamPackage, vendoredPackage);
+  const unrecorded = differences.filter((difference) => difference.at !== recordedAt);
+  if (unrecorded.length > 0) {
+    throw ruleViolation('unrecorded-difference', [
+      'read 1b: package.json differs beyond the single postinstall line the ledger records:',
+      ...unrecorded.map(
+        (difference) =>
+          `  package.json: ${difference.at}: ${preview(difference.left)} → ${preview(difference.right)}`,
+      ),
+    ]);
+  }
+  const upstreamValue = upstreamPackage.scripts?.postinstall;
+  const vendoredValue = vendoredPackage.scripts?.postinstall;
+  if (upstreamValue !== ledger.divergence.upstream) {
+    throw ruleViolation('unrecorded-difference', [
+      `read 1b: package.json: scripts.postinstall reads ${preview(upstreamValue)} upstream but the ledger records ${preview(ledger.divergence.upstream)}`,
+    ]);
+  }
+  if (vendoredValue !== ledger.divergence.changed) {
+    throw ruleViolation('unrecorded-difference', [
+      `read 1b: package.json: scripts.postinstall reads ${preview(vendoredValue)} in the tree but the ledger records ${preview(ledger.divergence.changed)}`,
+    ]);
+  }
+  return { upstream: upstreamValue, changed: vendoredValue };
+}
+
+/**
+ * List every `AGENTS.md` in the archive, with its path relative to the archive
+ * root. Symlinks count: the archive carries two of them.
+ *
+ * @param {string} root The extracted archive root.
+ * @param {string} at Relative directory being listed.
+ * @returns {string[]}
+ */
+function listUpstreamAgents(root, at = '') {
+  const agents = [];
+  for (const entry of readdirSync(join(root, at), { withFileTypes: true })) {
+    const relative = at === '' ? entry.name : `${at}/${entry.name}`;
+    if (entry.name === 'AGENTS.md') agents.push(relative);
+    if (entry.isDirectory()) agents.push(...listUpstreamAgents(root, relative));
+  }
+  return agents;
+}
+
+/**
+ * Find the commit that imported the pinned tree: the oldest commit in the run of
+ * `VENDOR.md` revisions that record this pin. The ledger is rewritten after the
+ * import (study notes, exclusion wording), so the newest revision is not the
+ * import; the transition from an older pin is.
+ *
+ * @param {{ tag: string, commit: string }} pin
+ * @returns {Promise<string>}
+ */
+async function resolveImportCommit(pin) {
+  const log = await run('git', ['-C', repoRoot, 'log', '--format=%H', '--', ledgerRelative]);
+  if (log.code !== 0) {
+    throw instrumentFailure('git-failed', ['git log failed', log.stderr.trim()]);
+  }
+  let importCommit = null;
+  for (const commit of log.stdout.split('\n').filter((line) => line !== '')) {
+    const shown = await run('git', ['-C', repoRoot, 'show', `${commit}:${ledgerRelative}`]);
+    const recorded = shown.code === 0 ? readPinOrNull(shown.stdout) : null;
+    if (recorded === null || recorded.tag !== pin.tag || recorded.commit !== pin.commit) break;
+    importCommit = commit;
+  }
+  if (importCommit === null) {
+    throw instrumentFailure('import-commit-unresolved', [
+      `no commit that touches ${ledgerRelative} records the pin ${pin.tag} (${pin.commit})`,
+      'the second read needs the commit that imported this pin',
+    ]);
+  }
+  return importCommit;
+}
+
+/**
+ * Split `git diff --stat` output into lines; an empty diff has no lines.
+ *
+ * @param {string} stdout The command's stdout.
+ * @returns {string[]}
+ */
+function statLines(stdout) {
+  const trimmed = stdout.trimEnd();
+  return trimmed === '' ? [] : trimmed.split('\n');
+}
+
+/**
+ * Read 2: the upstream-owned `AGENTS.md` files must be untouched since the
+ * import commit, both committed and in the working tree.
+ *
+ * @param {object} upstream The extracted archive.
+ * @param {object} ledger The parsed ledger.
+ * @returns {Promise<object>}
+ */
+async function readTwo(upstream, ledger) {
+  const agents = listUpstreamAgents(upstream.srcRoot);
+  if (agents.length !== upstreamOwnedAgentsCount) {
+    throw instrumentFailure('ledger-agents-count', [
+      `the archive carries ${agents.length} AGENTS.md files at non-member paths; the ledger records ${upstreamOwnedAgentsCount}`,
+      'if the pin moved, update both the ledger and this check',
+    ]);
+  }
+  const paths = agents.map((path) => `${vendoredTreeRelative}/${path}`);
+  const importCommit = await resolveImportCommit(ledger.pin);
+  const committed = await run('git', [
+    '-C',
+    repoRoot,
+    'diff',
+    '--stat',
+    importCommit,
+    'HEAD',
+    '--',
+    ...paths,
+  ]);
+  if (committed.code !== 0) {
+    throw instrumentFailure('git-failed', ['git diff failed', committed.stderr.trim()]);
+  }
+  const committedLines = statLines(committed.stdout);
+  if (committedLines.length > 0) {
+    throw ruleViolation('unrecorded-difference', [
+      `read 2: upstream-owned AGENTS.md changed between the import commit ${importCommit.slice(0, 8)} and HEAD:`,
+      ...committedLines.map((line) => `  ${line}`),
+    ]);
+  }
+  const worktree = await run('git', ['-C', repoRoot, 'diff', '--stat', 'HEAD', '--', ...paths]);
+  if (worktree.code !== 0) {
+    throw instrumentFailure('git-failed', ['git diff failed', worktree.stderr.trim()]);
+  }
+  const worktreeLines = statLines(worktree.stdout);
+  if (worktreeLines.length > 0) {
+    throw ruleViolation('unrecorded-difference', [
+      'read 2b: the working tree changes upstream-owned AGENTS.md, which the ledger records as untouched:',
+      ...worktreeLines.map((line) => `  ${line}`),
+    ]);
+  }
+  return {
+    agents,
+    importCommit,
+    command: `git diff --stat ${importCommit.slice(0, 8)} HEAD -- <${agents.length} upstream-owned AGENTS.md paths>`,
+    worktreeCommand: `git diff --stat HEAD -- <${agents.length} upstream-owned AGENTS.md paths>`,
+  };
+}
+
+/** Run both reads and print the verdict. */
+async function main() {
+  const ledger = readLedger();
+  const upstream = await prepareUpstream(ledger);
+  try {
+    const first = await readOne(upstream, ledger);
+    const content = readOneContent(upstream, ledger);
+    const second = await readTwo(upstream, ledger);
+    const lines = [
+      'vendor-audit: PASS',
+      `  ledger:   ${ledgerRelative}`,
+      `  pin:      ${ledger.pin.tag} (${ledger.pin.commit})`,
+      `  archive:  ${ledger.archive.url}`,
+      `  sha256:   ${upstream.sha256} (${upstream.bytes} bytes, ${upstream.source})`,
+      `  read 1:   ${first.command}`,
+      `            exactly the ${ledger.recordedExceptions.length} recorded differences:`,
+      ...ledger.recordedExceptions.map((entry) => `              ${entry.raw}`),
+      `  read 1b:  package.json: only scripts.postinstall differs (${preview(content.upstream)} → ${preview(content.changed)})`,
+      `  read 2:   ${second.command} → empty`,
+      `  read 2b:  ${second.worktreeCommand} → empty`,
+    ];
+    console.log(lines.join('\n'));
+  } finally {
+    rmSync(upstream.extractRoot, { recursive: true, force: true });
+  }
+}
+
+try {
+  await main();
+} catch (error) {
+  if (!(error instanceof AuditFailure)) throw error;
+  console.error(`vendor-audit: FAIL (${error.reason})`);
+  for (const line of error.detail) console.error(`  ${line}`);
+  process.exitCode = error.exitCode;
+}
