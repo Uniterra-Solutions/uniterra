@@ -7,7 +7,9 @@
     "ds-bot": "0.4.3",
     "dsh-context": "0.90.0",
     "dsh-pet": "0.4.9",
-    "@xmanrui/dsh-im": "5.10.0"
+    "@xmanrui/dsh-im": "5.10.0",
+    "pdd-software-development": "github:Uniterra-Solutions/pdd-software-development#d780ca57f4430689952ac29ad76240fbcd885a44",
+    "tidy-up-your-thoughts": "github:Uniterra-Solutions/tidy-up-your-thoughts#945e3eaf1a1eb5a73ed8f6a0e41b0c51c25bc72f"
   },
   "dsh": {
     "profile": {
@@ -22,8 +24,8 @@
         "dsh-context",
         "dsh-pet",
         "@xmanrui/dsh-im",
-        "uniterra-skill-pdd-software-development",
-        "uniterra-skill-tidy-up-your-thoughts"
+        "pdd-software-development",
+        "tidy-up-your-thoughts"
       ]
     }
   },
@@ -40,15 +42,13 @@
       "dsh-context",
       "dsh-pet",
       "@xmanrui/dsh-im",
-      "uniterra-skill-pdd-software-development",
-      "uniterra-skill-tidy-up-your-thoughts"
+      "pdd-software-development",
+      "tidy-up-your-thoughts"
     ],
     "ownVersions": {
       "uniterra-startup-check": "0.0.0",
       "uniterra-plugin-manager": "0.0.0",
-      "uniterra-cli": "0.0.0",
-      "uniterra-skill-pdd-software-development": "1.17.0",
-      "uniterra-skill-tidy-up-your-thoughts": "0.10.0"
+      "uniterra-cli": "0.0.0"
     }
   }
 }

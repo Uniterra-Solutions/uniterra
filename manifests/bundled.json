@@ -99,17 +99,21 @@
     },
     {
       "id": "skill-pdd-software-development",
-      "bundle": "uniterra-skill-pdd-software-development",
-      "version": "1.17.0",
-      "origin": "own",
+      "bundle": "pdd-software-development",
+      "version": "1.18.2",
+      "origin": "third-party",
+      "source": "https://github.com/Uniterra-Solutions/pdd-software-development",
+      "spec": "github:Uniterra-Solutions/pdd-software-development#d780ca57f4430689952ac29ad76240fbcd885a44",
       "order": 120,
       "profiles": ["uniterra", "desktop"]
     },
     {
       "id": "skill-tidy-up-your-thoughts",
-      "bundle": "uniterra-skill-tidy-up-your-thoughts",
+      "bundle": "tidy-up-your-thoughts",
       "version": "0.10.0",
-      "origin": "own",
+      "origin": "third-party",
+      "source": "https://github.com/Uniterra-Solutions/tidy-up-your-thoughts",
+      "spec": "github:Uniterra-Solutions/tidy-up-your-thoughts#945e3eaf1a1eb5a73ed8f6a0e41b0c51c25bc72f",
       "order": 130,
       "profiles": ["uniterra", "desktop"]
     }

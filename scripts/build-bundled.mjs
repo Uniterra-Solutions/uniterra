@@ -14,8 +14,12 @@
  *   node scripts/build-bundled.mjs                    # regenerate both profiles
  *   node scripts/build-bundled.mjs --sync --home DIR  # also update an installed home
  *
- * Exactly the third-party members become `dependencies`, at the pinned version,
- * and no other member does. A third-party bundle must be a dependency because
+ * Exactly the third-party members become `dependencies`, at the pinned version
+ * or — when the member is published nowhere and carries a `spec` — at that
+ * pinned git spec — and no other member does. The spec names a public
+ * repository and a full commit, so a dependency entry can say how to obtain a
+ * member whose package is not on the registry; `version` stays the version the
+ * startup check compares against the installed package. A third-party bundle must be a dependency because
  * `dependencies` is the only list pnpm installs from: it is the only path that
  * puts the out-of-tree package into the profile, and a first start has no other
  * way to obtain it. A member the installation carries (`origin:
@@ -93,11 +97,19 @@ const notBuiltVersion = '0.0.0-workspace';
 /** The pinned-version shape the manifest accepts; ranges, tags and protocols are rejected. */
 const pinnedVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
+/**
+ * The install spec of a third-party member that is published nowhere: a public
+ * git repository pinned to the full commit that carries `version`. A branch or a
+ * tag can move under a broken build, and the startup check compares the
+ * installed package against `version`, so the spec names the commit.
+ */
+const pinnedGitSpec = /^github:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9a-f]{40}$/;
+
 /** The base layer every profile starts from, carried by the installation, never by the profile. */
 const baseBundle = '@deepseek-ai/dsh-base';
 
 /** Fields a member may carry; anything else is a typo the manifest must not swallow. */
-const memberFields = ['id', 'bundle', 'version', 'origin', 'source', 'order', 'profiles'];
+const memberFields = ['id', 'bundle', 'version', 'origin', 'source', 'spec', 'order', 'profiles'];
 
 /** Where a profile manifest records the bundle list this generator owns. */
 const recordField = 'uniterra';
@@ -371,6 +383,22 @@ function readManifest() {
       );
     }
 
+    if ('spec' in entry) {
+      if (origin !== 'third-party') {
+        fail(
+          where + ': "spec" is how a third-party member is installed; a member of origin "' + origin +
+            '" is carried by this tree or the installation and is not fetched',
+        );
+      }
+      const spec = requireString(entry.spec, where, 'spec');
+      if (!pinnedGitSpec.test(spec)) {
+        fail(
+          where + ': "spec" must be a public git install pinned to one full commit, ' +
+            '"github:<owner>/<repo>#<40-hex sha>", got ' + JSON.stringify(spec),
+        );
+      }
+    }
+
     if (!Number.isInteger(entry.order)) {
       fail(where + ': "order" must be an integer, got ' + JSON.stringify(entry.order));
     }
@@ -411,7 +439,7 @@ function readManifest() {
     seenBundles.set(bundle, id);
     seenOrders.set(entry.order, id);
 
-    members.push({ id, bundle, version, origin, order: entry.order, profiles: memberProfiles });
+    members.push({ id, bundle, version, origin, spec: entry.spec, order: entry.order, profiles: memberProfiles });
   }
 
   // The installation carries more than the base layer — the web surface is one
@@ -477,7 +505,7 @@ function readManifest() {
  * @param members - validated manifest members, own versions already resolved.
  * @returns {{
  *   name: string, bundles: string[],
- *   dependencies: { bundle: string, version: string }[], notDependencies: string[],
+ *   dependencies: { bundle: string, version: string, spec: string? }[], notDependencies: string[],
  *   ownVersions: Record<string, string>,
  * }} the ordered bundle names, the dependency spec of each third-party bundle
  *   the profile installs (its pinned version), the names of the members that
@@ -499,7 +527,7 @@ function planProfile(profileName, members) {
     bundles: ordered.map(member => member.bundle),
     dependencies: ordered
       .filter(member => member.origin === 'third-party')
-      .map(member => ({ bundle: member.bundle, version: member.version })),
+      .map(member => ({ bundle: member.bundle, version: member.version, spec: member.spec })),
     notDependencies: ordered
       .filter(member => member.origin !== 'third-party')
       .map(member => member.bundle),
@@ -516,8 +544,8 @@ function planProfile(profileName, members) {
  */
 function renderProfile(plan) {
   const dependencies = {};
-  for (const { bundle, version } of plan.dependencies) {
-    dependencies[bundle] = version;
+  for (const { bundle, version, spec } of plan.dependencies) {
+    dependencies[bundle] = spec ?? version;
   }
   const manifest = {
     name: 'dsh-profile-' + plan.name,
@@ -607,8 +635,8 @@ function planInstalled(plan, installedPath) {
   for (const name of plan.notDependencies) {
     delete dependencies[name];
   }
-  for (const { bundle, version } of plan.dependencies) {
-    dependencies[bundle] = version;
+  for (const { bundle, version, spec } of plan.dependencies) {
+    dependencies[bundle] = spec ?? version;
   }
   const next = {
     ...installed,

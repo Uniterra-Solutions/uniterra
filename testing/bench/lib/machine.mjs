@@ -120,7 +120,7 @@ export function placeState({ home, profile, state, phase }, steps) {
     });
   }
   for (const member of state.user) {
-    dependencies[member.bundle] = member.version;
+    dependencies[member.bundle] = member.spec ?? member.version;
   }
 
   const placements = state.members.map(member => placeMember(dir, member));

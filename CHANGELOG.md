@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The two skill sets are no longer packages in this tree.** `packages/uniterra-skill-pdd-software-development` and `packages/uniterra-skill-tidy-up-your-thoughts` are deleted; both skill sets are bundled members carried by their own public repositories (`Uniterra-Solutions/pdd-software-development` at `d780ca57`, `Uniterra-Solutions/tidy-up-your-thoughts` at `945e3eaf`) and installed from them at first start, like the other third-party bundled members. `manifests/bundled.json` gains a member field `spec`: the install spec of a third-party member that is published nowhere, pinned to the full commit that carries its `version`. The dependency a generated profile writes for such a member is the spec, not the bare version.
+
 ## [0.18.1] — 2026-09-13
 
 The v0.18.0 tag never published: its release gate failed on two suite defects that only the Linux runners expose, so **this is the release that carries the 0.18.0 content** — the entries below are unchanged apart from these fixes, and 0.18.0 is skipped on npm.

@@ -101,6 +101,10 @@ export function readBundledManifest() {
       bundle: entry.bundle,
       version: entry.version,
       origin: entry.origin,
+      // The install spec a third-party member is fetched by when it is not
+      // published: `machine.mjs` writes it into the profile it composes, so the
+      // sample carries the same dependency string the generator writes.
+      spec: entry.spec,
       order: entry.order,
       profiles: [...entry.profiles],
     };

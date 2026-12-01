@@ -1,6 +1,0 @@
-# The uniterra-skill-pdd-software-development bundle patch: one loader row, whose plugin registers
-# the thirteen skills under dsh-skills/ on ctx.skills as `pdd-<name>`. The row's `name` MUST equal
-# package.json's `name` — it is the specifier the loader resolves for this bundle.
-- insert:
-    - id: uniterra-skill-pdd-software-development
-      name: "uniterra-skill-pdd-software-development"

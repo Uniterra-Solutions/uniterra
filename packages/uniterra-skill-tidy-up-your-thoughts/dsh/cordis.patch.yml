@@ -1,6 +1,0 @@
-# The uniterra-skill-tidy-up-your-thoughts bundle patch: one loader row, whose plugin registers the
-# six skills under dsh-skills/ on ctx.skills as `tidy-up-your-thoughts-<name>`. The row's `name` MUST
-# equal package.json's `name` — it is the specifier the loader resolves for this bundle.
-- insert:
-    - id: uniterra-skill-tidy-up-your-thoughts
-      name: "uniterra-skill-tidy-up-your-thoughts"
