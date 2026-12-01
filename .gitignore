@@ -7,6 +7,9 @@ lib/
 dist/
 # ...except the bench's own source, which lives under a directory that happens to be called lib/
 !testing/bench/lib/
+
+# flow models generate their arrays on every run; they are never committed
+testing/generated/
 .dsh-build/
 *.tsbuildinfo
 
