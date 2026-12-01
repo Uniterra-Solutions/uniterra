@@ -1,0 +1,7 @@
+{
+  "id": "bench-fault-impossible-machine",
+  "note": "A description no machine can satisfy: it asks for the installation member to be absent, but only the installed DeepSeek Harness carries that package, so the bench cannot make this machine. This sample exists to show the distinction the contract requires: the bench fails loud with a fault and prints no result, while a machine the bench can build is reported as a failed boot with the application's own message.",
+  "set": {
+    "absent": ["@deepseek-ai/dsh-base"]
+  }
+}

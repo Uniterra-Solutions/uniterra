@@ -1,0 +1,5 @@
+{
+  "id": "desktop-verb-without-checkout",
+  "note": "The desktop verb handed to the booted profile on a machine that carries no checkout (a benched machine has none): the verb refuses before building anything and opens no window, and the boot fails with that message. The inner argument is the app's, handed over by the launcher exactly as the shell hands it.",
+  "args": ["desktop"]
+}

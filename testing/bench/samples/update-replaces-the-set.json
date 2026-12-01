@@ -1,0 +1,30 @@
+{
+  "id": "update-replaces-the-set",
+  "note": "The same scratch machine before and after an update: the first set is the old machine (one bundled member missing, a user plugin installed), the second set is what the update installs (every bundled member present, the user plugin kept), and the app's own install phase runs between them. The old machine is expected to refuse the start; the updated one is expected to start and to keep the user plugin.",
+  "set": {
+    "absent": ["dsh-pet"],
+    "user": [
+      {
+        "name": "acme-notes",
+        "version": "1.2.0",
+        "declares": {
+          "engines": { "dsh": ">=0.3.0" }
+        }
+      }
+    ]
+  },
+  "advance": {
+    "install": true,
+    "set": {
+      "user": [
+        {
+          "name": "acme-notes",
+          "version": "1.2.0",
+          "declares": {
+            "engines": { "dsh": ">=0.3.0" }
+          }
+        }
+      ]
+    }
+  }
+}

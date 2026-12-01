@@ -1,0 +1,7 @@
+{
+  "id": "judge-absent",
+  "note": "The startup check itself is gone from the machine, so no judgement runs at all: the launcher skips the missing bundle and the tree mounts. There is no inventory on this machine, and the bench reports it absent with the reason instead of an empty list.",
+  "set": {
+    "absent": ["uniterra-startup-check"]
+  }
+}

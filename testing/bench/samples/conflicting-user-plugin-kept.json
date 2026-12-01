@@ -1,0 +1,19 @@
+{
+  "id": "conflicting-user-plugin-kept",
+  "note": "A user-installed plugin whose declared engine conflicts with the running installation: the first boot disables it and names it, the user keeps it, and the second boot still finds it disabled. The advance is the app's own install phase, as an update would run it.",
+  "set": {
+    "user": [
+      {
+        "name": "acme-notes",
+        "version": "1.2.0",
+        "declares": {
+          "engines": { "dsh": ">=0.3.0" }
+        }
+      }
+    ]
+  },
+  "advance": {
+    "install": true
+  },
+  "userAction": { "bundle": "acme-notes", "do": "keep" }
+}
