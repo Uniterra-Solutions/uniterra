@@ -22,7 +22,31 @@
  *      owns every rewrite of an installed bundle list. This script reimplements
  *      none of that: an update of the list, a kept user-installed bundle and
  *      its version range, and the atomic write are the generator's;
- *   3. every own bundle this tree carries is linked from `packages/<bundle>`
+ *   3. a profile this run creates has its declared third-party dependencies
+ *      installed with the host's own install — `dsh plugin --profile <name>
+ *      install`, which forwards to pnpm in the profile directory
+ *      (`apps/cli/src/plugin.ts` and `packages/boot/plugin-manager`) — because
+ *      the first start must already have every bundled member in place. The run
+ *      is decided only by the bundles that are not on disk: every third-party
+ *      member `manifests/bundled.json` declares for that profile, and the
+ *      profile manifest declares in turn, must resolve under the profile's
+ *      `node_modules`. `desktop` is reserved for the Electron application
+ *      (`rejectElectronProfile` in `apps/cli/src/args.ts`), and every
+ *      `dsh plugin --profile desktop …` is refused before pnpm starts, so that
+ *      profile gets the invocation its forwarder would have run — `pnpm install`
+ *      in the profile directory.
+ *
+ *      This install runs **only when this run created the profile**, the first
+ *      install of that profile on the machine. A profile that was already
+ *      installed is never repaired, not even when a declared bundled member is
+ *      gone from its `node_modules`: installing on every handover would undo a
+ *      removal and start an application whose set the check must refuse
+ *      (`REQ-F-F4-1`: never silently replace or restore a bundled member while
+ *      the check is failing). An existing profile with a declared bundle missing
+ *      therefore runs no install and says so plainly — `declared bundle(s)
+ *      missing; not repaired, the startup check will refuse` — and the run
+ *      still succeeds, so the launcher can refuse the start itself;
+ *   4. every own bundle this tree carries is linked from `packages/<bundle>`
  *      into `<profile>/node_modules/<bundle>`. `resolveBundleDir` in
  *      `@deepseek-ai/dsh-app-boot` (`packages/boot/app-boot/src/profile.ts`)
  *      resolves a bundle from the dsh installation first and from the profile
@@ -35,13 +59,20 @@
  * problem, so the run still succeeds. The exit status is non-zero only when the
  * home cannot be made usable: an unreadable manifest, an unwritable home, a
  * link path already occupied by something that is not that package, a failed
- * sync, or a link that does not resolve afterwards. Every path this run created
- * is removed on failure, in reverse order, so a failed run leaves no
- * half-installed profile and no dangling link.
+ * sync, a bundle the first install could not put on disk, or a link that does
+ * not resolve afterwards. Every path this run created is removed on failure, in
+ * reverse order, so a failed run leaves no half-installed profile and no
+ * dangling link — except for a first install the registry could not complete,
+ * which is reported as `profile-install-failed` and keeps the seeded profile: a
+ * removed profile is not the usable-but-incomplete home that failure requires,
+ * and the launcher's startup check refuses it honestly until the install is
+ * finished with the command the failure prints (a re-run does not repair an
+ * installed profile).
  *
- * Not this script's job: installing third-party dependencies (the profile
- * manifest pins them and `dsh plugin --profile <name> install` installs them),
- * starting anything, or judging compatibility with the running harness.
+ * Not this script's job: installing a package `manifests/bundled.json` does not
+ * declare, putting a missing bundled member back on a profile that was already
+ * installed (the startup check refuses that start instead), starting anything,
+ * or judging compatibility with the running harness.
  *
  * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T09-installer.md.
  */
@@ -73,6 +104,20 @@ const packagesRoot = join(repoRoot, 'packages');
 /** The generator this script delegates every installed-list rewrite to. */
 const generatorEntry = 'scripts/build-bundled.mjs';
 const generatorPath = join(repoRoot, generatorEntry);
+
+/** The host's launcher; `dsh plugin --profile <name> install` is the install path it owns. */
+const launcherName = 'dsh';
+
+/**
+ * Profiles the launcher reserves for the Electron application.
+ * `rejectElectronProfile` in `vendor/dsh-harness/apps/cli/src/args.ts` (lines 84
+ * and 199) refuses `desktop` on every invocation but the Electron carrier's
+ * own, so `dsh plugin --profile desktop …` exits before pnpm starts. That
+ * profile is installed with the invocation its forwarder would have run:
+ * `pnpm install` in the profile directory
+ * (`vendor/dsh-harness/packages/boot/plugin-manager/src/operations.ts:386`).
+ */
+const launcherReservedProfiles = new Set(['desktop']);
 
 /** Directory under the Harness home holding every profile (app-boot's `PROFILES_DIR`). */
 const profilesDirName = 'profiles';
@@ -133,6 +178,24 @@ function abort(message) {
 /** Print an input error and leave with a non-zero status; no path is touched before this point. */
 function fail(message) {
   console.error(label + ' ' + message);
+  process.exit(1);
+}
+
+/**
+ * Report a first install that could not put a created profile's declared
+ * dependencies on disk, name it, and leave with a non-zero status. This is the
+ * one failure that does not roll back: the seeded profile is exactly what the
+ * printed command finishes, and a home that says it is incomplete is honest,
+ * while a removed profile would not be usable at all.
+ */
+function installFailed(message) {
+  console.error(label + ' profile-install-failed: ' + message);
+  console.error(
+    label + ' the profile is left in place and incomplete (nothing was rolled back): fix the cause named above, ' +
+      "then finish its install with the host's own install ('dsh plugin --profile <name> install', or 'pnpm " +
+      "install' in the launcher-reserved desktop profile directory) — this installer only installs a profile it " +
+      'creates, so a re-run over the now existing profile will not repair it',
+  );
   process.exit(1);
 }
 
@@ -399,6 +462,120 @@ function packagePathIn(profileDir, bundle) {
 }
 
 /**
+ * The package names one profile manifest declares, across every direct
+ * dependency field — the set the host's install reads as `directDependencies`
+ * in `vendor/dsh-harness/packages/boot/plugin-manager/src/operations.ts`
+ * (lines 257-261). An unreadable manifest declares nothing here: the sync that
+ * precedes this read has already refused a profile the generator cannot parse.
+ * @param profileDir - absolute profile directory.
+ * @returns {string[]} the declared package names, in field and declaration order.
+ */
+function declaredDependencyNames(profileDir) {
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(join(profileDir, profileManifestFilename), 'utf8'));
+  } catch {
+    return [];
+  }
+  const names = [];
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    const declared = manifest?.[field];
+    if (isPlainObject(declared)) names.push(...Object.keys(declared));
+  }
+  return names;
+}
+
+/**
+ * The third-party bundled members one profile declares but this home does not
+ * resolve on disk. Only a member both `manifests/bundled.json` and the profile
+ * manifest declare can make an install run: an own bundle is linked rather than
+ * installed, and a user-installed dependency is absent from the bundled
+ * manifest, so neither is this run's to install.
+ *
+ * What the answer means depends on the profile, and the caller decides: on a
+ * profile this run creates it is the work the first install has to do; on an
+ * already-installed profile it is the refusal the startup check will make, and
+ * this installer repairs nothing.
+ * @param plan - the profile to inspect.
+ * @param members - every bundled member, with its origin and profiles.
+ * @returns {string[]} the bundles an install would have to put on disk.
+ */
+function missingBundles(plan, members) {
+  const declared = declaredDependencyNames(plan.dir);
+  return members
+    .filter(member => member.origin === 'third-party'
+      && member.profiles.includes(plan.name)
+      && declared.includes(member.bundle))
+    .map(member => member.bundle)
+    .filter(bundle => !existsSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename)));
+}
+
+/**
+ * Prove the host's launcher answers on PATH, and read the version it reports.
+ * The profile install is delegated to that launcher, so a launcher that is
+ * absent or broken is named here rather than replaced by pnpm flags this
+ * installer would have to invent. Probed only when a profile this run creates
+ * has something to install, so a run that installs nothing also asks PATH for
+ * nothing.
+ * @returns {{ version: string } | undefined} the reported version, or
+ *   `undefined` after naming why PATH has no launcher to delegate to.
+ */
+function findLauncher() {
+  const probe = spawnSync(launcherName, ['-V'], { encoding: 'utf8' });
+  if (probe.error === undefined && probe.status === 0) {
+    return { version: probe.stdout.trim() };
+  }
+  const reason = probe.error === undefined
+    ? 'exit ' + String(probe.status) + (probe.stderr.trim() === '' ? '' : ': ' + probe.stderr.trim())
+    : probe.error.message;
+  console.error(label + ' the dsh launcher on PATH did not answer "' + launcherName + ' -V" (' + reason + ')');
+  return undefined;
+}
+
+/**
+ * Run the host's own install for one profile this run created whose declared
+ * bundles are missing, inheriting its streams so the user sees the run `dsh
+ * plugin` prints. A launcher-reserved profile gets the invocation that
+ * forwarder would have run: `pnpm install` in the profile directory. Never
+ * called for a profile that was already installed: an install there would
+ * repair exactly what the startup check must refuse.
+ * @param plan - the profile to install.
+ * @param missing - the declared bundles that do not resolve yet.
+ * @param home - the absolute Harness home this run resolved, handed to the
+ *   launcher so it installs into the same home even when `--home` named it.
+ */
+function runProfileInstall(plan, missing, home) {
+  const reserved = launcherReservedProfiles.has(plan.name);
+  const command = reserved
+    ? 'pnpm install'
+    : launcherName + ' plugin --profile ' + plan.name + ' install';
+  console.log(
+    label + ' ' + profilesDirName + '/' + plan.name + ': ' + String(missing.length) +
+      ' declared bundle(s) not installed (' + missing.join(', ') + '); running \'' + command + '\'' +
+      (reserved ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile' : ''),
+  );
+  const result = reserved
+    ? spawnSync('pnpm', ['install'], { cwd: plan.dir, stdio: 'inherit' })
+    : spawnSync(launcherName, ['plugin', '--profile', plan.name, 'install'], {
+      stdio: 'inherit',
+      env: { ...process.env, DSH_HOME: home },
+    });
+  if (result.error !== undefined) {
+    installFailed(
+      profilesDirName + '/' + plan.name + ": could not run '" + command + "': " + result.error.message +
+        '; declared bundles not installed: ' + missing.join(', '),
+    );
+  }
+  if (result.status !== 0) {
+    installFailed(
+      profilesDirName + '/' + plan.name + ": '" + command + "' failed (" +
+        (result.status === null ? 'killed by ' + String(result.signal) : 'exit ' + String(result.status)) +
+        '); declared bundles not installed: ' + missing.join(', '),
+    );
+  }
+}
+
+/**
  * Decide what to do with one own bundle of one profile, by inspecting the
  * existing path only: nothing is created, replaced or removed here.
  * @param profileDir - absolute profile directory.
@@ -539,7 +716,62 @@ function install(home) {
     console.log(label + ' profiles/' + plan.name + ': the sync rewrote its bundle list');
   }
 
-  // 3. Link the own bundles this tree carries; skip the ones it does not.
+  // 3. Install the declared dependencies of the profile **this run created**,
+  //    with the host's own install. A profile that was already installed is
+  //    never repaired: an install there would put a removed member back and let
+  //    a start the check must refuse succeed (REQ-F-F4-1), so this run only
+  //    says what is missing and leaves the refusal to the startup check.
+  const missingByProfile = new Map(plans.map(plan => [plan.name, missingBundles(plan, members)]));
+  const firstInstalls = plans.filter(plan => !plan.installed);
+  const needingInstall = firstInstalls.filter(plan => missingByProfile.get(plan.name).length > 0);
+  if (needingInstall.length > 0) {
+    const launcher = findLauncher();
+    if (launcher === undefined) {
+      installFailed(
+        'profiles/' + needingInstall.map(plan => plan.name).join(', profiles/') +
+          ' are created by this run and declare bundles that are not installed, and this run will not ' +
+          're-implement the install without the dsh launcher on PATH',
+      );
+    }
+    console.log(label + ' dsh launcher: ' + launcher.version + ' on PATH');
+  }
+  let installActions = 0;
+  for (const plan of plans) {
+    const missing = missingByProfile.get(plan.name);
+    if (plan.installed) {
+      if (missing.length === 0) {
+        console.log(label + ' profiles/' + plan.name + ': already installed; declared dependencies present, no install run');
+        continue;
+      }
+      console.log(
+        label + ' profiles/' + plan.name + ': already installed; ' + String(missing.length) +
+          ' declared bundle(s) missing; not repaired, the startup check will refuse (missing: ' +
+          missing.join(', ') + ')',
+      );
+      continue;
+    }
+    if (missing.length === 0) {
+      console.log(
+        label + ' profiles/' + plan.name + ': created; declared dependencies already installed, no install run',
+      );
+      continue;
+    }
+    runProfileInstall(plan, missing, home);
+    const stillMissing = missingBundles(plan, members);
+    if (stillMissing.length > 0) {
+      installFailed(
+        'profiles/' + plan.name + ': the first install finished, but these declared bundles still do not resolve: ' +
+          stillMissing.join(', '),
+      );
+    }
+    installActions += 1;
+    console.log(
+      label + ' profiles/' + plan.name + ': first install put ' + String(missing.length) +
+        ' declared bundle(s) on disk; every declared bundle resolves',
+    );
+  }
+
+  // 4. Link the own bundles this tree carries; skip the ones it does not.
   let linkActions = 0;
   let removedDangling = 0;
   const skipped = [];
@@ -609,6 +841,9 @@ function install(home) {
     );
   }
 
+  // A created profile cannot reach here with a declared bundle missing (step 3
+  // fails instead), so this summary is the installed profile the install rule
+  // leaves alone — and the second reading of the plain sentence step 3 prints.
   const thirdPartyMissing = [];
   for (const plan of plans) {
     for (const member of members) {
@@ -622,12 +857,11 @@ function install(home) {
   if (thirdPartyMissing.length > 0) {
     console.log(
       label + ' third-party bundles not installed under these profiles: ' + thirdPartyMissing.join(', ') +
-        " (install them with 'dsh plugin --profile <name> install'; this installer installs no packages)",
+        ' (this installer repairs no profile that was already installed; the startup check will refuse the start)',
     );
   }
 
-  const createdProfiles = plans.filter(plan => !plan.installed).length;
-  if (createdProfiles + linkActions + removedDangling + rewritten.length === 0) {
+  if (firstInstalls.length + linkActions + removedDangling + rewritten.length + installActions === 0) {
     console.log(label + ' nothing changed: the home already matched manifests/bundled.json');
   }
   console.log(label + ' home usable: ' + home + ' (' + String(plans.length) + ' profiles)');
