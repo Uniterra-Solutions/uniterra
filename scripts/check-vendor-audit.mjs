@@ -59,7 +59,7 @@
  * Exit 0: pass. Exit 1: the tree differs without a recorded reason. Exit 2: the
  * audit could not be performed (network, tool, or unreadable ledger).
  *
- * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/V08-vendor-audit.md.
+ * See docs/history/decisions.md, where the plan that specified this check is archived.
  */
 
 import { spawn } from 'node:child_process';

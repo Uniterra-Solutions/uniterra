@@ -74,7 +74,8 @@
  * installed (the startup check refuses that start instead), starting anything,
  * or judging compatibility with the running harness.
  *
- * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T09-installer.md.
+ * See docs/history/decisions.md (D020 — own bundles resolve by symlink;
+ * D024 — dependencies install on creation only).
  */
 
 import { spawnSync } from 'node:child_process';

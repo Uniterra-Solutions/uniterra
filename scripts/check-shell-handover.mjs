@@ -38,7 +38,7 @@
  *   node scripts/check-shell-handover.mjs    # exit 0 only when the shell
  *                                            # does exactly the two jobs
  *
- * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/V09-shell-handover.md.
+ * See docs/history/decisions.md (D018 — the shell syncs, then hands over).
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

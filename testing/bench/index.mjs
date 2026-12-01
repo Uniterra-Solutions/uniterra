@@ -54,8 +54,8 @@
  * real home. Its own timing budget is below; exceeding it ends the sample as a
  * fault and is not retried.
  *
- * See `.plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T07-bench.md`
- * and `testing/bench/README.md`.
+ * See `docs/history/decisions.md` (`D016` — one bench for seven flows) and
+ * `testing/bench/README.md`.
  */
 
 import { readFileSync } from 'node:fs';

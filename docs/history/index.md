@@ -1,0 +1,103 @@
+# Project history — index
+
+This directory holds the project's history: the decisions that still govern it (`decisions.md`), the phases it
+passed through (`timeline.md`), and the plan documents those were derived from — which no longer exist on disk.
+
+**Plan paths below are historical.** Each resolves at the commit in its `commit` column, not in the working tree:
+`git show <commit>:<path>`. That is the archive's whole deal — the reasoning survives, the pile does not.
+
+## Boundary
+
+- **covers**: every plan artefact that existed on disk at 2026-12-01 — one plan,
+  `.plan/01-12-2026/bundled-vs-user-installed-plugins`, 27 files, written, executed, reviewed and remediated that
+  day.
+- **does not cover**: decisions recorded only in chat, review threads or meetings; and the five plan directories
+  that a previous round had already deleted before this archive ran (below).
+- **format eras present**: `current-pdd` only — one plan, with `PRD.md`, `TASKS.md`, 19 task files, `AMENDMENTS.md`,
+  `REVIEW.md`, `RUN.md` and `notes/`.
+
+### The earlier gap
+
+Git holds five plan directories that were **already gone from disk** when this archive ran. They were removed by
+`1b1217ca` ("chore: clear the project, keep only CHANGELOG.md"), which deleted them together with the entire
+codebase they described:
+
+| path | files | format |
+| --- | --- | --- |
+| `.plan/13-09-2026/issues-15-27-28` | `ACCEPTANCE.md`, `ISSUE-REFS.md`, `PRD.md` | `current-pdd` |
+| `.plan/15-08-2026/frontend-relayout` | `acceptance.md`, `requirements.md`, `tasks.md` | `legacy-pdd` |
+| `.plan/16-08-2026/real-time-streaming` | `acceptance.md`, `requirements.md`, `tasks.md` | `legacy-pdd` |
+| `.plan/20260816/add-a-new-mode-called-debug` | `clarify.md`, `design.md`, `execution-plan.json`, `prd.md` | `ad-hoc` |
+| `.plan/20260913/dsh-0.1.5-migration-v0.17.0` | `acceptance.md`, `prd.md` | `legacy-pdd` |
+
+They are **excluded, not summarised**: they belong to the product that `1b1217ca` deleted, so every `path:line` they
+cited points into a tree that no longer exists on any ref, and carrying their decisions into this register would
+give one history two subjects. They remain readable at `1b1217ca^` — `git show 1b1217ca^:.plan/16-08-2026/real-time-streaming/requirements.md`
+— and a later pass may archive them as their own history, with their own era numbering.
+
+## Coverage
+
+| plan | format | first_commit | last_commit | decisions | status | deleted_in | note |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `PENDING` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
+
+`status` is one of:
+
+| status | Meaning | Required |
+| --- | --- | --- |
+| `deleted` | summarised and removed | `deleted_in` names the commit, and the path is recoverable there |
+| `archived` | summarised, still on disk | `note` says why it survived |
+| `excluded` | deliberately not summarised | `note` gives the reason (template, vendored, generated, empty) |
+| `in_flight` | current work, not history | `note` names the open task or branch |
+
+`format`: `current-pdd` (a `PRD.md` and/or `TASKS.md`), `legacy-pdd` (an older schema — propositions, proof pairs,
+test sites, freeze files), or `ad-hoc` (a plan in all but name). The format never decides whether a plan is in scope;
+it only decides what the reader should expect inside it.
+
+## Eras
+
+| era | date | one clause | decisions |
+| --- | --- | --- | --- |
+| E1 | 2026-12-01 | the two plugin layers become a product rule | D003 D004 D005 D006 D007 D008 D010 D011 |
+| E2 | 2026-12-01 | the desktop is the official upstream app, macOS only | D001 D002 D009 |
+| E3 | 2026-12-01 | a profile is an ordered bundle list, not generated rows | D012 D013 D014 D017 |
+| E4 | 2026-12-01 | one bench samples every flow model | D016 |
+| E5 | 2026-12-01 | the market excludes nothing; the requirement follows measured behaviour | D015 D021 D025 |
+| E6 | 2026-12-01 | the two profiles are corrected to what actually boots | D019 D020 |
+| E7 | 2026-12-01 | the install path does its whole job once, and never repairs | D022 D024 |
+| E8 | 2026-12-01 | the shell's two jobs and the word mapping | D018 D023 |
+| E9 | 2026-12-01 | "temporarily disabled" is a bundle-layer state | D026 |
+
+## What the plan left open, carried forward
+
+The plan was executed and closed, but it never answered these, and the archive must not read as if it had. Each is
+the plan's own open item, not an archive judgement:
+
+- **After a removal on the market, the six third-party members stay removable.** By the owner's ruling the
+  guarantee is restore-and-refuse, and the market's rendering was never observable here. `D025`, `D021`.
+- **Whether the check also refuses a bundled file whose content changed** — recorded as unsupported, still open
+  (`PRD.md:310`); the content-changed branch of the startup-failure requirement is untested (`REVIEW.md:722`).
+- **Whether a dependency comparison also runs at install time** — open (`PRD.md:312`).
+- **Whether the market's own installed tab duplicates the manager, and whether one is closed** — open
+  (`PRD.md:313`).
+- **How a user learns that a plugin is bundled** — open (`PRD.md:314`).
+- **Whether IM and bot plugins need explicit consent for mail and browser access** — open (`PRD.md:315`).
+- **The presentation faces and the real build**: the popup's drawing, a real Electron build and window, the
+  market's rendering, and one on-disk deletion the samples cannot express (`REVIEW.md:719-722`).
+- **`A23` option A** — stripping the six from `dependencies` — was rejected but deliberately left open, with its
+  cost recorded. `D025`.
+
+## Re-running
+
+```bash
+find .plan -maxdepth 2 -type d                                  # inventory; new plans appear here
+git log -1 --format=%cs -- {plan}                               # last commit; empty means untracked
+git log --diff-filter=D --name-only -- .plan                    # deletion audit
+```
+
+A re-run **appends**: new `D` and `E` ids continue the sequence, existing rows are edited only when a newer plan
+supersedes them. Renumbering is never allowed — every task, commit message and review that cites `D007` would
+silently start pointing at something else.
+
+The `PENDING` cell above is the one thing this run leaves for its own deletion commit to fill in; after it, every
+path in `decisions.md` resolves at `869b58ac` and nowhere on disk, which is the state the archive intends.

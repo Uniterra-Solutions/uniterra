@@ -60,7 +60,8 @@
  * Installing, starting and judging compatibility are not part of this script:
  * the build writes the list, the startup check judges it.
  *
- * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T02-manifest.md.
+ * See docs/history/decisions.md (D013 — the manifest is the only member list;
+ * D017 — a profile is an ordered bundle list).
  */
 
 import { randomUUID } from 'node:crypto';

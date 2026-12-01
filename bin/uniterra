@@ -22,7 +22,8 @@
 # The shell does nothing else: it does not look for a build output, judge build
 # state, or decide compatibility — the booted profile reports those.
 #
-# See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T01-shell.md.
+# See docs/history/decisions.md (D007 — verbs from a profile name; D018 — the
+# shell syncs, then hands over; D023 — desktop is the only verb).
 
 set -u
 
