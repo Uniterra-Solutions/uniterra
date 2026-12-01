@@ -209,6 +209,11 @@ flowchart TD
   (`packages/uniterra/src/index.js:15`), a private `const name = 'uniterra'`
   (`packages/uniterra/src/desktop.js:25`), and the row id `uniterra`
   (`packages/uniterra/cordis.patch.yml:10`). Renaming one leaves the other diagnostics unattributable.
+- **The row's `name` is the module the profile imports, never a label** (`packages/uniterra/cordis.patch.yml:11`):
+  the loader resolves it from the profile directory, so it is the package name — `@uniterra-solutions/uniterra` —
+  while the row `id` stays the short `uniterra`. Spelling both short makes the row fail to import
+  (`Cannot find package 'uniterra' imported from …/profiles/<name>/`), and the boot then starts with one entry
+  unactivated: the models that never assert the verb still pass, which is how it hides.
 - **No file lock guards the record** (`packages/uniterra/README.md:111`–`:113`): two racing starts write the
   same bytes, and a start racing another checkout's build can replace the record with the other checkout's name.
   Not enforced.

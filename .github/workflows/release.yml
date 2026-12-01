@@ -1,6 +1,6 @@
 name: Release
 
-# A tag publishes. `packages/uniterra` goes to npm as `uniterra`, and the tag
+# A tag publishes. `packages/uniterra` goes to npm as `@uniterra-solutions/uniterra`, and the tag
 # gets a GitHub Release whose notes are generated from the commits.
 #
 # Nothing stands in front of that but two cheap guards, and they are about the
@@ -92,9 +92,9 @@ jobs:
         env:
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          if npm view "uniterra@${VERSION}" version >/dev/null 2>&1; then
+          if npm view "@uniterra-solutions/uniterra@${VERSION}" version >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "uniterra@${VERSION} is already published — skipping the publish."
+            echo "@uniterra-solutions/uniterra@${VERSION} is already published — skipping the publish."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi

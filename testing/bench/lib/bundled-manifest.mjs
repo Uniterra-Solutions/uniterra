@@ -9,7 +9,7 @@
  * directory, and these files are what it is made from.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fault } from './fault.mjs';
@@ -128,10 +128,29 @@ export function membersOf(manifest, profile) {
 
 /**
  * The workspace directory a package of this tree lives at.
+ *
+ * Resolved by the name the package declares, which is the rule the installer
+ * (`ownPackageDirs`) and the generator (`treePackages`) already use: a
+ * directory need not be spelled like the package inside it. The published
+ * bundle is `@uniterra-solutions/uniterra` and lives at `packages/uniterra`, so
+ * a path spelled from the bundle name would find nothing — and a member the
+ * bench cannot find is silently stood in for, which is a different machine.
+ *
  * @param bundle - the package name, possibly scoped.
  * @returns the absolute directory, or `undefined` when this tree does not carry it.
  */
 export function ownPackageDir(bundle) {
-  const dir = join(packagesRoot, ...bundle.split('/'));
-  return existsSync(join(dir, 'package.json')) ? dir : undefined;
+  if (!existsSync(packagesRoot)) return undefined;
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dir = join(packagesRoot, entry.name);
+    let name;
+    try {
+      name = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))?.name;
+    } catch {
+      continue;
+    }
+    if (name === bundle) return dir;
+  }
+  return undefined;
 }

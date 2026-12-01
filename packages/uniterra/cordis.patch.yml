@@ -8,5 +8,5 @@
 # launcher-only rows.
 - insert:
     - id: uniterra
-      name: uniterra
+      name: "@uniterra-solutions/uniterra"
       disabled: !!js "!ctx.get('cmdlineArgs')"

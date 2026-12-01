@@ -95,7 +95,7 @@ const terminalProfile = 'uniterra';
 
 /** The member that makes a profile a terminal surface, and the CLI member that owns the `desktop` word. */
 const tuiMember = '@deepseek-harness-tui/dsh-tui';
-const cliMember = 'uniterra';
+const cliMember = '@uniterra-solutions/uniterra';
 
 /** The member only the `desktop` profile declares: its presence would mean the wrong profile was booted. */
 const desktopOnlyMember = '@deepseek-ai/dsh-web-app';

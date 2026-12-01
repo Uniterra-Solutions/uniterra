@@ -804,8 +804,8 @@ export const structuralClaims = Object.freeze([
   },
   {
     id: 'S2',
-    claim: '`desktop` profile 不選殼層的動詞插件（`uniterra`）：桌面的入口是應用本身，不是殼層（A10）。',
-    clause: 'A10（`uniterra-desktop` 沒有殼層呼叫者；桌面的入口是應用）；`manifests/bundled.json` 的 `cli` 成員只列 `uniterra`',
+    claim: '`desktop` profile 不選殼層的動詞插件（`@uniterra-solutions/uniterra`）：桌面的入口是應用本身，不是殼層（A10）。',
+    clause: 'A10（`uniterra-desktop` 沒有殼層呼叫者；桌面的入口是應用）；`manifests/bundled.json` 的 `cli` 成員只列 `@uniterra-solutions/uniterra`',
     file: 'manifests/bundled.json',
   },
 ]);
@@ -1533,14 +1533,14 @@ export function judgeStructural() {
     observed: { file: path, selected: Array.isArray(selected) ? selected : null, declared: wantedNames },
   });
 
-  const cliDeclared = wantedNames.includes('uniterra');
-  const manifestCli = membersOf(manifest, 'uniterra').some(member => member.bundle === 'uniterra');
+  const cliDeclared = wantedNames.includes('@uniterra-solutions/uniterra');
+  const manifestCli = membersOf(manifest, 'uniterra').some(member => member.bundle === '@uniterra-solutions/uniterra');
   const secondProblems = [];
   if (cliDeclared) {
-    secondProblems.push('the manifest lists the shell\'s verb plugin (uniterra) as a member of the desktop profile, so the launched window would run the shell again (A10)');
+    secondProblems.push('the manifest lists the shell\'s verb plugin (@uniterra-solutions/uniterra) as a member of the desktop profile, so the launched window would run the shell again (A10)');
   }
   if (!manifestCli) {
-    secondProblems.push('the manifest does not list uniterra for the uniterra profile, so the shell has no verb plugin at all (A12/A2-12)');
+    secondProblems.push('the manifest does not list @uniterra-solutions/uniterra for the uniterra profile, so the shell has no verb plugin at all (A12/A2-12)');
   }
   rows.push({
     claim: structuralClaims[1],

@@ -318,7 +318,7 @@ export const untestedCells = Object.freeze([
     id: 'U7',
     cell: '`desktop` profile 的管理器狀態',
     surface: 'data',
-    why: 'brief 取樣 `uniterra`；`desktop` 由 Electron 應用 boot，終端啟動器拒絕它（F2 §1）。它的成員清單不同（沒有 `uniterra`、沒有 tui，多一個 web 表面），但兩類的分法由同一份紀錄決定，結構相同；這一格沒有被取樣。',
+    why: 'brief 取樣 `uniterra`；`desktop` 由 Electron 應用 boot，終端啟動器拒絕它（F2 §1）。它的成員清單不同（沒有 `@uniterra-solutions/uniterra`、沒有 tui，多一個 web 表面），但兩類的分法由同一份紀錄決定，結構相同；這一格沒有被取樣。',
     owner: '`V07` 的取樣面；與 F2/F3 的 desktop 未測項同一個理由',
   },
   {

@@ -327,7 +327,7 @@ export const untestedCells = Object.freeze([
     id: 'U6',
     cell: 'desktop profile 的 F3 行為',
     surface: 'data',
-    why: 'the brief samples `uniterra`; `desktop` cannot be booted through the CLI by design and differs only by its member list (no `uniterra`, no `tui`, plus `@deepseek-ai/dsh-web-app`). The same decision table applies structurally; it is not sampled.',
+    why: 'the brief samples `uniterra`; `desktop` cannot be booted through the CLI by design and differs only by its member list (no `@uniterra-solutions/uniterra`, no `tui`, plus `@deepseek-ai/dsh-web-app`). The same decision table applies structurally; it is not sampled.',
   },
   {
     id: 'U7',
