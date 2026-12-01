@@ -182,7 +182,7 @@ membership and versions — adding a member edits it and reruns the generator, n
 
 ## Provenance
 
-- generated: `fbaede67f66bce0f318d5138a524cb25c8f5e6a4` @ `2026-12-01`
+- generated: `93ff180ca1e3b42940532daea02399cb8674bfe7` @ `2026-12-02`
 - by: `pdd-study` round `1` — seven units, one writer each, every citation re-resolved by the main agent
 - verified: every row's `site` opens and every quoted trigger sits on a line of a file its cell cites (283 rows,
   364 quoted fragments, 0 unresolved); every one of the 22 mermaid blocks rendered with mermaid-cli; every row id

@@ -360,6 +360,6 @@ and `samples/` holds data files consumed through `run.mjs`.
 
 ## Provenance
 
-- generated: `fbaede67f66bce0f318d5138a524cb25c8f5e6a4` @ `2026-12-01`
+- generated: `93ff180ca1e3b42940532daea02399cb8674bfe7` @ `2026-12-02`
 - by: `pdd-study` round `1`
 <!-- study:end -->
