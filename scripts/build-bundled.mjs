@@ -8,31 +8,33 @@
  * names the ordered bundle packages, and each bundle package supplies its own
  * `dsh.bundle.patch` plugin rows. This script writes those manifests:
  *
- *   profiles/uniterra/package.json          # the terminal entry
- *   profiles/uniterra-desktop/package.json  # the desktop entry
+ *   profiles/uniterra/package.json  # the terminal entry
+ *   profiles/desktop/package.json   # the desktop entry the Electron app boots
  *
  *   node scripts/build-bundled.mjs                    # regenerate both profiles
  *   node scripts/build-bundled.mjs --sync --home DIR  # also update an installed home
  *
- * A profile declares two kinds of dependency. A third-party bundle is the
- * out-of-tree package pnpm installs into the profile, at the pinned version.
- * An own bundle is already on this disk, so it becomes a `file:` link to
- * `packages/<bundle>`: the launcher resolves a bundle from the installation
- * and then from the profile's own `node_modules`, and only that link puts ours
- * there. `@deepseek-ai/dsh-base` is carried by the dsh installation itself
- * (the member `origin` says which), so it stays out of `dependencies` and is
- * named in `dsh.profile.bundles` only — the same division the shipped profile
- * templates use.
+ * Only a third-party bundle becomes a dependency: the out-of-tree package pnpm
+ * installs into the profile, at the pinned version. A member the installation
+ * carries (`origin: "installation"` — the base layer and the web surface) is
+ * resolved from the installation, and an own bundle is resolved from the
+ * profile's own `node_modules`, which `scripts/install-uniterra.mjs` fills with
+ * a symlink to this tree's `packages/<bundle>` on every start; both stay out of
+ * `dependencies`. That list is a surface we do not control — the plugin market's
+ * Installed tab lists every dependency of a profile and offers to remove it — so
+ * a bundled member must never be one.
  *
  * `--sync` reads the profiles already installed under DIR and rewrites their
  * bundle lists from the manifest: a bundle the manifest no longer carries is
  * removed, a bundle the user installed stays. What the previous run owned is
  * recorded in the profile manifest itself, under `uniterra.bundled` — a field
  * app-boot does not read — so a bundle of ours and a bundle of the user's
- * cannot be confused after an update. A rerun on an unchanged tree writes
- * nothing. Each write goes through a per-run temporary file in the target
- * directory and a rename, so two `--sync` runs against the same home never
- * share a temporary and both land whole.
+ * cannot be confused after an update. A `dependencies` entry on a member that
+ * resolves without one is dropped as well, so a home written by an earlier
+ * release loses the `file:` links it used to carry. A rerun on an unchanged
+ * tree writes nothing. Each write goes through a per-run temporary file in the
+ * target directory and a rename, so two `--sync` runs against the same home
+ * never share a temporary and both land whole.
  *
  * Installing, starting and judging compatibility are not part of this script:
  * the build writes the list, the startup check judges it.
@@ -58,13 +60,6 @@ const schemaVersion = 2;
 
 /** The version a workspace member pins: its own package.json carries the real one. */
 const workspaceVersion = '0.0.0-workspace';
-
-/**
- * How an own bundle becomes a dependency: a `file:` link from the profile
- * directory to the workspace package that holds it. Fixed, not computed, so
- * the generated manifests read the same on every platform.
- */
-const ownDependencyPrefix = 'file:../../packages/';
 
 /** The pinned-version shape the manifest accepts; ranges, tags and protocols are rejected. */
 const pinnedVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -289,19 +284,23 @@ function readManifest() {
     members.push({ id, bundle, version, origin, order: entry.order, profiles: memberProfiles });
   }
 
-  const baseMembers = members.filter(member => member.origin === 'installation');
+  // The installation carries more than the base layer — the web surface is one
+  // of its bundles too — so the base layer is identified by its package, not by
+  // being the only installation member, and then checked for its carrier.
+  const baseMembers = members.filter(member => member.bundle === baseBundle);
   if (baseMembers.length !== 1) {
     fail(
-      'manifest: exactly one member must carry the installation base layer (origin "installation"), got ' +
-        String(baseMembers.length) +
+      'manifest: exactly one member must be ' + JSON.stringify(baseBundle) +
+        ' (the installation base layer), got ' + String(baseMembers.length) +
         (baseMembers.length === 0 ? '' : ' (' + baseMembers.map(member => member.id).join(', ') + ')'),
     );
   }
   const base = baseMembers[0];
-  if (base.bundle !== baseBundle) {
+  if (base.origin !== 'installation') {
     fail(
-      'manifest member ' + JSON.stringify(base.id) + ': the installation member must be ' + JSON.stringify(baseBundle) +
-        ', got ' + JSON.stringify(base.bundle),
+      'manifest member ' + JSON.stringify(base.id) + ': ' + JSON.stringify(baseBundle) +
+        ' is carried by the dsh installation, so its origin must be "installation", got ' +
+        JSON.stringify(base.origin),
     );
   }
 
@@ -346,10 +345,13 @@ function readManifest() {
  * The derived bundle list of one profile.
  * @param profileName - the profile to plan.
  * @param members - validated manifest members.
- * @returns {{ name: string, bundles: string[], dependencies: { bundle: string, version: string }[] }}
- *   the ordered bundle names and the dependency spec of each bundle the
- *   profile installs: a `file:` link for an own member, the pinned version for
- *   a third-party one. The installation base layer is in neither.
+ * @returns {{
+ *   name: string, bundles: string[],
+ *   dependencies: { bundle: string, version: string }[], notDependencies: string[],
+ * }} the ordered bundle names, the dependency spec of each third-party bundle
+ *   the profile installs (its pinned version), and the names of the members
+ *   that must hold no dependency entry: the installation carries those, and the
+ *   installer links the own ones into the profile's `node_modules`.
  */
 function planProfile(profileName, members) {
   const ordered = membersOf(members, profileName);
@@ -357,18 +359,18 @@ function planProfile(profileName, members) {
     name: profileName,
     bundles: ordered.map(member => member.bundle),
     dependencies: ordered
-      .filter(member => member.origin === 'own' || member.origin === 'third-party')
-      .map(member => ({
-        bundle: member.bundle,
-        version: member.origin === 'own' ? ownDependencyPrefix + member.bundle : member.version,
-      })),
+      .filter(member => member.origin === 'third-party')
+      .map(member => ({ bundle: member.bundle, version: member.version })),
+    notDependencies: ordered
+      .filter(member => member.origin !== 'third-party')
+      .map(member => member.bundle),
   };
 }
 
 /**
  * Render one profile manifest: the bundle list app-boot composes from, the
- * dependency specs (own `file:` links and pinned third-party versions), and the
- * record of which bundles this generator owns.
+ * dependency specs (third-party pins only), and the record of which bundles
+ * this generator owns.
  * @param plan - the derived plan of one profile.
  * @returns {string} the file text, 2-space JSON with a trailing newline.
  */
@@ -416,6 +418,7 @@ function writeAtomic(path, text) {
  * @returns {{ absent: true, path: string } | {
  *   absent: false, path: string, text: string, changed: boolean,
  *   bundled: number, added: string[], removed: string[], keptUser: number,
+ *   pruned: string[],
  * }} the pending write, or the fact that no profile is installed there.
  */
 function planInstalled(plan, installedPath) {
@@ -448,7 +451,14 @@ function planInstalled(plan, installedPath) {
   const removed = recorded.filter(name => !current.includes(name));
   const keptUser = previous.filter(name => !recorded.includes(name) && !current.includes(name));
   const dependencies = { ...installed.dependencies };
+  // A member the installation carries or this tree carries must hold no entry:
+  // an earlier release wrote own members as `file:` links, and that entry is
+  // exactly what made our bundles removable from the plugin market.
+  const pruned = plan.notDependencies.filter(name => dependencies[name] !== undefined);
   for (const name of removed) {
+    delete dependencies[name];
+  }
+  for (const name of plan.notDependencies) {
     delete dependencies[name];
   }
   for (const { bundle, version } of plan.dependencies) {
@@ -470,6 +480,7 @@ function planInstalled(plan, installedPath) {
     added,
     removed,
     keptUser: keptUser.length,
+    pruned,
   };
 }
 
@@ -549,6 +560,7 @@ for (const install of installs) {
       String(install.bundled) + ' bundled' +
       (install.added.length === 0 ? '' : ', added [' + install.added.join(', ') + ']') +
       (install.removed.length === 0 ? '' : ', removed [' + install.removed.join(', ') + ']') +
+      (install.pruned.length === 0 ? '' : ', pruned [' + install.pruned.join(', ') + ']') +
       ', ' + String(install.keptUser) + ' user-installed kept',
   );
 }

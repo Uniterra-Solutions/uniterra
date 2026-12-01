@@ -2,17 +2,12 @@
   "name": "dsh-profile-uniterra",
   "private": true,
   "dependencies": {
-    "uniterra-startup-check": "file:../../packages/uniterra-startup-check",
-    "uniterra-plugin-manager": "file:../../packages/uniterra-plugin-manager",
-    "uniterra-cli": "file:../../packages/uniterra-cli",
     "dshmarket": "1.85.1",
     "@deepseek-harness-tui/dsh-tui": "0.20.2",
     "ds-bot": "0.4.3",
     "dsh-context": "0.90.0",
     "dsh-pet": "0.4.9",
-    "@xmanrui/dsh-im": "5.10.0",
-    "uniterra-skill-pdd-software-development": "file:../../packages/uniterra-skill-pdd-software-development",
-    "uniterra-skill-tidy-up-your-thoughts": "file:../../packages/uniterra-skill-tidy-up-your-thoughts"
+    "@xmanrui/dsh-im": "5.10.0"
   },
   "dsh": {
     "profile": {

@@ -1,16 +1,12 @@
 {
-  "name": "dsh-profile-uniterra-desktop",
+  "name": "dsh-profile-desktop",
   "private": true,
   "dependencies": {
-    "uniterra-startup-check": "file:../../packages/uniterra-startup-check",
-    "uniterra-plugin-manager": "file:../../packages/uniterra-plugin-manager",
     "dshmarket": "1.85.1",
     "ds-bot": "0.4.3",
     "dsh-context": "0.90.0",
     "dsh-pet": "0.4.9",
-    "@xmanrui/dsh-im": "5.10.0",
-    "uniterra-skill-pdd-software-development": "file:../../packages/uniterra-skill-pdd-software-development",
-    "uniterra-skill-tidy-up-your-thoughts": "file:../../packages/uniterra-skill-tidy-up-your-thoughts"
+    "@xmanrui/dsh-im": "5.10.0"
   },
   "dsh": {
     "profile": {
@@ -18,6 +14,7 @@
         "@deepseek-ai/dsh-base",
         "uniterra-startup-check",
         "uniterra-plugin-manager",
+        "@deepseek-ai/dsh-web-app",
         "dshmarket",
         "ds-bot",
         "dsh-context",
@@ -34,6 +31,7 @@
       "@deepseek-ai/dsh-base",
       "uniterra-startup-check",
       "uniterra-plugin-manager",
+      "@deepseek-ai/dsh-web-app",
       "dshmarket",
       "ds-bot",
       "dsh-context",
