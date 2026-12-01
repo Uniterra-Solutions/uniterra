@@ -534,6 +534,6 @@ Read, but deliberately not rowed, with the reason:
 
 ## Provenance
 
-- generated: `93ff180ca1e3b42940532daea02399cb8674bfe7` @ `2026-12-02`
+- generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
 - by: `pdd-study` round `1`
 <!-- study:end -->

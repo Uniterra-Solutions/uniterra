@@ -259,7 +259,7 @@ The package ships no test for the server half. `testing/bench/lib/machine.mjs:21
 
 ## Provenance
 
-- generated: `93ff180ca1e3b42940532daea02399cb8674bfe7` @ `2026-12-02`
+- generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
 - by: `pdd-study` round `1`
-- re-check: `git log -1 --format=%h` against `generated:`, then `git diff --name-only 93ff180ca1e3b42940532daea02399cb8674bfe7 HEAD -- packages/uniterra-plugin-manager`
+- re-check: `git log -1 --format=%h` against `generated:`, then `git diff --name-only 4f5db206b6ba766d495dc7346827de1858bd9cf3 HEAD -- packages/uniterra-plugin-manager`
 <!-- study:end -->

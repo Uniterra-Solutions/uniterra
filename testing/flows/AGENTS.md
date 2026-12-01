@@ -315,7 +315,7 @@ but the control decision is the manager unit's.
 
 ## Provenance
 
-- generated: `93ff180ca1e3b42940532daea02399cb8674bfe7` @ `2026-12-02`
+- generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
 - by: `pdd-study` round `1`
 - the recorded commit is `git rev-parse HEAD` at read time; the brief carried a 38-character string
   with the same prefix, which is not a commit id.
