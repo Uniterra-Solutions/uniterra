@@ -14,7 +14,12 @@
  *                scratch home: a second state, and/or the app's own install
  *                phase (what an update does to a home);
  *   userAction   an optional thing the user does after the last boot: remove a
- *                user-installed plugin, or keep a disabled one.
+ *                user-installed plugin, or keep a disabled one;
+ *   checkout     an optional checkout the machine carries: the build entry it
+ *                carries and how that entry ends, the launch artifacts already on
+ *                the machine, and a build record placed before the first boot.
+ *                This is the machine the `desktop` verb needs to reach its build,
+ *                and it is orthogonal to `set` because a checkout is not a plugin.
  *
  * An empty `set` is the declared bundled set exactly: every member present at
  * the version the manifest pins, every member selected, no user plugins. A
@@ -40,6 +45,27 @@ const declaredFields = ['engines', 'peerDependencies', 'dependencies'];
 
 /** What a user may do to a disabled plugin: the two dispositions the PRD gives them. */
 const userActions = ['keep', 'remove'];
+
+/** The fields a checkout description may carry. */
+const checkoutFields = ['build', 'artifacts', 'record'];
+
+/** The fields the build entry's description may carry. */
+const buildFields = ['outcome', 'status', 'signal', 'produces'];
+
+/** How a build entry may end: exit 0, exit a non-zero code, or be killed by a signal. */
+const buildOutcomes = ['ok', 'exit', 'signal'];
+
+/** The signals a stand-in build entry can raise against itself. */
+const buildSignals = ['SIGKILL', 'SIGTERM', 'SIGINT', 'SIGQUIT', 'SIGABRT', 'SIGSEGV'];
+
+/** Whether the two launch artifacts are on the machine before the first boot. */
+const artifactStates = ['present', 'absent'];
+
+/** Whether the build entry leaves the two launch artifacts behind. */
+const artifactProductions = ['artifacts', 'none'];
+
+/** What a pre-existing build record may say: this checkout, another one, or nothing usable. */
+const recordKinds = ['this-checkout', 'foreign', 'unreadable'];
 
 /** The version a stand-in for a workspace package declares when the tree carries none. */
 const standInVersion = '0.0.0';
@@ -281,12 +307,115 @@ export function describeSet(description, manifest, profile, where) {
 }
 
 /**
+ * One checkout description: the build entry a machine's checkout carries, the two
+ * launch artifacts already on the machine, and the build record placed before the
+ * first boot.
+ *
+ * A checkout is a machine fact, not a plugin, so it lives beside `set` rather
+ * than inside it: it is placed at the machine's scratch root, an ancestor of both
+ * places the `desktop` verb searches from. The description cannot name the entry's
+ * path (the verb looks for one path), cannot name the record's path (it is the
+ * home's), and cannot leave any of its three pieces implicit: exit 0, exit a code
+ * and a signal are three different cells, whether the artifacts are there is
+ * another, and a field the sample does not carry is not a default.
+ * @param value - the parsed `checkout` value.
+ * @returns {null | {
+ *   build: { outcome: 'ok' | 'exit' | 'signal', status: number | null, signal: string | null, produces: 'artifacts' | 'none' },
+ *   artifacts: 'present' | 'absent',
+ *   record: null | { of: 'this-checkout' | 'foreign' | 'unreadable' },
+ * }} the checkout to place, or null when the machine carries none.
+ * @throws {import('./fault.mjs').BenchFault} when the description asks for a
+ *   checkout, or a build ending, the bench cannot make.
+ */
+function describeCheckout(value) {
+  if (value === undefined) return null;
+  if (!isPlainObject(value)) {
+    throw fault('sample-unreadable', 'checkout must be an object describing the checkout the machine carries');
+  }
+  for (const field of Object.keys(value)) {
+    if (!checkoutFields.includes(field)) {
+      throw fault('sample-unreadable', 'checkout carries ' + JSON.stringify(field) + '; accepted: ' + checkoutFields.join(', '));
+    }
+  }
+  if (!isPlainObject(value.build)) {
+    throw fault('sample-unreadable', 'checkout.build must be an object: it describes the build entry the checkout carries (outcome, produces, and status or signal)');
+  }
+  for (const field of Object.keys(value.build)) {
+    if (!buildFields.includes(field)) {
+      throw fault('sample-unreadable', 'checkout.build carries ' + JSON.stringify(field) + '; accepted: ' + buildFields.join(', '));
+    }
+  }
+  if (!buildOutcomes.includes(value.build.outcome)) {
+    throw fault('sample-unreadable', 'checkout.build.outcome must be one of ' + buildOutcomes.join(', ') + ', got ' + JSON.stringify(value.build.outcome));
+  }
+  if (!artifactProductions.includes(value.build.produces)) {
+    throw fault(
+      'sample-unreadable',
+      'checkout.build.produces must be one of ' + artifactProductions.join(', ') + ': whether the build entry leaves the two launch artifacts, got ' + JSON.stringify(value.build.produces),
+    );
+  }
+  if (value.build.outcome === 'ok') {
+    if (value.build.status !== undefined || value.build.signal !== undefined) {
+      throw fault('sample-unreadable', 'checkout.build.outcome "ok" is exit 0: it carries no status and no signal');
+    }
+  } else if (value.build.outcome === 'exit') {
+    if (!Number.isInteger(value.build.status) || value.build.status < 1 || value.build.status > 255) {
+      throw fault(
+        'sample-unreadable',
+        'checkout.build.status must be the non-zero code (1-255) a failing build exits with; exit 0 is the outcome "ok", got ' + JSON.stringify(value.build.status),
+      );
+    }
+    if (value.build.signal !== undefined) {
+      throw fault('sample-unreadable', 'checkout.build.outcome "exit" carries no signal');
+    }
+  } else {
+    if (!buildSignals.includes(value.build.signal)) {
+      throw fault(
+        'sample-unreadable',
+        'checkout.build.signal must be one of ' + buildSignals.join(', ') + ' (the signals the stand-in build entry can raise against itself), got ' + JSON.stringify(value.build.signal),
+      );
+    }
+    if (value.build.status !== undefined) {
+      throw fault('sample-unreadable', 'checkout.build.outcome "signal" carries no status');
+    }
+  }
+  if (!artifactStates.includes(value.artifacts)) {
+    throw fault(
+      'sample-unreadable',
+      'checkout.artifacts must be one of ' + artifactStates.join(', ') + ' (whether the two launch artifacts are on the machine before the first boot), got ' + JSON.stringify(value.artifacts),
+    );
+  }
+  let record = null;
+  if (value.record !== undefined) {
+    if (!isPlainObject(value.record)) throw fault('sample-unreadable', 'checkout.record must be an object naming whose build record it is');
+    for (const field of Object.keys(value.record)) {
+      if (field !== 'of') throw fault('sample-unreadable', 'checkout.record carries ' + JSON.stringify(field) + '; accepted: of');
+    }
+    if (!recordKinds.includes(value.record.of)) {
+      throw fault('sample-unreadable', 'checkout.record.of must be one of ' + recordKinds.join(', ') + ', got ' + JSON.stringify(value.record.of));
+    }
+    record = { of: value.record.of };
+  }
+  return {
+    build: {
+      outcome: value.build.outcome,
+      status: typeof value.build.status === 'number' ? value.build.status : null,
+      signal: typeof value.build.signal === 'string' ? value.build.signal : null,
+      produces: value.build.produces,
+    },
+    artifacts: value.artifacts,
+    record,
+  };
+}
+
+/**
  * Normalise one sample description.
  * @param sample - the description, as a caller wrote it.
  * @param manifest - the read bundled manifest.
  * @returns {{ id: string, note: string | null, profile: string, set: object,
  *   advance: null | { install: boolean, set: object | null },
- *   userAction: null | { bundle: string, do: string } }} the machine states to place.
+ *   userAction: null | { bundle: string, do: string },
+ *   checkout: null | object }} the machine states to place.
  * @throws {import('./fault.mjs').BenchFault} when the description is not one this contract can express.
  */
 export function normalizeSample(sample, manifest) {
@@ -294,8 +423,8 @@ export function normalizeSample(sample, manifest) {
     throw fault('sample-unreadable', 'a sample must be an object');
   }
   for (const field of Object.keys(sample)) {
-    if (!['id', 'note', 'profile', 'args', 'set', 'advance', 'userAction'].includes(field)) {
-      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, set, advance, userAction');
+    if (!['id', 'note', 'profile', 'args', 'set', 'advance', 'userAction', 'checkout'].includes(field)) {
+      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, set, advance, userAction, checkout');
     }
   }
   if (sample.args !== undefined && (!Array.isArray(sample.args) || !sample.args.every(arg => typeof arg === 'string'))) {
@@ -364,5 +493,6 @@ export function normalizeSample(sample, manifest) {
     set,
     advance,
     userAction,
+    checkout: describeCheckout(sample.checkout),
   };
 }

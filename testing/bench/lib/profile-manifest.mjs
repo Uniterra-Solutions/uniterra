@@ -143,3 +143,53 @@ export function readDependencies(manifest) {
 export function writeDependencies(manifest, dependencies) {
   manifest.dependencies = { ...dependencies };
 }
+
+/**
+ * The versions the generator recorded for the members this tree carries, when the
+ * profile manifest carries them (`uniterra.ownVersions`, the field
+ * `uniterra-startup-check` compares an own member's installed version against).
+ * @param manifest - the profile manifest.
+ * @returns the map, or `null` when the field is absent.
+ * @throws {import('./fault.mjs').BenchFault} when the field is present and is not
+ *   a map from bundle name to version: a reader must not report a shape it did not find.
+ */
+export function ownVersionsOf(manifest) {
+  const ownVersions = manifest?.uniterra?.ownVersions;
+  if (ownVersions === undefined) return null;
+  if (!isPlainObject(ownVersions) || Object.values(ownVersions).some(version => typeof version !== 'string' || version === '')) {
+    throw fault(
+      'profile-manifest-unreadable',
+      'the profile manifest declares "uniterra.ownVersions" as something other than a map from bundle name to version: ' + JSON.stringify(ownVersions),
+    );
+  }
+  return { ...ownVersions };
+}
+
+/**
+ * The profile manifest as the machine holds it after one boot: the two fields a
+ * plugin's installation and selection live in, plus the own-version record when
+ * the generator wrote one.
+ *
+ * This is the read a flow needed the retained machine for: `dsh.profile.bundles`
+ * (what the profile selects, in load order) and `dependencies` (what it declares
+ * as installed) are what an installation, a removal and a disablement change, and
+ * they are read here after the boot rather than re-read by every model.
+ * @param options - what to read and where from.
+ * @param options.path - the profile manifest's absolute path.
+ * @param options.profile - the profile name.
+ * @param options.phase - the boot the read follows.
+ * @param options.manifest - the already-parsed manifest (the boot's after-state).
+ * @returns {{ file: string, source: string, bundles: string[], dependencies: object, ownVersions: object | null }}
+ *   the installed profile's declaration.
+ * @throws {import('./fault.mjs').BenchFault} when the manifest carries no usable
+ *   `dsh.profile.bundles` or `dependencies`: the bench reports what it found, never a default.
+ */
+export function installedProfileOf({ path, profile, phase, manifest }) {
+  return {
+    file: path,
+    source: 'profiles/' + profile + '/package.json · dsh.profile.bundles, dependencies and uniterra.ownVersions, read after boot ' + phase,
+    bundles: selectedBundles(manifest),
+    dependencies: readDependencies(manifest),
+    ownVersions: ownVersionsOf(manifest),
+  };
+}

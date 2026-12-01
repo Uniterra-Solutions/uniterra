@@ -1,0 +1,13 @@
+{
+  "id": "desktop-verb-build-fails",
+  "note": "The desktop verb on a machine that carries a checkout whose build entry fails: the verb finds the checkout, judges the build missing, runs the entry, and the entry exits non-zero. This is the verb's second branch after the no-checkout refusal (REQ-F-F6-2: a failed build starts nothing and says why), and it leaves no build record behind, so the next run builds again.",
+  "args": ["desktop"],
+  "checkout": {
+    "artifacts": "absent",
+    "build": {
+      "outcome": "exit",
+      "status": 1,
+      "produces": "none"
+    }
+  }
+}

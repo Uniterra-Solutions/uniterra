@@ -1,0 +1,15 @@
+{
+  "id": "desktop-verb-unreadable-record",
+  "note": "A build record that exists but cannot be used — a torn write, which is what an interrupted record leaves. The verb never trusts a file it cannot read: it judges the build missing, says the record is unusable, and builds again. This is the second of the judgement's four 'not built' answers, and the one a crash during the record's write produces.",
+  "args": ["desktop"],
+  "checkout": {
+    "artifacts": "present",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    },
+    "record": {
+      "of": "unreadable"
+    }
+  }
+}

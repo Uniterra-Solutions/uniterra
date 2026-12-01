@@ -37,9 +37,11 @@ function pluginRow(row) {
 
 /**
  * Read the manager-visible inventory off one machine.
- * @param options - the machine.
+ * @param options - the machine and the profile manifest the caller already read.
  * @param options.home - the absolute Harness home.
  * @param options.profile - the profile name.
+ * @param options.manifest - the profile manifest as the boot left it; read from
+ *   disk when it is not given.
  * @returns {{
  *   kind: 'record' | 'absent',
  *   file: string,
@@ -51,10 +53,10 @@ function pluginRow(row) {
  *   why?: string,
  * }} the inventory, split into the two classes the manager presents.
  */
-export function readManagerInventory({ home, profile }) {
+export function readManagerInventory({ home, profile, manifest }) {
   const file = profileManifestPath(home, profile);
-  const manifest = readProfileManifest(file);
-  const record = manifest?.uniterra?.startupCheck;
+  const parsed = manifest ?? readProfileManifest(file);
+  const record = parsed?.uniterra?.startupCheck;
   const source = 'profiles/' + profile + '/package.json · uniterra.startupCheck (written by the boot, read by the plugin manager)';
   if (record === undefined) {
     return {

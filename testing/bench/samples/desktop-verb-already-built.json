@@ -1,0 +1,15 @@
+{
+  "id": "desktop-verb-already-built",
+  "note": "The already-built cell of REQ-F-F6-1 (已建置 → 直接啟動): the machine carries a completed build record naming this checkout, and the two launch artifacts are on disk. The verb says so and launches without running the build entry — the entry is never executed, which the boot's own stdout shows.",
+  "args": ["desktop"],
+  "checkout": {
+    "artifacts": "present",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    },
+    "record": {
+      "of": "this-checkout"
+    }
+  }
+}

@@ -13,9 +13,15 @@
  * (a plugin is on the machine) and `dsh.profile.bundles` (it is selected). It
  * never writes `uniterra.startupCheck` — a plugin's disabled state is produced by
  * really booting the app and is read back afterwards.
+ *
+ * The one other file this module writes is the plugin manager's answer file, and
+ * only as a user action: a sample that makes the user keep a disablement records
+ * the answer where the product records it (`answers.mjs`). That file is not
+ * plugin state; it is the user's answer to a disablement the boot produced.
  */
 
 import { spawnSync } from 'node:child_process';
+import { answerFilePath, writeManagerAnswer } from './answers.mjs';
 import { installerPath } from './bundled-manifest.mjs';
 import { fault } from './fault.mjs';
 import {
@@ -161,24 +167,39 @@ export function advanceMachine({ home, profile, advance }, steps) {
 /**
  * Do what the user does with a disabled plugin: keep it, or remove it.
  *
- * Keeping writes nothing — that is the whole of the decision, and the state the
- * boot already persisted stands. Removing is the user's own removal: the package
- * leaves the machine and its dependency and selection are dropped. The check's
- * record is not touched; the next boot rebuilds it, which is where the result of
- * this action becomes observable.
+ * Keeping is the user's answer to a disablement, and the product records that
+ * answer in the plugin manager's own file beside the profile manifest. This
+ * performs the same user action the same way: it reads the disablement's
+ * `disabledAt` stamp out of the check's record (the manager keys its answer by
+ * that stamp, so a new disablement is a new question) and records the answer
+ * through the manager's own `writeAnswer` when that module is importable, else by
+ * writing the same file with the same shape — `action.answer.via` says which.
+ * It writes no plugin state: the plugin stays disabled, and that state was
+ * produced by booting, not by this action.
+ *
+ * A plugin the boot did not disable has no question to answer: the product's own
+ * manager refuses that `keep` with `not-disabled`, so this reports
+ * `nothing-to-answer` and writes nothing.
+ *
+ * Removing is the user's own removal: the package leaves the machine and its
+ * dependency and selection are dropped. The check's record is not touched; the
+ * next boot rebuilds it, which is where the result of this action becomes
+ * observable.
  * @param options - the machine and the action.
  * @param options.home - the absolute Harness home.
  * @param options.profile - the profile name.
  * @param options.userAction - `{ bundle, do }`.
  * @param steps - the sample's step log to append to.
- * @returns {{ bundle: string, do: string, writes: string[] }} what the action wrote.
+ * @returns {Promise<{ bundle: string, do: string, writes: string[], answer: null | object }>}
+ *   the plugin-state writes the action performed (none for keep), and what it did
+ *   to the manager's answer file.
+ * @throws {import('./fault.mjs').BenchFault} when the answer cannot be recorded.
  */
-export function performUserAction({ home, profile, userAction }, steps) {
+export async function performUserAction({ home, profile, userAction }, steps) {
   const dir = profileDir(home, profile);
   const path = profileManifestPath(home, profile);
   if (userAction.do === 'keep') {
-    steps.push({ kind: 'user-action', detail: 'kept ' + userAction.bundle + ': nothing is written' });
-    return { bundle: userAction.bundle, do: 'keep', writes: [] };
+    return keepUserPlugin({ home, profile, path, bundle: userAction.bundle }, steps);
   }
   const manifest = readProfileManifest(path);
   const dependencies = readDependencies(manifest);
@@ -193,5 +214,64 @@ export function performUserAction({ home, profile, userAction }, steps) {
     'dsh.profile.bundles',
   ];
   steps.push({ kind: 'user-action', detail: 'removed ' + userAction.bundle + ': ' + writes.join(', ') + '; the state record is left for the next boot to rebuild' });
-  return { bundle: userAction.bundle, do: 'remove', writes };
+  return { bundle: userAction.bundle, do: 'remove', writes, answer: null };
+}
+
+/**
+ * The user keeps a disabled plugin: record the answer where the product records
+ * it, and nothing else.
+ * @param options - the machine, the manifest path and the plugin.
+ * @param options.home - the absolute Harness home.
+ * @param options.profile - the profile name.
+ * @param options.path - the profile manifest's absolute path.
+ * @param options.bundle - the plugin the user keeps.
+ * @param steps - the sample's step log to append to.
+ * @returns {Promise<{ bundle: string, do: 'keep', writes: string[], answer: object }>}
+ *   the action, with an empty plugin-state write list and the answer it recorded.
+ * @throws {import('./fault.mjs').BenchFault} when the machine's record cannot key
+ *   an answer, or the answer cannot be recorded.
+ */
+async function keepUserPlugin({ home, profile, path, bundle }, steps) {
+  const file = answerFilePath(home, profile);
+  const manifest = readProfileManifest(path);
+  const record = manifest?.uniterra?.startupCheck;
+  const disablement = Array.isArray(record?.disabled) ? record.disabled.find(entry => entry?.name === bundle) : undefined;
+  if (disablement === undefined) {
+    steps.push({
+      kind: 'user-action',
+      detail: 'kept ' + bundle + ': the boot did not disable it, so there is no question to answer and nothing is written',
+    });
+    return {
+      bundle,
+      do: 'keep',
+      writes: [],
+      answer: { file, kind: 'nothing-to-answer', reason: 'not-disabled', via: null },
+    };
+  }
+  if (typeof disablement.disabledAt !== 'string' || disablement.disabledAt === '') {
+    throw fault(
+      'profile-manifest-unreadable',
+      'the startup check\'s record disables ' + JSON.stringify(bundle) + ' without a disabledAt stamp, so no answer can be keyed to that disablement: ' + path,
+      { path, bundle },
+    );
+  }
+  const disabledAt = disablement.disabledAt;
+  const written = await writeManagerAnswer({ home, profile, name: bundle, disabledAt });
+  steps.push({
+    kind: 'user-action',
+    detail: 'kept ' + bundle + ': the manager\'s answer file records the disablement at ' + disabledAt +
+      ' (written via ' + written.via + (written.kind === 'unchanged' ? '; already answered' : '') + ')',
+  });
+  return {
+    bundle,
+    do: 'keep',
+    writes: [],
+    answer: {
+      file: written.file,
+      kind: written.kind,
+      via: written.via,
+      disabledAt,
+      ...(written.why === undefined ? {} : { why: written.why }),
+    },
+  };
 }

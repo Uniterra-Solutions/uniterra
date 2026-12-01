@@ -18,7 +18,10 @@ const sample = await takeSample({ id: 'first-start' });
 const boot = sample.boots[0];
 // boot.outcome      'started' | 'failed'
 // boot.failure       null, or the application's own failure message
+// boot.installed     the profile's dsh.profile.bundles, dependencies and uniterra.ownVersions, read after this boot
+// boot.answers       the plugin manager's answer file: which disablements the user has answered
 // boot.manager       the two classes and each plugin's disabled marking
+// boot.desktopBuild  what the machine's checkout left behind (null when it carries none)
 // boot.dialog        what the application named, and whether a popup is owed
 ```
 
@@ -42,7 +45,8 @@ A **single flat description** of one machine, never one of two fixed variants:
     "user": [{ "name": "acme-notes", "version": "1.2.0", "declares": { "engines": { "dsh": ">=0.3.0" } } }]
   },
   "advance": { "install": true, "set": { "user": [] } },
-  "userAction": { "bundle": "acme-notes", "do": "keep" }
+  "userAction": { "bundle": "acme-notes", "do": "keep" },
+  "checkout": { "artifacts": "absent", "build": { "outcome": "ok", "produces": "artifacts" } }
 }
 ```
 
@@ -84,17 +88,77 @@ The order is `set` first, then `install`, then the boot (phase `B`).
 The inner arguments the launcher hands to the booted application. The launcher's
 own flags stay the launcher's (`--profile`, `--patch`, the config dumps); anything
 else reaches the tree, which is how `uniterra desktop` arrives as `["desktop"]`.
-A benched machine carries no checkout, so the desktop verb refuses there before
-building anything — see `samples/desktop-verb-without-checkout.json`.
+A benched machine carries no checkout unless the sample places one (`checkout`
+below), so the desktop verb refuses there before building anything — see
+`samples/desktop-verb-without-checkout.json` for the refusal, and
+`samples/desktop-verb-builds-and-launches.json` for the same verb on a machine
+that carries one.
+
+### `checkout` — the checkout the machine carries
+
+Optional. A machine without one is the machine a bench has always had: nothing
+carries `scripts/build-vendored-dsh.mjs`, so the `desktop` verb finds no checkout
+and refuses. When the field is present the bench places one at the machine's
+scratch root — an ancestor of both directories the verb searches from, the
+profile's copy of the verb plugin and the home — and the field names, exactly, the
+three things the verb's own branches read:
+
+| Field | What it places |
+| --- | --- |
+| `build.outcome` | how the checkout's build entry ends: `ok` (exit 0), `exit` (a non-zero `status`, 1–255), or `signal` (killed by `signal`, one of `SIGKILL` `SIGTERM` `SIGINT` `SIGQUIT` `SIGABRT` `SIGSEGV`) |
+| `build.produces` | `artifacts` — the entry leaves the two launch artifacts (`vendor/dsh-harness/apps/desktop/lib/main.js`, `.../apps/desktop-host/lib/index.js`); `none` — it leaves neither |
+| `artifacts` | whether the two launch artifacts are on the machine **before the first boot**: `present` or `absent` |
+| `record` | optional pre-existing `$DSH_HOME/uniterra/desktop-build.json`: `{ "of": "this-checkout" }` names this checkout (the verb still checks the two artifacts before it trusts the record), `{ "of": "foreign" }` names another checkout, `{ "of": "unreadable" }` is a torn file no reader can use |
+
+```json
+"checkout": {
+  "artifacts": "absent",
+  "build": { "outcome": "exit", "status": 1, "produces": "none" }
+}
+```
+
+The build entry and the desktop application it would launch are stand-ins the bench
+writes into the scratch machine; the vendored tree is not built and the repository
+is not touched. What runs is the product's own `desktop` verb, on the machine
+those stand-ins make, so every branch it selects from — the record's four
+"not built" answers, a zero exit, a non-zero exit, a signal, a zero exit that
+leaves no application — is a cell this contract can place. None of that is
+implied by a default: a missing `build`, `outcome`, `produces` or `artifacts` is
+a sample fault.
+
+`checkout` is a machine fact, not a plugin, so it sits beside `set` and not inside
+it; it also survives an `advance` (the checkout is the machine's, not the state's).
+Only the `desktop` verb reads it, and the manifest declares that verb for the
+`uniterra` profile.
+
+Once the build is judged present — recorded, or just built and recorded — the verb
+launches the vendored tree's `start:desktop` with `pnpm` from the machine's `PATH`
+(its own choice when the launcher supplies no package manager), and that script is
+the stand-in above. A machine without `pnpm` therefore still reaches the launch
+line and ends with the verb's own "could not start" sentence; the boot's `stdout`
+and `stderr` are what say which happened, never a guess here.
 
 ### `userAction` — what the user does after the last boot
 
-* `keep` — writes nothing at all: the state the boot persisted stands. The
-  result's `action.writes` is empty, and the boot after it (`C`) shows whether the
-  plugin is still disabled.
+* `keep` — the user answers a disablement the way the product's manager does: the
+  bench reads the disablement's `disabledAt` stamp out of the check's record (the
+  manager keys its answer by that stamp, so a new disablement is a new question)
+  and records the answer in `<profile>/uniterra-plugin-manager.json`. That write
+  goes through the plugin manager's own `writeAnswer` when
+  `packages/uniterra-plugin-manager/src/decisions.js` is importable, else through
+  the bench's own writer of the same file with the same shape; `action.answer.via`
+  says which. **It writes no plugin state**: the plugin stays disabled, and that
+  state was produced by booting. A plugin the boot did not disable has no question
+  to answer — the product's manager refuses that `keep` with `not-disabled` — so
+  the result is `answer.kind: "nothing-to-answer"` and nothing is written.
 * `remove` — the user's own removal: the package leaves the machine and its
   dependency and selection are dropped. The check's record is not touched; the
   next boot rebuilds it, which is where this action becomes observable.
+
+The boot after the action (phase `C`) reads the answer file back: `boot.answers`
+says which disablements are answered, and `boot.manager.disabled[].disabledAt` is
+the stamp the manager compares against, so "kept, so not asked again" is
+expressible as the two stamps being equal.
 
 A bundled member cannot be the subject of an action: the product exposes no
 operation on it (PRD §3 `refuse:無入口`), so a description that asks for one is a
@@ -111,7 +175,8 @@ bench fault, not a sample.
 | `steps` | every preparation and boot, with commands and tails, in order |
 | `sets` | what the machine held after each placement: per member `placedFrom`, `version`, `present`, `composed`, `removedFiles`, `declares`; plus the selected list |
 | `boots` | one entry per boot (below) |
-| `action` | the user action performed: `{ bundle, do, writes }`, or `null` |
+| `checkout` | the checkout the machine carries: its `root`, `buildEntry`, `vendoredRoot`, the `build` it was placed with, the artifacts it placed (`{ placed, files }`) and the `record` it placed (`{ of, file }`, or `null`) — or `null` when the sample placed none |
+| `action` | the user action performed: `{ bundle, do, writes, answer }`, or `null`. `writes` is the **plugin-state** writes (a package path, `dependencies.<name>`, `dsh.profile.bundles`), so `keep` writes none; `answer` is what the action did to the manager's answer file (`null` for `remove`) |
 
 One boot:
 
@@ -123,10 +188,74 @@ One boot:
 | `ready`, `readyAfterMs`, `exitCode`, `signal`, `elapsedMs`, `terminatedBy` | the observable start |
 | `windowMs` | how long this boot was allowed to become observable |
 | `profileManifestChanged` | whether this boot wrote the profile manifest (the check writes it only when something changed) |
+| `installed` | the profile's declaration **after this boot**: `dsh.profile.bundles`, `dependencies`, and `uniterra.ownVersions` when the generator wrote one (below) |
+| `answers` | the plugin manager's answer file after this boot (below) |
 | `stdout`, `stderr` | the boot's output, as lines |
 | `failure` | `null` when started; else `{ message, lines }` — the application's own last diagnostic, with the launcher's `skipping profile bundle` notices left in `stderr` |
 | `manager` | the inventory the plugin manager reads (below) |
+| `desktopBuild` | what the machine's checkout left behind after this boot (below), or `null` when the sample placed none |
 | `dialog` | the announcement (below) |
+
+### `installed` — the profile as the boot left it
+
+```json
+{
+  "file": "<home>/profiles/uniterra/package.json",
+  "source": "profiles/uniterra/package.json · dsh.profile.bundles, dependencies and uniterra.ownVersions, read after boot A",
+  "bundles": ["@deepseek-ai/dsh-base", "uniterra-startup-check", "…"],
+  "dependencies": { "uniterra-cli": "0.0.0", "dshmarket": "1.85.1", "…": "…" },
+  "ownVersions": { "uniterra-cli": "0.0.0", "…": "…" }
+}
+```
+
+The two fields an installation, a selection and a disablement change —
+`dsh.profile.bundles` (what the profile selects, in load order) and `dependencies`
+(what it declares as installed) — read off the machine after the boot, plus
+`uniterra.ownVersions` (`null` when the profile carries none). This is the read a
+flow used to keep the whole machine for: `boots.at(-1).installed` is the profile
+the last boot left, with the machine thrown away behind it.
+
+### `answers` — the manager's own file
+
+```json
+{
+  "kind": "ok",
+  "file": "<home>/profiles/uniterra/uniterra-plugin-manager.json",
+  "entries": [{ "name": "acme-notes", "disabledAt": "2026-12-01T09:43:47.224Z" }]
+}
+```
+
+The plugin manager's answer file, read after the boot. It is **not** plugin state:
+whether a plugin is disabled is in the check's record (`manager` below), and this
+file only says which disablement the user has answered. `kind: "absent"` is
+reported as absent with `entries: []` — never as "nothing is disabled" — and
+`kind: "unreadable"` carries the `why`. An entry whose `disabledAt` equals the
+`disabledAt` of a `manager.disabled` entry is an answered question: the manager's
+own rule (`answeredStampOf(answers, name) !== disabledAt`) is exactly that
+comparison, so a flow reads "not asked again" off these two fields.
+
+### `desktopBuild` — what the checkout left behind
+
+```json
+{
+  "checkout": "/…/uniterra-bench-…",
+  "buildEntry": "/…/uniterra-bench-…/scripts/build-vendored-dsh.mjs",
+  "record": { "file": "<home>/uniterra/desktop-build.json", "kind": "object",
+              "schemaVersion": 1, "repository": "/…/uniterra-bench-…",
+              "entry": "/…/scripts/build-vendored-dsh.mjs", "completedAt": "2026-12-01T…Z" },
+  "artifacts": [{ "file": "…/apps/desktop/lib/main.js", "present": true },
+                { "file": "…/apps/desktop-host/lib/index.js", "present": true }]
+}
+```
+
+Read after each boot, because a boot is what builds: the completion record as it
+is on disk (`kind: "object"` with each named field as it was found, `"absent"`, or
+`"unreadable"` with its `why`), and each launch artifact's presence. The record's
+`repository` is compared by the verb against the checkout root, so both are
+reported in the checkout's own (real) path; a record naming another checkout is
+`"object"` with that other path, not a different kind — the judgement is the
+model's, the read is the bench's. `desktopBuild` is `null` on a machine the
+sample gave no checkout.
 
 ### `manager` — the two classes and the disabled marking
 
@@ -153,6 +282,10 @@ never an empty list in that case: "nothing is disabled" and "nothing was judged"
 are different answers, and the bench does not answer the second one with the
 first.
 
+The manager's other read is its own answer file, reported separately as
+`answers` above: `disabled` is what the boot produced, and `answers` is what the
+user has answered about it.
+
 ### `dialog` — what the application told the user
 
 The popup is a window, and this bench renders no window. What it can observe, and
@@ -178,7 +311,8 @@ The bench owns the start and the read-back, and it assumes nothing it cannot see
   contributes no plugin and changes no config. The application is left alone for
   the grace period, then `SIGTERM`, then reclaimed.
 * **inventory** — the profile manifest's `uniterra.startupCheck` record, read off
-  disk after the boot.
+  disk after the boot; and, beside it, the manager's own answer file and the
+  profile's `dsh.profile.bundles` / `dependencies` / `uniterra.ownVersions`.
 * **announcement** — the check's start diagnostic on the boot's stderr.
 
 **Not observable here, and not faked:**
@@ -186,10 +320,11 @@ The bench owns the start and the read-back, and it assumes nothing it cannot see
 | Not observable | Why | What the bench reports instead |
 | --- | --- | --- |
 | a rendered popup | the bench carries no renderer; the bundled set also carries no UI application row on a benched machine | `dialog.owed` and `dialog.named` (the set the popup must name), and `dialog.popup.observable: false` with the reason |
-| the manager's rendered page and which controls it draws | same reason; the manager's data is the state record, but its drawing is a UI fact | the state record's two classes and each plugin's `enabled`; a flow that needs the drawing needs a machine-readable manager surface first |
+| the manager's rendered page and which controls it draws | same reason; the manager's data is the state record, but its drawing is a UI fact | the state record's two classes and each plugin's `enabled`, and the answer file's answers; a flow that needs the drawing needs a machine-readable manager surface first |
 | a different bundled manifest | the manifest is the application's: the check finds it above its own module directory, which is this repository. A machine cannot carry another one | a set move is expressible as a machine change (`set`, `advance.set`, the install phase) but a declaration change (members added, dropped or re-pinned by a release) is not |
 | the real third-party packages | they are not vendored, and the product's own install path cannot run in a benched home (`dsh plugin` re-installs the profile's `file:` dependencies, which resolve from `<home>/packages` — see `AMENDMENTS.md` A7) | a stand-in with the pinned name and version (`placedFrom: "synthetic"`), which can be judged but contributes no plugin rows |
 | a file removed from the check itself | the check is linked from this tree so the manifest it reads stays the application's; a copy would move that search into the scratch machine | name its whole absence (`set.absent: ["uniterra-startup-check"]`), which is the launcher's known "the check cannot judge its own absence" case (`AMENDMENTS.md` A8) |
+| the real desktop build, and the window it opens | the build is the repository's own entry into the vendored tree's install and build (minutes, a network-free install and a whole Electron application); the bench renders no window either way | a checkout the machine carries (`checkout`) whose build entry is a stand-in the bench runs, and whose launch is a stand-in script: every branch of the verb is reachable, the real build is not run, and no window is claimed |
 
 ## Guarantees
 
@@ -203,6 +338,10 @@ The bench owns the start and the read-back, and it assumes nothing it cannot see
   writes are the two an installation writes — `dependencies` (a plugin is on the
   machine) and `dsh.profile.bundles` (it is selected) — plus removing a
   user-installed package when the user removes it.
+* **A `keep` is a user action, not plugin state.** It writes the plugin manager's
+  answer file (`<profile>/uniterra-plugin-manager.json`) through the manager's own
+  write path when that module is importable, and never the check's record: the
+  plugin stays disabled, and only "the user answered this disablement" is added.
 * **The home is made by the app's own installer** (`scripts/install-uniterra.mjs`),
   not re-implemented here.
 * **No business rule is decided here**: no compatibility judgement, no assertion,
@@ -213,7 +352,9 @@ The bench owns the start and the read-back, and it assumes nothing it cannot see
 The budget is written at the entry (`index.mjs`, `limits`): one sample may take
 180 s, one boot may take 45 s to become observable, a started application is left
 alone for 750 ms and gets 5 s to exit after `SIGTERM`. Exceeding any of them ends
-the sample; nothing is retried.
+the sample; nothing is retried. A checkout's build entry runs inside the booted
+application, so it has no timer of its own: a build that outlives the boot's
+window makes the sample a `boot-not-observable` fault, never a result.
 
 A sample that cannot be taken **throws** a `BenchFault` (the runner prints
 `benchFault` and exits 1) and prints no result. A boot that the application
@@ -227,9 +368,10 @@ the distinction the contract requires, and it is visible in the exit status:
 
 Fault codes: `manifest-unusable`, `sample-unreadable`, `impossible-placement`,
 `not-a-user-operation`, `profile-manifest-absent`, `profile-manifest-unreadable`,
-`placement-unreadable`, `machine-not-prepared`, `launcher-unavailable`,
-`overlay-rejected`, `boot-not-observable`, `budget-exhausted`,
-`scratch-outside-temporary-directory`, `home-outside-scratch`.
+`placement-unreadable`, `machine-not-prepared`, `answer-unwritable`,
+`launcher-unavailable`, `overlay-rejected`, `boot-not-observable`,
+`budget-exhausted`, `scratch-outside-temporary-directory`,
+`home-outside-scratch`.
 
 `testing/bench/samples/bench-fault-impossible-machine.json` is the demonstration:
 it asks for the installation member to be absent, which no machine can satisfy.
@@ -242,8 +384,16 @@ it asks for the installation member to be absent, which no machine can satisfy.
 | `bundled-member-absent.json` | one bundled member missing: the check refuses, and the message names it |
 | `bundled-member-wrong-version.json` | a bundled member at a version the manifest does not pin: a refusal naming both versions |
 | `judge-absent.json` | the check itself absent: the tree starts with no judgement, and the inventory is reported absent, not empty |
-| `conflicting-user-plugin-kept.json` | a conflicting user plugin disabled and named on boot A, an update, then the user keeps it: boots B and C still find it disabled and name nothing new |
+| `conflicting-user-plugin-kept.json` | a conflicting user plugin disabled and named on boot A, an update, then the user keeps it: the answer is recorded in the manager's own file, and boots B and C still find it disabled, name nothing new, and boot C reads the disablement back as answered |
 | `conflicting-user-plugin-removed.json` | the same conflict, then the user removes it: the boot after it has no such plugin and no disablement |
 | `update-replaces-the-set.json` | the same scratch machine before and after an update's install phase: the old set refuses the start, the new set starts and keeps the user plugin |
 | `desktop-verb-without-checkout.json` | the `desktop` inner argument on a machine with no checkout: the verb refuses before building, no window, and the boot fails with its message |
+| `desktop-verb-already-built.json` | a checkout with a completed-build record of its own and both artifacts on disk: the verb launches without running the build entry (已建置 → 直接啟動) |
+| `desktop-verb-builds-and-launches.json` | the same checkout with no record and no artifacts, whose build entry exits 0 and leaves the two artifacts: the verb builds, records the build, and launches (REQ-F-F6-1's normal path) |
+| `desktop-verb-build-fails.json` | the build entry exits non-zero: no window, non-zero exit, no record, and the next run builds again (REQ-F-F6-2 建置失敗) |
+| `desktop-verb-build-interrupted.json` | the build entry is killed by `SIGKILL` after leaving the two artifacts: a half-written build is still not a build, so no window, no record, and the next run builds again (建置中斷) |
+| `desktop-verb-build-leaves-no-artifact.json` | the build entry exits 0 and produces nothing: the verb refuses and names the missing application, so a zero exit is not a finished build |
+| `desktop-verb-foreign-record.json` | a completed-build record naming another checkout, with the artifacts present: the verb judges the build missing and builds again |
+| `desktop-verb-unreadable-record.json` | a build record that exists but cannot be read (a torn write): the verb never trusts it, names it unusable, and builds again |
+| `desktop-verb-recorded-build-gone.json` | a completed-build record naming this checkout while the artifacts are gone: the record alone is not a build, so the verb builds again |
 | `bench-fault-impossible-machine.json` | a description no machine can satisfy: a bench fault, with no result printed |

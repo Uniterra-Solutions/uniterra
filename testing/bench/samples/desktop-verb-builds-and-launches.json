@@ -1,0 +1,12 @@
+{
+  "id": "desktop-verb-builds-and-launches",
+  "note": "The machine REQ-F-F6-1's normal path needs: a checkout with no build recorded and no launch artifacts, whose build entry exits 0 and leaves the two artifacts. The verb builds, records the completed build in <home>/uniterra/desktop-build.json, and only then launches the desktop application. The build entry and the application are stand-ins the bench places; the verb's own branches are the product's.",
+  "args": ["desktop"],
+  "checkout": {
+    "artifacts": "absent",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    }
+  }
+}
