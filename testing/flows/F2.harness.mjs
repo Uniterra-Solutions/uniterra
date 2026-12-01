@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /**
- * F2 — the market's installable list, and a user plugin across a start.
+ * F2 — the market's installable list, a user plugin across a start, and the
+ * declaration a removal does not keep.
  *
  * Shape: verification A. This file is the reference model (transcribed from
  * `testing/flows/F2.md`), the generator of the two arrays, and the runner that
  * takes every sampled row through `testing/bench`.
  *
- * The flow has two decisions:
+ * The flow has three decisions:
  *
- *   F2-M  a bundled member is not offered as installable: it is installed, and
- *         it is not a package-manager target. `dshmarket@1.85.1` is a
- *         third-party bundle with no exclusion entry we can drive (A5), and we
- *         do not fabricate a block state (D15). What we do write is the profile
+ *   F2-M  what the profile's data says the market sees. An in-box member is
+ *         installed and not a package-manager target. A third-party bundled
+ *         member is installed AND a package-manager target: the amended
+ *         `REQ-F-F2-1` (A15) lets the market offer removal for it, and the
+ *         removal is not durable (F2-D). `dshmarket@1.85.1` is a third-party
+ *         bundle with no exclusion entry we can drive (A5), and we do not
+ *         fabricate a block state (D15). What we do write is the profile
  *         manifest the market reads: `dsh.profile.bundles` (the active set its
  *         Discover counts installed) and `dependencies` (the package-manager
  *         list its Installed page targets). F2 asserts those two fields; the
@@ -23,9 +27,17 @@
  *         second boot runs the app's own install phase first, which is the sync
  *         a launch performs before handover; the user plugin must survive it.
  *
+ *   F2-D  removal is not durable (PRD §3's fifth invariant): the machine a
+ *         removal leaves — the package off the disk, the declaration's selection
+ *         dropped — has its declaration restored by the next start's sync, and
+ *         that start is then decided by whether the package is back. An in-box
+ *         member's package is relinked from this tree by the install phase; a
+ *         third-party member's is not fetched (A15), so its start refuses until
+ *         the package is back.
+ *
  * k = 2. The longest conjunction is `source=loaded ∧ membership=bundled` in
- * F2-M and `compatible ∧ start` in F2-S. The class partitions, the array sizes
- * and the flow's budget are below.
+ * F2-M, `compatible ∧ start` in F2-S, and `membership ∧ package` in F2-D. The
+ * class partitions, the array sizes and the flow's budget are below.
  *
  * The bench is the only machine: F2 places no fixture, starts nothing itself
  * and fabricates no plugin set. It takes one sample per distinct description and
@@ -72,10 +84,10 @@ const generatedDir = join(repoRoot, 'testing', 'generated');
  */
 export const budget = Object.freeze({
   k: 2,
-  ptestRows: 4,
-  ntestRows: 8,
-  samples: 8,
-  flowBudgetMs: 600000,
+  ptestRows: 6,
+  ntestRows: 10,
+  samples: 12,
+  flowBudgetMs: 900000,
   sampleBudgetMs: 180000,
 });
 
@@ -93,6 +105,10 @@ export const classPartition = Object.freeze({
     compatibility: Object.freeze(['compatible', 'conflicting']),
     start: Object.freeze(['first', 'next']),
   }),
+  durability: Object.freeze({
+    membership: Object.freeze(['in-box-bundled', 'third-party-bundled']),
+    package: Object.freeze(['gone', 'back']),
+  }),
 });
 
 /** The user-installed plugin the flow places, and the same one in conflict. */
@@ -102,6 +118,16 @@ const conflictingUserPlugin = Object.freeze({
   version: '1.2.0',
   declares: Object.freeze({ engines: Object.freeze({ dsh: '>=0.3.0' }) }),
 });
+
+/**
+ * The two bundled members F2-D removes: one own member (the in-box
+ * representative, linked from this tree) and one third-party member (a market
+ * target). The installation member is not one: no machine can be made without it
+ * (`set.absent` on it is a bench `impossible-placement`), so its declaration can
+ * never be the one a removal drops.
+ */
+const removableOwnMember = 'uniterra-plugin-manager';
+const removableThirdPartyMember = 'ds-bot';
 
 /**
  * One machine per cell group. The descriptions are bench samples, not fixtures:
@@ -150,6 +176,36 @@ const sampleDescriptions = Object.freeze({
     set: Object.freeze({ user: Object.freeze([conflictingUserPlugin]) }),
     advance: Object.freeze({ install: true }),
   }),
+  // F2-D: the machine a removal leaves. The package is off the disk and the
+  // declaration's selection is dropped; the next start's install phase is what
+  // restores the declaration. `package: back` describes a second state in which
+  // the package is on the machine again while the declaration is still without
+  // it, so the start's decision is the package, not a placement of the
+  // selection.
+  'own-removed-gone': Object.freeze({
+    id: 'f2-own-removed-gone',
+    note: 'An own bundled member removed the way a removal leaves a machine (package off the disk, selection dropped), then the next start runs the app\'s install phase: the installer relinks our member from this tree.',
+    set: Object.freeze({ absent: Object.freeze([removableOwnMember]), notComposed: Object.freeze([removableOwnMember]) }),
+    advance: Object.freeze({ install: true }),
+  }),
+  'own-removed-back': Object.freeze({
+    id: 'f2-own-removed-back',
+    note: 'The same own member removed, its package put back on the machine but the declaration still without it, then the app\'s install phase.',
+    set: Object.freeze({ absent: Object.freeze([removableOwnMember]), notComposed: Object.freeze([removableOwnMember]) }),
+    advance: Object.freeze({ install: true, set: Object.freeze({ notComposed: Object.freeze([removableOwnMember]) }) }),
+  }),
+  'third-party-removed-gone': Object.freeze({
+    id: 'f2-third-party-removed-gone',
+    note: 'A third-party bundled member removed the way the market\'s uninstall would leave the machine (package off the disk, selection dropped), then the next start runs the app\'s install phase: the declaration comes back, the package does not, and the check refuses.',
+    set: Object.freeze({ absent: Object.freeze([removableThirdPartyMember]), notComposed: Object.freeze([removableThirdPartyMember]) }),
+    advance: Object.freeze({ install: true }),
+  }),
+  'third-party-removed-back': Object.freeze({
+    id: 'f2-third-party-removed-back',
+    note: 'The same third-party member removed, its package put back on the machine but the declaration still without it, then the app\'s install phase: the start proceeds once the package is back.',
+    set: Object.freeze({ absent: Object.freeze([removableThirdPartyMember]), notComposed: Object.freeze([removableThirdPartyMember]) }),
+    advance: Object.freeze({ install: true, set: Object.freeze({ notComposed: Object.freeze([removableThirdPartyMember]) }) }),
+  }),
 });
 
 /**
@@ -168,6 +224,17 @@ const marketTerms = Object.freeze([
 const survivalTerms = Object.freeze([
   Object.freeze({ term: 'user-kept-first-start', literals: Object.freeze({ compatibility: 'compatible', start: 'first' }) }),
   Object.freeze({ term: 'user-kept-next-start', literals: Object.freeze({ compatibility: 'compatible', start: 'next' }) }),
+]);
+
+/**
+ * F2-D's positive terms: the removal was undone — the next start restored the
+ * declaration and the start proceeds because the package is on the machine. The
+ * two `package=gone` cells are the table's named refusal class and are NTEST
+ * rows, the way F2-M's unselected cells are.
+ */
+const durabilityTerms = Object.freeze([
+  Object.freeze({ term: 'declaration-restored-own', literals: Object.freeze({ membership: 'in-box-bundled', package: 'back' }) }),
+  Object.freeze({ term: 'declaration-restored-third-party', literals: Object.freeze({ membership: 'third-party-bundled', package: 'back' }) }),
 ]);
 
 /**
@@ -255,14 +322,54 @@ function expectedMarket(cell) {
   return {
     kind: 'market',
     boot: 'started',
-    marketClass: 'installed-not-a-target',
+    marketClass: cell.membership === 'in-box-bundled' ? 'installed-not-a-target' : 'installed-target-not-durable',
     members: cell.membership === 'in-box-bundled' ? 'in-box' : 'third-party',
     installed: true,
-    // D15's amended requirement: a bundled member is installed and is not a
-    // package-manager target. In-box members have no dependency entry; the
-    // third-party members do, which is the row this model reports red (A12).
-    packageManagerTarget: false,
+    // The amended requirement (A15) in one field: our members and the in-box
+    // ones hold no dependency entry, so the market has no action for them; a
+    // third-party bundled member does, so the market may offer its removal —
+    // and the removal is not durable, which F2-D samples.
+    packageManagerTarget: cell.membership === 'third-party-bundled',
+    ...(cell.membership === 'third-party-bundled'
+      ? {
+        disposition: 'accepted (A12): the six third-party members must be dependencies for pnpm to install them, so the market lists them as targets; the removal is not durable and F2-D samples the restore and the refusal',
+      }
+      : {}),
   };
+}
+
+/**
+ * The expected observation for one durability cell, derived from the table. The
+ * declaration is the selection (and, for a third-party member, the dependency
+ * entry); what the start does afterwards is decided by whether the package is
+ * back on the machine.
+ * @param cell - the durability cell.
+ * @returns the model's claim.
+ */
+function expectedDurability(cell) {
+  const own = cell.membership === 'in-box-bundled';
+  return {
+    kind: 'durability',
+    member: own ? removableOwnMember : removableThirdPartyMember,
+    membership: cell.membership,
+    packageDropped: cell.package === 'gone',
+    // Our own members are relinked from this tree by the install phase, so their
+    // package comes back with the declaration; a third-party package is not
+    // fetched (the installer installs no packages, A15), so it only comes back
+    // when a state puts it back.
+    packageBack: own || cell.package === 'back',
+    started: own || cell.package === 'back',
+  };
+}
+
+/**
+ * The sample key one durability cell is observed on.
+ * @param cell - the durability cell.
+ * @returns the sample key.
+ */
+function sampleKeyForDurability(cell) {
+  const prefix = cell.membership === 'in-box-bundled' ? 'own' : 'third-party';
+  return prefix + '-removed-' + cell.package;
 }
 
 /**
@@ -397,6 +504,31 @@ function buildArrays() {
       sampleKey: sampleKeyForSurvival(cell),
     }));
   }
+  for (const term of durabilityTerms) {
+    ptest.push(makeRow({
+      array: 'ptest',
+      table: 'F2-D',
+      term: term.term,
+      id: 'durability-' + term.literals.membership + '-' + term.literals.package,
+      values: term.literals,
+      expect: expectedDurability(term.literals),
+      sampleKey: sampleKeyForDurability(term.literals),
+    }));
+  }
+  // The two cells in which the removal is undone in the declaration but the
+  // package is still off the machine: the table's named refusal class.
+  for (const membership of classPartition.durability.membership) {
+    const cell = { membership, package: 'gone' };
+    ntest.push(makeRow({
+      array: 'ntest',
+      table: 'F2-D',
+      term: 'negation-constraint',
+      id: 'durability-' + membership + '-gone',
+      values: cell,
+      expect: expectedDurability(cell),
+      sampleKey: sampleKeyForDurability(cell),
+    }));
+  }
   ptest.forEach((row, index) => { row.index = index; });
   ntest.forEach((row, index) => { row.index = index; });
   return { ptest, ntest };
@@ -410,16 +542,16 @@ function buildArrays() {
  */
 function writeArray(name, rows) {
   const document = {
-    flow: 'F2 the market\'s installable list, and a user plugin across a start',
-    operations: ['market.installable-list', 'start.user-plugin-persistence'],
+    flow: 'F2 the market\'s installable list, a user plugin across a start, and the declaration a removal does not keep',
+    operations: ['market.installable-list', 'start.user-plugin-persistence', 'removal.declaration-restore'],
     strength: budget.k,
     array: name,
     rows: rows.length,
     sampled: rows.filter(row => row.sampleKey !== null).length,
     untested: rows.filter(row => row.sampleKey === null).length,
     derived_by: name === 'ptest'
-      ? 'one row per term producing the positive outcome, its own literals positive and every other term\'s literals negative; the state (`selection`, `start`) is chosen so the term is reachable. The expected observation is computed by the reference model, not written by hand.'
-      : 'the negation constraint: the full product of the declared classes minus the positive cells, plus the one failed-source cell; every row expects the model\'s named non-positive class. With these class counts the full product is the strength-2 covering array; no row reduction is needed.',
+      ? 'one row per term producing the positive outcome, its own literals positive and every other term\'s literals negative; the state (`selection`, `start`, `package`) is chosen so the term is reachable. The expected observation is computed by the reference model, not written by hand.'
+      : 'the negation constraint: the full product of the declared classes minus the positive cells, plus the one failed-source cell; every row expects the model\'s named non-positive class (`installed-target`, `installed-not-active`, `refuse:啟動失敗` for a dropped declaration whose package is gone, `kept`-but-disabled, or the named `市場載入失敗`). With these class counts the full product is the strength-2 covering array; no row reduction is needed.',
     classPartition,
     budget: { k: budget.k, flowBudgetMs: budget.flowBudgetMs, sampleBudgetMs: budget.sampleBudgetMs },
     arrayRows: rows,
@@ -440,10 +572,14 @@ async function takeOne(description) {
   try {
     const boot = result.boots.at(-1);
     const manifest = JSON.parse(readFileSync(join(result.machine.home, 'profiles', result.profile, 'package.json'), 'utf8'));
+    // The selection the last placement left, before the install phase ran: the
+    // state a removal leaves, which the last boot's manifest is compared against.
+    const placed = result.sets.at(-1);
     return {
       boot: boot.outcome,
       failure: boot.failure === null ? null : boot.failure.message,
       declared: result.declared,
+      selectedBefore: Array.isArray(placed?.selected) ? [...placed.selected] : [],
       selected: Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [],
       dependencies: manifest?.dependencies !== null && typeof manifest?.dependencies === 'object' ? manifest.dependencies : {},
       userRows: Array.isArray(boot.manager?.user) ? boot.manager.user : [],
@@ -507,6 +643,52 @@ function check(row, observed) {
       },
     ];
   }
+  if (expect.kind === 'durability') {
+    const name = expect.member;
+    const dropped = !observed.selectedBefore.includes(name);
+    const restored = observed.selected.includes(name);
+    const hasEntry = Object.hasOwn(observed.dependencies, name);
+    return [
+      {
+        name: 'the removal left ' + name + ' out of dsh.profile.bundles (the state the next start inherits)',
+        expected: false,
+        observed: observed.selectedBefore.includes(name),
+        pass: dropped,
+      },
+      {
+        name: 'the next start restored ' + name + ' to dsh.profile.bundles',
+        expected: true,
+        observed: restored,
+        pass: restored,
+      },
+      expect.membership === 'third-party-bundled'
+        ? {
+          name: name + ' holds a dependency entry after the start — the other half of its declaration',
+          expected: true,
+          observed: hasEntry,
+          pass: hasEntry,
+        }
+        : {
+          name: name + ' holds no dependency entry, as an in-box member must not',
+          expected: false,
+          observed: hasEntry,
+          pass: !hasEntry,
+        },
+      expect.started
+        ? {
+          name: 'the start proceeds: the package is on the machine',
+          expected: 'started',
+          observed: observed.boot,
+          pass: observed.boot === 'started',
+        }
+        : {
+          name: 'the start is refused until the package is back, and the refusal names ' + name,
+          expected: 'failed',
+          observed: observed.boot,
+          pass: observed.boot === 'failed' && String(observed.failure ?? '').includes(name),
+        },
+    ];
+  }
   if (observed.boot !== 'started') {
     return [{
       name: 'the start is a start',
@@ -521,6 +703,19 @@ function check(row, observed) {
       const members = observed.declared.filter(member => origins.includes(member.origin)).map(member => member.bundle);
       const active = members.filter(name => observed.selected.includes(name));
       const targets = members.filter(name => Object.hasOwn(observed.dependencies, name));
+      const targetCheck = expect.packageManagerTarget === true
+        ? {
+          name: 'every ' + expect.members + ' bundled member is a package-manager target, and it is accepted (A12; the amended REQ-F-F2-1 lets the market offer the removal, and F2-D samples that it is not durable)',
+          expected: members,
+          observed: targets.map(name => name + '@' + observed.dependencies[name]),
+          pass: members.length > 0 && targets.length === members.length,
+        }
+        : {
+          name: 'no ' + expect.members + ' bundled member is a package-manager target',
+          expected: [],
+          observed: targets.map(name => name + '@' + observed.dependencies[name]),
+          pass: targets.length === 0,
+        };
       return [
         {
           name: 'every ' + expect.members + ' bundled member is installed (selected)',
@@ -528,12 +723,7 @@ function check(row, observed) {
           observed: active,
           pass: members.length > 0 && active.length === members.length,
         },
-        {
-          name: 'no ' + expect.members + ' bundled member is a package-manager target',
-          expected: [],
-          observed: targets.map(name => name + '@' + observed.dependencies[name]),
-          pass: targets.length === 0,
-        },
+        targetCheck,
       ];
     }
     const name = expect.name;
@@ -589,6 +779,9 @@ function printRow(row, status, checks) {
     process.stdout.write('         why: ' + row.expect.reason + '\n');
     return;
   }
+  if (row.expect.disposition !== undefined) {
+    process.stdout.write('  disposition: ' + row.expect.disposition + '\n');
+  }
   if (status === 'passed') {
     process.stdout.write('  ' + checks.map(entry => entry.name + ': ' + JSON.stringify(entry.observed)).join('; ') + '\n');
     return;
@@ -627,7 +820,7 @@ async function main() {
   writeArray('ptest', arrays.ptest);
   writeArray('ntest', arrays.ntest);
 
-  process.stdout.write('F2 — the market\'s installable list, and a user plugin across a start\n');
+  process.stdout.write('F2 — the market\'s installable list, a user plugin across a start, and the declaration a removal does not keep\n');
   process.stdout.write('k = ' + String(budget.k) + '; PTEST ' + String(arrays.ptest.length) + ' rows; NTEST ' + String(arrays.ntest.length) + ' rows; ' +
     String(distinctSamples.size) + ' distinct samples; flow budget ' + String(budget.flowBudgetMs) + ' ms; sample ceiling ' + String(budget.sampleBudgetMs) + ' ms\n');
   process.stdout.write('class partition: ' + JSON.stringify(classPartition) + '\n\n');
