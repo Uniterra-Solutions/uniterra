@@ -14,11 +14,14 @@
  *      whose `origin` is `own` — the same authority `scripts/build-bundled.mjs`
  *      generates the profiles from, never a second list;
  *   2. a profile missing from the home is created from the generated
- *      `profiles/<name>/package.json`; a profile already installed is handed to
- *      `scripts/build-bundled.mjs --sync`, which owns every rewrite of an
- *      installed bundle list. This script reimplements none of that: an update
- *      of the list, a kept user-installed bundle and its version range, and the
- *      atomic write are the generator's;
+ *      `profiles/<name>/package.json`, together with the two files app-boot's
+ *      `initProfile` would seed beside it — an empty user patch layer and the
+ *      pnpm settings — because the installer writes that manifest itself, so
+ *      dsh never initializes the profile and never writes them; a profile
+ *      already installed is handed to `scripts/build-bundled.mjs --sync`, which
+ *      owns every rewrite of an installed bundle list. This script reimplements
+ *      none of that: an update of the list, a kept user-installed bundle and
+ *      its version range, and the atomic write are the generator's;
  *   3. every own bundle this tree carries is linked from `packages/<bundle>`
  *      into `<profile>/node_modules/<bundle>`. `resolveBundleDir` in
  *      `@deepseek-ai/dsh-app-boot` (`packages/boot/app-boot/src/profile.ts`)
@@ -76,6 +79,40 @@ const profilesDirName = 'profiles';
 
 /** The profile manifest filename (app-boot's profile reader). */
 const profileManifestFilename = 'package.json';
+
+/** The user's own patch layer inside a profile (app-boot's `PROFILE_PATCH_FILENAME`). */
+const profilePatchFilename = 'cordis.patch.yml';
+
+/** The pnpm settings app-boot writes beside a profile manifest. */
+const profileWorkspaceFilename = 'pnpm-workspace.yaml';
+
+/**
+ * The user patch layer `initProfile` seeds: an empty top-level patch list,
+ * because an empty or comments-only file parses to `null` and fails boot.
+ * Mirrored verbatim from `PROFILE_PATCH_TEMPLATE` in
+ * `vendor/dsh-harness/packages/boot/app-boot/src/profile.ts` (lines 174-178).
+ */
+const PROFILE_PATCH_TEMPLATE = `# Your patch layer for this dsh profile, applied after every bundle layer:
+# a top-level YAML array of loader patch entries (id-targeted config
+# overrides, disables, and insert lists; \`!!js\` expressions allowed).
+[]
+`;
+
+/**
+ * The pnpm settings `initProfile` seeds. Hoisted linking is what gives an
+ * out-of-tree plugin a flat `node_modules` whose missing peers (cordis and
+ * friends) are supplied by the runtime resolution, so every plugin shares the
+ * installation's single cordis instance instead of a duplicate; pnpm >=10 reads
+ * its settings from `pnpm-workspace.yaml`, not `.npmrc`.
+ * Mirrored verbatim from `PROFILE_PNPM_WORKSPACE` in
+ * `vendor/dsh-harness/packages/boot/app-boot/src/profile.ts` (lines 180-189).
+ */
+const PROFILE_PNPM_WORKSPACE = `packages:
+  - .
+
+nodeLinker: hoisted
+autoInstallPeers: false
+`;
 
 /** The directory a profile resolves its declared packages from. */
 const modulesDirName = 'node_modules';
@@ -323,6 +360,35 @@ function ensureDir(dir) {
 }
 
 /**
+ * Seed the two files app-boot's `initProfile` writes beside a profile manifest:
+ * the user's own patch layer and the pnpm settings. This is only called for a
+ * profile this run created — the manifest here is the installer's, so dsh never
+ * initializes the profile and never writes them. A file already present is
+ * never touched, so even a directory that only lacked its manifest keeps the
+ * patch layer it already had, byte for byte.
+ * @param dir - absolute profile directory this run created.
+ * @returns {string[]} the filenames seeded, in write order.
+ */
+function seedProfileFiles(dir) {
+  const seeded = [];
+  for (const [filename, template] of [
+    [profilePatchFilename, PROFILE_PATCH_TEMPLATE],
+    [profileWorkspaceFilename, PROFILE_PNPM_WORKSPACE],
+  ]) {
+    const path = join(dir, filename);
+    if (existsSync(path)) continue;
+    try {
+      writeFileSync(path, template);
+    } catch (error) {
+      abort('cannot write ' + path + ': ' + error.message);
+    }
+    created.files.push(path);
+    seeded.push(filename);
+  }
+  return seeded;
+}
+
+/**
  * The path one bundle must be reachable from inside a profile.
  * @param profileDir - absolute profile directory.
  * @param bundle - the bundle package name, possibly scoped.
@@ -445,9 +511,11 @@ function install(home) {
       abort('cannot write ' + plan.manifest + ': ' + error.message);
     }
     created.files.push(plan.manifest);
+    const seeded = seedProfileFiles(plan.dir);
     console.log(
       label + ' profiles/' + plan.name + ': created from profiles/' + plan.name + '/' + profileManifestFilename +
-        ' (' + String(plan.source.bundles.length) + ' bundles)',
+        ' (' + String(plan.source.bundles.length) + ' bundles)' +
+        (seeded.length === 0 ? '' : ', seeded ' + seeded.join(', ')),
     );
   }
 
