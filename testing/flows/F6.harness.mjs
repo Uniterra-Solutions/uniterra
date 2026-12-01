@@ -169,7 +169,7 @@ export const terms = Object.freeze([
   },
   {
     id: 'check-ran-before-the-verb',
-    claim: '拒絕發生在校驗之後：這一 boot 留下了校驗者寫的紀錄（`uniterra.startupCheck`），成員數等於清單為該 profile 宣告的數，且失敗句是 CLI 自己的 `uniterra-cli: …`，所以這個失敗不是 F4 的啟動失敗。',
+    claim: '拒絕發生在校驗之後：這一 boot 留下了校驗者寫的紀錄（`uniterra.startupCheck`），成員數等於清單為該 profile 宣告的數，且失敗句是 CLI 自己的 `uniterra: …`，所以這個失敗不是 F4 的啟動失敗。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
     clause: 'REQ-A-J-2（校驗在載入順序最前）；§4 F6 邊界「建置成功但校驗不通過（走 F4）」的反面：這裡是校驗通過而動詞拒絕；`manifests/bundled.json` 的成員順序',
@@ -804,7 +804,7 @@ export const structuralClaims = Object.freeze([
   },
   {
     id: 'S2',
-    claim: '`desktop` profile 不選殼層的動詞插件（`uniterra-cli`）：桌面的入口是應用本身，不是殼層（A10）。',
+    claim: '`desktop` profile 不選殼層的動詞插件（`uniterra`）：桌面的入口是應用本身，不是殼層（A10）。',
     clause: 'A10（`uniterra-desktop` 沒有殼層呼叫者；桌面的入口是應用）；`manifests/bundled.json` 的 `cli` 成員只列 `uniterra`',
     file: 'manifests/bundled.json',
   },
@@ -1074,10 +1074,10 @@ function stdoutSays(boot, needle) {
 }
 
 /** The verb's launch line. */
-const launchLine = 'uniterra-cli: launching the desktop application';
+const launchLine = 'uniterra: launching the desktop application';
 
 /** The verb's line before it spawns the build entry. */
-const runningPrefix = 'uniterra-cli: running ';
+const runningPrefix = 'uniterra: running ';
 
 /**
  * The verb's decision to build: the tail of the same sentence that names the
@@ -1205,7 +1205,7 @@ export function judgeDecision(decision, boot, sample) {
   if (boot.exitCode !== decision.expect.exitCode) {
     problems.push('the refusal ended with ' + JSON.stringify(boot.exitCode) + ', not ' + String(decision.expect.exitCode));
   }
-  if (stdoutSays(boot, launchLine)) problems.push('the refusal still reached the launch (stdout: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:'))) + ')');
+  if (stdoutSays(boot, launchLine)) problems.push('the refusal still reached the launch (stdout: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:'))) + ')');
   const message = messageOf(boot);
   for (const marker of refusalIncludes(decision, sample)) {
     if (!message.includes(marker)) problems.push('the refusal does not name ' + JSON.stringify(marker) + ': ' + JSON.stringify(message));
@@ -1274,7 +1274,7 @@ const termJudges = Object.freeze({
     if (!message.includes('no checkout carrying scripts/build-vendored-dsh.mjs was found')) {
       problems.push('the failure does not name the missing checkout: ' + JSON.stringify(message));
     }
-    if (!message.startsWith('uniterra-cli: ')) problems.push('the failure is not the verb\'s own line: ' + JSON.stringify(message));
+    if (!message.startsWith('uniterra: ')) problems.push('the failure is not the verb\'s own line: ' + JSON.stringify(message));
     return problems;
   },
   'refusal-says-why': boot => {
@@ -1314,7 +1314,7 @@ const termJudges = Object.freeze({
     } else if (boot.manager.bundled.length !== sample.declared.length) {
       problems.push('the record names ' + String(boot.manager.bundled.length) + ' members but the manifest declares ' + String(sample.declared.length));
     }
-    if (!messageOf(boot).startsWith('uniterra-cli: ')) {
+    if (!messageOf(boot).startsWith('uniterra: ')) {
       problems.push('the failure line is not the CLI verb\'s: ' + JSON.stringify(messageOf(boot)));
     }
     return problems;
@@ -1424,25 +1424,25 @@ const termJudges = Object.freeze({
   },
   'not-built-record-absent': boot => {
     const at = boot.stdout.findIndex(line => line.includes('no completed desktop build is recorded at') && line.includes('; building it from this checkout first'));
-    return at === -1 ? ['no line both names the absent record and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:')))] : [];
+    return at === -1 ? ['no line both names the absent record and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:')))] : [];
   },
   'not-built-record-unreadable': boot => {
     const at = boot.stdout.findIndex(line => line.includes('the desktop build record is unusable (') && line.includes('; building it from this checkout first'));
-    return at === -1 ? ['no line both names the unusable record and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:')))] : [];
+    return at === -1 ? ['no line both names the unusable record and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:')))] : [];
   },
   'not-built-record-foreign': boot => {
     const at = boot.stdout.findIndex(line => line.includes('belongs to ') && line.includes(', not to this checkout (') && line.includes('; building it from this checkout first'));
-    return at === -1 ? ['no line both names the other checkout and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:')))] : [];
+    return at === -1 ? ['no line both names the other checkout and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:')))] : [];
   },
   'not-built-artifacts-gone': boot => {
     const at = boot.stdout.findIndex(line => line.includes('is no longer on disk; missing ') && line.includes('; building it from this checkout first'));
-    return at === -1 ? ['no line both names the missing artifacts and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:')))] : [];
+    return at === -1 ? ['no line both names the missing artifacts and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:')))] : [];
   },
   'failed-build-leaves-nothing-trusted': boot => {
     const problems = [];
     if (!stdoutSays(boot, buildingLine)) problems.push('the run after a failed build did not build again: no ' + JSON.stringify(buildingLine) + ' line');
     if (!stdoutSays(boot, runningPrefix)) problems.push('the run after a failed build did not spawn the build entry again');
-    if (stdoutSays(boot, launchLine)) problems.push('the run after a failed build launched what the failed build left behind (stdout: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:'))) + ')');
+    if (stdoutSays(boot, launchLine)) problems.push('the run after a failed build launched what the failed build left behind (stdout: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:'))) + ')');
     const record = recordOf(boot);
     if (record === null || record.kind !== 'absent') problems.push('a run after a failed build found a completed-build record to trust: ' + JSON.stringify(record));
     return problems;
@@ -1480,7 +1480,7 @@ function evidenceOf(boot) {
     elapsedMs: boot.elapsedMs,
     manager,
     failure: boot.failure === null ? null : boot.failure.message,
-    verbLines: boot.stdout.filter(line => line.startsWith('uniterra-cli:')),
+    verbLines: boot.stdout.filter(line => line.startsWith('uniterra:')),
     desktopBuild: boot.desktopBuild === null
       ? null
       : {
@@ -1533,14 +1533,14 @@ export function judgeStructural() {
     observed: { file: path, selected: Array.isArray(selected) ? selected : null, declared: wantedNames },
   });
 
-  const cliDeclared = wantedNames.includes('uniterra-cli');
-  const manifestCli = membersOf(manifest, 'uniterra').some(member => member.bundle === 'uniterra-cli');
+  const cliDeclared = wantedNames.includes('uniterra');
+  const manifestCli = membersOf(manifest, 'uniterra').some(member => member.bundle === 'uniterra');
   const secondProblems = [];
   if (cliDeclared) {
-    secondProblems.push('the manifest lists the shell\'s verb plugin (uniterra-cli) as a member of the desktop profile, so the launched window would run the shell again (A10)');
+    secondProblems.push('the manifest lists the shell\'s verb plugin (uniterra) as a member of the desktop profile, so the launched window would run the shell again (A10)');
   }
   if (!manifestCli) {
-    secondProblems.push('the manifest does not list uniterra-cli for the uniterra profile, so the shell has no verb plugin at all (A12/A2-12)');
+    secondProblems.push('the manifest does not list uniterra for the uniterra profile, so the shell has no verb plugin at all (A12/A2-12)');
   }
   rows.push({
     claim: structuralClaims[1],

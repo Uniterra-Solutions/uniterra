@@ -7,6 +7,6 @@
 # @deepseek-ai/dsh-base and uniterra-startup-check use for their own
 # launcher-only rows.
 - insert:
-    - id: uniterra-cli
-      name: uniterra-cli
+    - id: uniterra
+      name: uniterra
       disabled: !!js "!ctx.get('cmdlineArgs')"

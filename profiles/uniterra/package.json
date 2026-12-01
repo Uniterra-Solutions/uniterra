@@ -17,7 +17,7 @@
         "@deepseek-ai/dsh-base",
         "uniterra-startup-check",
         "uniterra-plugin-manager",
-        "uniterra-cli",
+        "uniterra",
         "dshmarket",
         "@deepseek-harness-tui/dsh-tui",
         "ds-bot",
@@ -35,7 +35,7 @@
       "@deepseek-ai/dsh-base",
       "uniterra-startup-check",
       "uniterra-plugin-manager",
-      "uniterra-cli",
+      "uniterra",
       "dshmarket",
       "@deepseek-harness-tui/dsh-tui",
       "ds-bot",
@@ -48,7 +48,7 @@
     "ownVersions": {
       "uniterra-startup-check": "0.0.0",
       "uniterra-plugin-manager": "0.0.0",
-      "uniterra-cli": "0.0.0"
+      "uniterra": "0.1.0"
     }
   }
 }

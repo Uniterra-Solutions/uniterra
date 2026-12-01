@@ -520,7 +520,7 @@ export const untestedCells = Object.freeze([
     id: 'U7',
     cell: 'desktop profile 的校驗不通過',
     surface: 'data',
-    why: 'brief 指定取樣 `uniterra`；`desktop` profile 不能經 CLI boot（設計上拒絕），且它的清單少 `uniterra-cli` 與 `tui`、多 `@deepseek-ai/dsh-web-app`。同一張決策表在結構上適用，本流程不取樣它。',
+    why: 'brief 指定取樣 `uniterra`；`desktop` profile 不能經 CLI boot（設計上拒絕），且它的清單少 `uniterra` 與 `tui`、多 `@deepseek-ai/dsh-web-app`。同一張決策表在結構上適用，本流程不取樣它。',
   },
 ]);
 

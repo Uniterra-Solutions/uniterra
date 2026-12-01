@@ -2,7 +2,7 @@
  * The checkout a desktop build would run in, and what it leaves on the machine.
  *
  * A benched machine normally carries no checkout: the `desktop` verb
- * (`packages/uniterra-cli/src/desktop.js`) asks `locateRepository` for the
+ * (`packages/uniterra/src/desktop.js`) asks `locateRepository` for the
  * nearest ancestor of its own module directory, then of the launcher's
  * installation anchor, that carries `scripts/build-vendored-dsh.mjs` beside
  * `vendor/dsh-harness/`. On a scratch home the verb plugin is a copy under the
@@ -36,7 +36,7 @@
  * search starts — the profile's copy of the verb plugin and the home — which is
  * the relation the verb's search reads, not one invented here. The record's path
  * is the product's own (`buildRecordPath` in
- * `packages/uniterra-cli/src/build-state.js`), mirrored so the machine carries it
+ * `packages/uniterra/src/build-state.js`), mirrored so the machine carries it
  * where the verb looks.
  *
  * Nothing here decides whether a build succeeded. The entry really runs when the

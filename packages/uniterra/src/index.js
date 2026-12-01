@@ -11,8 +11,8 @@
 
 import { runDesktopVerb } from './desktop.js'
 
-/** The plugin's name, used by the loader in diagnostics. */
-export const name = 'uniterra-cli'
+/** The plugin's name, used by the loader in diagnostics; equal to the package name. */
+export const name = 'uniterra'
 
 /** The one word this plugin acts on. */
 const VERB = 'desktop'

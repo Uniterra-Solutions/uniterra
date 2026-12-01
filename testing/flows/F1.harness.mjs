@@ -358,7 +358,7 @@ export const decisions = Object.freeze([
     term: 'unpinned-member-refused',
     expect: {
       kind: 'refuse',
-      includes: ['(uniterra-cli) is at 9.9.9'],
+      includes: ['(uniterra) is at 9.9.9'],
       excludes: [],
     },
     clause: 'REQ-F-F1-1 的版本面（own 成員）：`startup-check.js:243-254` 比對 own 成員與 uniterra.ownVersions；觸發是實作選擇（§7.1 U11）',
@@ -371,7 +371,7 @@ export const decisions = Object.freeze([
     term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
-      includes: ['(uniterra-cli) is at 9.9.9'],
+      includes: ['(uniterra) is at 9.9.9'],
       excludes: [],
     },
     clause: 'F4 必須永不發生「靜默替換」；重複建置不把 own 成員換回 tree 的版本（§7.1 U11）',
@@ -384,7 +384,7 @@ export const decisions = Object.freeze([
     term: 'every-failure-listed',
     expect: {
       kind: 'refuse',
-      includes: ['(uniterra-cli) is at 9.9.9', 'does not select it in dsh.profile.bundles'],
+      includes: ['(uniterra) is at 9.9.9', 'does not select it in dsh.profile.bundles'],
       excludes: [],
     },
     clause: '兩個獨立偏差同時成立時，校驗逐項列出；own 版本與未選取的觸發都是實作選擇（§7.1 U9、U11）',
@@ -397,7 +397,7 @@ export const decisions = Object.freeze([
     term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
-      includes: ['(uniterra-cli) is at 9.9.9'],
+      includes: ['(uniterra) is at 9.9.9'],
       excludes: ['does not select it in dsh.profile.bundles'],
     },
     clause: '重複建置修好選取、修不好 own 版本（§4 F1 邊界行為 × F4 不自動修復；§7.1 U11）',
@@ -500,8 +500,8 @@ const machineDescriptions = Object.freeze({
   'member-absent/one-unselected': { set: { absent: ['ds-bot'], notComposed: ['dsh-pet'] } },
   'unpinned/all-selected': { set: { version: { dshmarket: '1.85.0' } } },
   'unpinned/one-unselected': { set: { version: { dshmarket: '1.85.0' }, notComposed: ['dsh-pet'] } },
-  'own-unpinned/all-selected': { set: { version: { 'uniterra-cli': '9.9.9' } } },
-  'own-unpinned/one-unselected': { set: { version: { 'uniterra-cli': '9.9.9' }, notComposed: ['dsh-pet'] } },
+  'own-unpinned/all-selected': { set: { version: { 'uniterra': '9.9.9' } } },
+  'own-unpinned/one-unselected': { set: { version: { 'uniterra': '9.9.9' }, notComposed: ['dsh-pet'] } },
 });
 
 /**

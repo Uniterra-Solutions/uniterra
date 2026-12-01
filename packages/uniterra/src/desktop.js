@@ -22,7 +22,7 @@ import { runOnTerminal } from './process.js'
 import { locateRepository } from './repository.js'
 
 /** Diagnostic prefix, the form the other Uniterra bundles print their own lines in. */
-const name = 'uniterra-cli'
+const name = 'uniterra'
 
 /** The exit code a verb that could not build or launch ends with. */
 const FAILED_EXIT_CODE = 1

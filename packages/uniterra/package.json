@@ -1,7 +1,6 @@
 {
-  "name": "uniterra-cli",
-  "version": "0.0.0",
-  "private": true,
+  "name": "uniterra",
+  "version": "0.1.0",
   "description": "The desktop verb as a profile bundle: builds the desktop from this checkout when that build is missing, then launches it and passes its exit code back",
   "type": "module",
   "main": "src/index.js",

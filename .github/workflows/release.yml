@@ -1,0 +1,119 @@
+name: Release
+
+# A tag publishes. `packages/uniterra` goes to npm as `uniterra`, and the tag
+# gets a GitHub Release whose notes are generated from the commits.
+#
+# Nothing stands in front of that but two cheap guards, and they are about the
+# registry rather than about correctness: the package's version must be the
+# tag's (npm cannot replace a published version), and a version already on the
+# registry is skipped. The release gate that used to run here — the CI matrix,
+# the clean-container installer replay and the windows-latest install
+# verification — is gone, so no harness and no check has to pass before a tag
+# reaches users. Run them yourself before you tag:
+#
+#   node testing/flows/F1.harness.mjs … F7.harness.mjs
+#   node scripts/check-vendor-audit.mjs && node scripts/check-shell-handover.mjs
+#   node scripts/check-bench-monopoly.mjs
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.1.0); it must already exist'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish to npm and make the GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # The GitHub Release, and the tag it is made from.
+      contents: write
+      # npm trusted publishing: the runner's OIDC token is exchanged for a
+      # short-lived registry credential, so no token is stored in the repo.
+      id-token: write
+    steps:
+      # A dispatched run is checked out at the named tag, so the published tree
+      # and the notes describe the released commit, not the branch the button
+      # was pressed from.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          # A full clone, which is what puts every tag in the local ref store
+          # for the guard below (`0` = all history for all branches and tags).
+          fetch-depth: 0
+
+      - name: Resolve the tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          name="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
+          if ! git rev-parse --verify --quiet "refs/tags/${name}" >/dev/null; then
+            echo "${name} is not a tag — a release is made from a tag, not a branch" >&2
+            exit 1
+          fi
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "version=${name#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # npm exchanges the OIDC token only on >= 11.5.1; an older npm ends the
+      # publish with ENEEDAUTH and no hint at the cause.
+      - name: Upgrade npm for trusted publishing
+        run: npm install -g npm@11
+
+      # The tag names the version; the package carries it. A mismatch is the one
+      # mistake this workflow can still stop before it becomes permanent.
+      - name: The package version is the tag
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          declared="$(node -p "require('./packages/uniterra/package.json').version")"
+          if [ "$declared" != "$VERSION" ]; then
+            echo "packages/uniterra/package.json declares $declared but the tag is $VERSION" >&2
+            exit 1
+          fi
+
+      # A retried run, or a dispatch for a version already released, leaves the
+      # registry alone: npm refuses to overwrite a published version.
+      - name: Check whether the version is already on the registry
+        id: published
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if npm view "uniterra@${VERSION}" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "uniterra@${VERSION} is already published — skipping the publish."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Trusted publishing (OIDC) authenticates through the job's id-token and
+      # attaches provenance, so there is no NODE_AUTH_TOKEN and no
+      # --provenance flag here.
+      - name: Publish to npm
+        if: steps.published.outputs.exists != 'true'
+        working-directory: packages/uniterra
+        run: npm publish --access public
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — nothing to do."
+          else
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          fi

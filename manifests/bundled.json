@@ -37,8 +37,8 @@
     },
     {
       "id": "cli",
-      "bundle": "uniterra-cli",
-      "version": "0.0.0",
+      "bundle": "uniterra",
+      "version": "0.1.0",
       "origin": "own",
       "order": 50,
       "profiles": ["uniterra"]

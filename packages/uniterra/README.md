@@ -1,4 +1,4 @@
-# uniterra-cli
+# uniterra
 
 The `desktop` verb as a profile bundle: one row of the `uniterra` profile that
 reads the first inner argument the shell handed over and, when that word is

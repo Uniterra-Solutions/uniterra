@@ -95,7 +95,7 @@ const terminalProfile = 'uniterra';
 
 /** The member that makes a profile a terminal surface, and the CLI member that owns the `desktop` word. */
 const tuiMember = '@deepseek-harness-tui/dsh-tui';
-const cliMember = 'uniterra-cli';
+const cliMember = 'uniterra';
 
 /** The member only the `desktop` profile declares: its presence would mean the wrong profile was booted. */
 const desktopOnlyMember = '@deepseek-ai/dsh-web-app';
@@ -104,7 +104,7 @@ const desktopOnlyMember = '@deepseek-ai/dsh-web-app';
 const restWord = 'extra';
 
 /** The prefix every line of the `desktop` verb carries. */
-const verbPrefix = 'uniterra-cli:';
+const verbPrefix = 'uniterra:';
 
 /**
  * The verb's closing sentence on every refusal and on launching.
@@ -153,7 +153,7 @@ export const terms = Object.freeze([
   },
   {
     id: 'no-desktop-start',
-    claim: '同一個 boot 的輸出沒有任何 desktop 動詞的行（沒有 `uniterra-cli:` 前綴、沒有 `launching the desktop application`、沒有 `No desktop window was opened`）。',
+    claim: '同一個 boot 的輸出沒有任何 desktop 動詞的行（沒有 `uniterra:` 前綴、沒有 `launching the desktop application`、沒有 `No desktop window was opened`）。',
     surface: 'data',
     clause: 'PRD §4 F5 必須永不發生「終端入口不得啟動桌面應用」；REQ-F-F5-1 的後半（資料面）',
     checks: ['no-desktop-verb'],
@@ -171,7 +171,7 @@ export const terms = Object.freeze([
   {
     id: 'desktop-word-reaches-the-verb',
     claim:
-      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束，最後一行是動詞的 `uniterra-cli:` 診斷與「沒有開任何桌面視窗」。exit code 與「沒有 checkout」那一句是 checkout 維度的讀數，不由本模型判（`F5.md` §4.2／§4.3；已建置的機器由 `V06`／F6 承擔）。',
+      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束，最後一行是動詞的 `uniterra:` 診斷與「沒有開任何桌面視窗」。exit code 與「沒有 checkout」那一句是 checkout 維度的讀數，不由本模型判（`F5.md` §4.2／§4.3；已建置的機器由 `V06`／F6 承擔）。',
     surface: 'data',
     clause: 'PRD §4 F5 必須永不發生「`uniterra` 與 `uniterra desktop` 的行為互相混淆」的判別面；§3「使用者執行 uniterra desktop」列（建置與啟動的結果屬 F6）',
     checks: ['desktop-verb'],
@@ -198,7 +198,7 @@ export const terms = Object.freeze([
   {
     id: 'shell-desktop-hands-the-word',
     claim:
-      '`uniterra desktop`（殼層收到 `desktop` 作第一個詞）把同一個 `uniterra` profile 交出（該 profile 的啟動校驗寫下記錄），並把 `desktop` 當作第一個內層詞：boot 不進入 started，以桌面動詞自己的拒絕結束，診斷帶 `uniterra-cli:` 與「沒有開任何桌面視窗」。',
+      '`uniterra desktop`（殼層收到 `desktop` 作第一個詞）把同一個 `uniterra` profile 交出（該 profile 的啟動校驗寫下記錄），並把 `desktop` 當作第一個內層詞：boot 不進入 started，以桌面動詞自己的拒絕結束，診斷帶 `uniterra:` 與「沒有開任何桌面視窗」。',
     surface: 'data',
     clause: 'REQ-F-F5-2 第二句「`uniterra desktop` 以同一個 profile 啟動並把 `desktop` 當作第一個內層詞」；§4 F5 必須永不發生的判別面',
     checks: ['shell-desktop-verb'],
@@ -509,7 +509,7 @@ function require_(problems, condition, message) {
  *
  * The terms that hold on both halves of the checkout dimension: the boot did not
  * reach the terminal surface, the verb ended it, the refusal is the verb's own
- * `uniterra-cli:` diagnosis, and it states that no window was opened. `exitCode`
+ * `uniterra:` diagnosis, and it states that no window was opened. `exitCode`
  * is not asserted and neither is the "no checkout" sentence: the verb exits 1
  * when no checkout exists and 7 when a checkout's build fails, so both belong to
  * the checkout dimension (F5.md §4.2/§4.3, R-F7).
@@ -752,7 +752,7 @@ function expectationSummary(decision) {
       kind === 'terminal'
         ? 'none'
         : kind === 'verb'
-          ? 'the uniterra-cli refusal (the word reached the verb), no window opened'
+          ? 'the uniterra refusal (the word reached the verb), no window opened'
           : 'none: the launcher answered its own option and no profile mounted',
     ...(kind === 'verb' ? { ignoresRest: decision.expect.ignoresRest } : {}),
     ...(kind === 'launcher' ? { profileMounted: false, launcherAnswered: 'its own --version, exit 0' } : {}),

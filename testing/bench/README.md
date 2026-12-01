@@ -41,7 +41,7 @@ A **single flat description** of one machine, never one of two fixed variants:
   "set": {
     "absent": ["dsh-pet"],
     "version": { "dshmarket": "1.85.0" },
-    "files": { "uniterra-cli": ["src/desktop.js"] },
+    "files": { "uniterra": ["src/desktop.js"] },
     "notComposed": ["ds-bot"],
     "user": [{ "name": "acme-notes", "version": "1.2.0", "declares": { "engines": { "dsh": ">=0.3.0" } } }]
   },
@@ -229,8 +229,8 @@ One boot:
   "file": "<home>/profiles/uniterra/package.json",
   "source": "profiles/uniterra/package.json · dsh.profile.bundles, dependencies and uniterra.ownVersions, read after boot A",
   "bundles": ["@deepseek-ai/dsh-base", "uniterra-startup-check", "…"],
-  "dependencies": { "uniterra-cli": "0.0.0", "dshmarket": "1.85.1", "…": "…" },
-  "ownVersions": { "uniterra-cli": "0.0.0", "…": "…" }
+  "dependencies": { "dshmarket": "1.85.1", "…": "…" },
+  "ownVersions": { "uniterra": "0.1.0", "…": "…" }
 }
 ```
 
