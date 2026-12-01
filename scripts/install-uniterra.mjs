@@ -1,0 +1,590 @@
+#!/usr/bin/env node
+/**
+ * Install the two bundled profiles into a Harness home, or bring a home that
+ * already has them back in line with `manifests/bundled.json`.
+ *
+ *   node scripts/install-uniterra.mjs                # $DSH_HOME, default ~/.dsh
+ *   node scripts/install-uniterra.mjs --home DIR     # an explicit Harness home
+ *
+ * A fresh machine has no profile at all, so the launcher answers
+ * `profile "uniterra" does not exist` before any bundle is resolved. This is the
+ * entry point that closes that gap for the two profiles the manifest declares:
+ *
+ *   1. `manifests/bundled.json` is read for the profile names and the members
+ *      whose `origin` is `own` — the same authority `scripts/build-bundled.mjs`
+ *      generates the profiles from, never a second list;
+ *   2. a profile missing from the home is created from the generated
+ *      `profiles/<name>/package.json`; a profile already installed is handed to
+ *      `scripts/build-bundled.mjs --sync`, which owns every rewrite of an
+ *      installed bundle list. This script reimplements none of that: an update
+ *      of the list, a kept user-installed bundle and its version range, and the
+ *      atomic write are the generator's;
+ *   3. every own bundle this tree carries is linked from `packages/<bundle>`
+ *      into `<profile>/node_modules/<bundle>`. `resolveBundleDir` in
+ *      `@deepseek-ai/dsh-app-boot` (`packages/boot/app-boot/src/profile.ts`)
+ *      resolves a bundle from the dsh installation first and from the profile
+ *      directory second, so that link is what makes an own bundle reachable at
+ *      boot. A path that already resolves to the repository package is left
+ *      untouched, so a rerun writes nothing.
+ *
+ * An own bundle whose package this tree does not carry yet is reported as
+ * skipped and never faked: a sibling task's package is missing, not the home's
+ * problem, so the run still succeeds. The exit status is non-zero only when the
+ * home cannot be made usable: an unreadable manifest, an unwritable home, a
+ * link path already occupied by something that is not that package, a failed
+ * sync, or a link that does not resolve afterwards. Every path this run created
+ * is removed on failure, in reverse order, so a failed run leaves no
+ * half-installed profile and no dangling link.
+ *
+ * Not this script's job: installing third-party dependencies (the profile
+ * manifest pins them and `dsh plugin --profile <name> install` installs them),
+ * starting anything, or judging compatibility with the running harness.
+ *
+ * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T09-installer.md.
+ */
+
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync,
+  realpathSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Diagnostic prefix; `scripts/build-bundled.mjs` writes its own lines the same way. */
+const label = '[install]';
+
+/** Repository root: the tree whose `manifests/` and `packages/` this run reads. */
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** The single authority for profile names and bundled members. */
+const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
+
+/** The generated profile manifests that seed a fresh home. */
+const profileSourceRoot = join(repoRoot, 'profiles');
+
+/** The workspace members an own bundle is linked from. */
+const packagesRoot = join(repoRoot, 'packages');
+
+/** The generator this script delegates every installed-list rewrite to. */
+const generatorEntry = 'scripts/build-bundled.mjs';
+const generatorPath = join(repoRoot, generatorEntry);
+
+/** Directory under the Harness home holding every profile (app-boot's `PROFILES_DIR`). */
+const profilesDirName = 'profiles';
+
+/** The profile manifest filename (app-boot's profile reader). */
+const profileManifestFilename = 'package.json';
+
+/** The directory a profile resolves its declared packages from. */
+const modulesDirName = 'node_modules';
+
+/** The default Harness home directory name (`@deepseek-ai/dsh-home-paths`). */
+const homeDirName = '.dsh';
+
+/** Paths this run created, in creation order, so a failed run removes exactly those. */
+const created = { dirs: [], files: [], links: [] };
+
+/** Print a failure, undo this run, and leave with a non-zero status. */
+function abort(message) {
+  console.error(label + ' ' + message);
+  rollback();
+  process.exit(1);
+}
+
+/** Print an input error and leave with a non-zero status; no path is touched before this point. */
+function fail(message) {
+  console.error(label + ' ' + message);
+  process.exit(1);
+}
+
+/**
+ * Remove every path this run created, newest first: links, then manifests, then
+ * directories. A directory holding anything this run did not create is kept,
+ * because deleting it would delete someone else's content.
+ */
+function rollback() {
+  let links = 0;
+  let files = 0;
+  let dirs = 0;
+  for (const path of [...created.links].reverse()) {
+    try {
+      unlinkSync(path);
+      links += 1;
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error(label + ' could not remove link ' + path + ' (' + error.code + ')');
+    }
+  }
+  for (const path of [...created.files].reverse()) {
+    try {
+      unlinkSync(path);
+      files += 1;
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error(label + ' could not remove ' + path + ' (' + error.code + ')');
+    }
+  }
+  for (const path of [...created.dirs].reverse()) {
+    try {
+      rmdirSync(path);
+      dirs += 1;
+    } catch (error) {
+      // A kept directory is one this run created and then filled with content it
+      // did not create; anything else is a filesystem fault worth naming.
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') {
+        console.error(label + ' could not remove directory ' + path + ' (' + error.code + ')');
+      }
+    }
+  }
+  if (links + files + dirs > 0) {
+    console.error(
+      label + ' rolled back ' + String(links) + ' link(s), ' + String(files) + ' file(s) and ' +
+        String(dirs) + ' director(ies): a failed run leaves no half-installed profile',
+    );
+  }
+}
+
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Read the bundled manifest far enough to know which profiles exist and which
+ * members are ours. The generator validates the manifest in full before it
+ * writes a profile; this reader only refuses a manifest it cannot act on.
+ * @returns {{ profiles: string[], members: { bundle: string, origin: string, profiles: string[] }[] }}
+ *   the declared profile names and every member with its bundle, origin and profiles.
+ */
+function readManifest() {
+  if (!existsSync(manifestPath)) {
+    fail('manifest missing: ' + manifestPath);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch (error) {
+    fail('manifest is not valid JSON: ' + manifestPath + ' (' + error.message + ')');
+  }
+  if (!isPlainObject(parsed)) {
+    fail('manifest must be a JSON object: ' + manifestPath);
+  }
+  const { profiles, members } = parsed;
+  if (!Array.isArray(profiles) || profiles.length === 0) {
+    fail('manifest "profiles" must be a non-empty list of profile names');
+  }
+  for (const name of profiles) {
+    if (typeof name !== 'string' || name.trim() === '') {
+      fail('manifest "profiles" must hold non-empty names, got ' + JSON.stringify(name));
+    }
+  }
+  if (!Array.isArray(members) || members.length === 0) {
+    fail('manifest "members" must be a non-empty list');
+  }
+  const read = [];
+  for (const [index, entry] of members.entries()) {
+    const at = 'manifest members[' + String(index) + ']';
+    if (!isPlainObject(entry)) {
+      fail(at + ' must be an object');
+    }
+    const bundle = entry.bundle;
+    if (typeof bundle !== 'string' || bundle.trim() === '') {
+      fail(at + ': "bundle" must be a non-empty package name, got ' + JSON.stringify(bundle));
+    }
+    if (entry.origin !== 'own' && entry.origin !== 'third-party' && entry.origin !== 'installation') {
+      fail(
+        at + ' (' + JSON.stringify(bundle) + '): "origin" must be "own", "third-party" or "installation", got ' +
+          JSON.stringify(entry.origin),
+      );
+    }
+    if (!Array.isArray(entry.profiles) || entry.profiles.length === 0) {
+      fail(at + ' (' + JSON.stringify(bundle) + '): "profiles" must be a non-empty list of profile names');
+    }
+    for (const profileName of entry.profiles) {
+      if (!profiles.includes(profileName)) {
+        fail(
+          at + ' (' + JSON.stringify(bundle) + '): profile ' + JSON.stringify(profileName) +
+            ' is not declared in "profiles"',
+        );
+      }
+    }
+    read.push({ bundle, origin: entry.origin, profiles: [...entry.profiles] });
+  }
+  return { profiles: [...profiles], members: read };
+}
+
+/**
+ * Read one generated profile manifest: the bytes to seed a fresh home with and
+ * the bundle list it declares.
+ * @param profileName - the profile to read.
+ * @returns {{ text: string, bundles: string[] }} the file text and its bundle list.
+ */
+function readProfileSource(profileName) {
+  const path = join(profileSourceRoot, profileName, profileManifestFilename);
+  if (!existsSync(path)) {
+    fail('generated profile manifest missing: ' + path + ' (run: node ' + generatorEntry + ')');
+  }
+  const text = readFileSync(path, 'utf8');
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    fail('generated profile manifest is not valid JSON: ' + path + ' (' + error.message + ')');
+  }
+  const bundles = parsed?.dsh?.profile?.bundles;
+  if (!Array.isArray(bundles) || !bundles.every(name => typeof name === 'string' && name !== '')) {
+    fail(path + ': "dsh.profile.bundles" must be a list of bundle package names');
+  }
+  return { text, bundles: [...bundles] };
+}
+
+/**
+ * Read the workspace members this tree carries, by package name. A directory
+ * without a readable manifest is not a package and is not mapped; the manifest
+ * decides which names matter, so a stray directory stays invisible.
+ * @returns {Map<string, string>} package name to absolute package directory.
+ */
+function ownPackageDirs() {
+  const members = new Map();
+  if (!existsSync(packagesRoot)) {
+    return members;
+  }
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dir = join(packagesRoot, entry.name);
+    const name = packageNameAt(dir);
+    if (name !== undefined) members.set(name, dir);
+  }
+  return members;
+}
+
+/**
+ * The `name` a package at one directory declares.
+ * @param dir - absolute package directory.
+ * @returns {string | undefined} the name, or `undefined` when the manifest is
+ *   absent, unreadable, not JSON, or carries no string name.
+ */
+function packageNameAt(dir) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(dir, profileManifestFilename), 'utf8'));
+    return typeof manifest?.name === 'string' && manifest.name !== '' ? manifest.name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Expand a leading `~`, `~/` or `~\` against the operating-system home. */
+function expandHomePath(path) {
+  if (path === '~') return homedir();
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2));
+  return path;
+}
+
+/**
+ * The Harness home to install into, resolved exactly as the launcher resolves
+ * `$DSH_HOME`: an explicit `--home` wins, then a non-blank `$DSH_HOME`, then
+ * `~/.dsh`, with a leading `~` expanded and the result absolute.
+ * @param configured - the `--home` value, or `undefined` when the flag was absent.
+ * @returns {string} the absolute home directory (which may not exist yet).
+ */
+function resolveHome(configured) {
+  if (configured !== undefined) return resolve(expandHomePath(configured));
+  const fromEnv = process.env.DSH_HOME;
+  const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);
+  return resolve(expandHomePath(selected));
+}
+
+/** Whether one absolute path is the other or lies below it. */
+function isInside(parent, child) {
+  return child === parent || child.startsWith(parent + sep);
+}
+
+/**
+ * Create one directory and every missing ancestor, recording each created
+ * directory so a failed run can remove exactly them.
+ * @param dir - absolute directory that must exist afterwards.
+ */
+function ensureDir(dir) {
+  const missing = [];
+  let current = resolve(dir);
+  while (!existsSync(current)) {
+    missing.push(current);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  for (const path of missing.reverse()) {
+    try {
+      mkdirSync(path);
+    } catch (error) {
+      abort('cannot create directory ' + path + ': ' + error.message);
+    }
+    created.dirs.push(path);
+  }
+}
+
+/**
+ * The path one bundle must be reachable from inside a profile.
+ * @param profileDir - absolute profile directory.
+ * @param bundle - the bundle package name, possibly scoped.
+ * @returns {string} the absolute package path under the profile's `node_modules`.
+ */
+function packagePathIn(profileDir, bundle) {
+  return join(profileDir, modulesDirName, ...bundle.split('/'));
+}
+
+/**
+ * Decide what to do with one own bundle of one profile, by inspecting the
+ * existing path only: nothing is created, replaced or removed here.
+ * @param profileDir - absolute profile directory.
+ * @param bundle - the bundle package name.
+ * @param packageDir - the repository package directory, or `undefined` when this tree does not carry it.
+ * @returns {{ action: string, bundle: string, path: string, packageDir?: string, reason?: string }} the
+ *   decision: `create`, `replace`, `present`, `present-other`, `remove-dangling`, `skip` or `conflict`.
+ */
+function planLink(profileDir, bundle, packageDir) {
+  const path = packagePathIn(profileDir, bundle);
+  const entry = lstatSync(path, { throwIfNoEntry: false });
+  if (entry === undefined) {
+    return packageDir === undefined
+      ? { action: 'skip', bundle, path, reason: 'this tree carries no package named ' + bundle }
+      : { action: 'create', bundle, path, packageDir };
+  }
+  if (entry.isSymbolicLink()) {
+    const target = resolve(dirname(path), readlinkSync(path));
+    if (!existsSync(target)) {
+      if (!isInside(packagesRoot, target)) {
+        return { action: 'conflict', bundle, path, reason: 'a dangling link to ' + target };
+      }
+      return packageDir === undefined
+        ? { action: 'remove-dangling', bundle, path, reason: 'its package is no longer in this tree' }
+        : { action: 'replace', bundle, path, packageDir, reason: 'it pointed at a package this tree no longer carries' };
+    }
+    if (packageNameAt(target) !== bundle) {
+      return { action: 'conflict', bundle, path, reason: 'a link to ' + target + ', which is not ' + bundle };
+    }
+    if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir)) {
+      return { action: 'present', bundle, path, packageDir };
+    }
+    return { action: 'present-other', bundle, path, reason: 'already resolvable from ' + target };
+  }
+  if (entry.isDirectory() && packageNameAt(path) === bundle) {
+    return packageDir !== undefined && realpathSync(path) === realpathSync(packageDir)
+      ? { action: 'present', bundle, path, packageDir }
+      : { action: 'present-other', bundle, path, reason: 'already installed at ' + path };
+  }
+  return { action: 'conflict', bundle, path, reason: 'occupied by something that is not a package named ' + bundle };
+}
+
+/**
+ * Install both bundled profiles into one home.
+ * @param home - absolute Harness home.
+ */
+function install(home) {
+  const { profiles, members } = readManifest();
+  const sources = new Map(profiles.map(name => [name, readProfileSource(name)]));
+  const ownPackages = ownPackageDirs();
+  const ownMembers = members.filter(member => member.origin === 'own');
+  const profilesPath = join(home, profilesDirName);
+
+  const tally = { installation: 0, own: 0, 'third-party': 0 };
+  for (const member of members) tally[member.origin] += 1;
+  console.log(
+    label + ' manifests/bundled.json: ' + String(members.length) + ' members (' +
+      String(tally.installation) + ' installation, ' + String(tally.own) + ' own, ' +
+      String(tally['third-party']) + ' third-party), ' + String(profiles.length) + ' profiles (' +
+      profiles.join(', ') + ')',
+  );
+  console.log(label + ' home: ' + home);
+  if (existsSync(home) && !statSync(home).isDirectory()) {
+    fail('home is not a directory: ' + home);
+  }
+  for (const name of profiles) {
+    const dir = join(profilesPath, name);
+    if (existsSync(dir) && !statSync(dir).isDirectory()) {
+      fail('profile path is not a directory: ' + dir);
+    }
+  }
+
+  // Every decision is taken before the first write, so a home this run cannot
+  // make usable fails before it is touched at all.
+  const plans = profiles.map(name => {
+    const dir = join(profilesPath, name);
+    const manifest = join(dir, profileManifestFilename);
+    return {
+      name,
+      dir,
+      manifest,
+      source: sources.get(name),
+      installed: existsSync(manifest),
+      links: ownMembers
+        .filter(member => member.profiles.includes(name))
+        .map(member => planLink(dir, member.bundle, ownPackages.get(member.bundle))),
+    };
+  });
+
+  const conflicts = plans.flatMap(plan => plan.links
+    .filter(link => link.action === 'conflict')
+    .map(link => '  ' + link.path + ': ' + link.reason));
+  if (conflicts.length > 0) {
+    abort(
+      'a profile package path is occupied by something that is not that package, so the profile would look ' +
+        'installed while resolving elsewhere:\n' + conflicts.join('\n'),
+    );
+  }
+
+  // 1. Seed each profile that is absent; leave an installed profile alone.
+  for (const plan of plans) {
+    if (plan.installed) {
+      console.log(label + ' profiles/' + plan.name + ': already installed, its bundle list is left to the generator');
+      continue;
+    }
+    ensureDir(plan.dir);
+    try {
+      writeFileSync(plan.manifest, plan.source.text);
+    } catch (error) {
+      abort('cannot write ' + plan.manifest + ': ' + error.message);
+    }
+    created.files.push(plan.manifest);
+    console.log(
+      label + ' profiles/' + plan.name + ': created from profiles/' + plan.name + '/' + profileManifestFilename +
+        ' (' + String(plan.source.bundles.length) + ' bundles)',
+    );
+  }
+
+  // 2. Reconcile every installed bundle list with the manifest. The generator
+  //    owns this; it reports `unchanged` when there is nothing to write.
+  const manifestsBefore = new Map(plans.map(plan => [plan.manifest, readFileSync(plan.manifest, 'utf8')]));
+  console.log(label + ' syncing manifests/bundled.json into ' + home);
+  const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });
+  if (sync.error !== undefined) {
+    abort('could not run ' + generatorEntry + ': ' + sync.error.message);
+  }
+  if (sync.status !== 0) {
+    abort(
+      generatorEntry + ' --sync failed (' +
+        (sync.status === null ? 'killed by ' + String(sync.signal) : 'exit ' + String(sync.status)) +
+        '); no profile was made usable',
+    );
+  }
+  const rewritten = plans.filter(plan => readFileSync(plan.manifest, 'utf8') !== manifestsBefore.get(plan.manifest));
+  for (const plan of rewritten) {
+    console.log(label + ' profiles/' + plan.name + ': the sync rewrote its bundle list');
+  }
+
+  // 3. Link the own bundles this tree carries; skip the ones it does not.
+  let linkActions = 0;
+  let removedDangling = 0;
+  const skipped = [];
+  for (const plan of plans) {
+    const buckets = { create: [], replace: [], present: [], other: [], removed: [], skip: [] };
+    for (const link of plan.links) {
+      switch (link.action) {
+        case 'create':
+        case 'replace': {
+          if (link.action === 'replace') unlinkSync(link.path);
+          ensureDir(dirname(link.path));
+          try {
+            // An absolute target: a relative one would be resolved from the
+            // directory's kernel-canonical path, which differs from its spelling
+            // whenever the home sits under a symlinked root such as /tmp.
+            symlinkSync(link.packageDir, link.path);
+          } catch (error) {
+            abort('cannot link ' + link.path + ': ' + error.message);
+          }
+          created.links.push(link.path);
+          linkActions += 1;
+          const resolved = realpathSync(link.path);
+          if (resolved !== realpathSync(link.packageDir)) {
+            abort('link ' + link.path + ' resolves to ' + resolved + ', not ' + link.packageDir);
+          }
+          buckets[link.action].push(link.bundle);
+          break;
+        }
+        case 'remove-dangling':
+          try {
+            unlinkSync(link.path);
+          } catch (error) {
+            abort('cannot remove the dangling link ' + link.path + ': ' + error.message);
+          }
+          removedDangling += 1;
+          buckets.removed.push(link.bundle);
+          break;
+        case 'present':
+          buckets.present.push(link.bundle);
+          break;
+        case 'present-other':
+          buckets.other.push(link.bundle);
+          break;
+        default:
+          buckets.skip.push(link.bundle);
+          skipped.push(link.bundle);
+          break;
+      }
+    }
+    const parts = [];
+    if (buckets.create.length > 0) parts.push('linked [' + buckets.create.join(', ') + ']');
+    if (buckets.replace.length > 0) parts.push('relinked [' + buckets.replace.join(', ') + ']');
+    if (buckets.present.length > 0) parts.push('already linked [' + buckets.present.join(', ') + ']');
+    if (buckets.other.length > 0) parts.push('resolvable elsewhere [' + buckets.other.join(', ') + ']');
+    if (buckets.removed.length > 0) parts.push('removed a dangling link [' + buckets.removed.join(', ') + ']');
+    if (buckets.skip.length > 0) parts.push(String(buckets.skip.length) + ' absent from this tree');
+    console.log(
+      label + ' profiles/' + plan.name + ': ' + (plan.installed ? 'installed' : 'created') +
+        '; own bundles: ' + (parts.length === 0 ? 'none declared' : parts.join(', ')),
+    );
+  }
+
+  if (skipped.length > 0) {
+    console.log(
+      label + ' own bundles this tree does not carry yet (skipped, not faked): ' +
+        [...new Set(skipped)].join(', '),
+    );
+  }
+
+  const thirdPartyMissing = [];
+  for (const plan of plans) {
+    for (const member of members) {
+      if (member.origin !== 'third-party' || !member.profiles.includes(plan.name)) continue;
+      if (!existsSync(join(packagePathIn(plan.dir, member.bundle), profileManifestFilename))
+        && !thirdPartyMissing.includes(member.bundle)) {
+        thirdPartyMissing.push(member.bundle);
+      }
+    }
+  }
+  if (thirdPartyMissing.length > 0) {
+    console.log(
+      label + ' third-party bundles not installed under these profiles: ' + thirdPartyMissing.join(', ') +
+        " (install them with 'dsh plugin --profile <name> install'; this installer installs no packages)",
+    );
+  }
+
+  const createdProfiles = plans.filter(plan => !plan.installed).length;
+  if (createdProfiles + linkActions + removedDangling + rewritten.length === 0) {
+    console.log(label + ' nothing changed: the home already matched manifests/bundled.json');
+  }
+  console.log(label + ' home usable: ' + home + ' (' + String(plans.length) + ' profiles)');
+}
+
+const argv = process.argv.slice(2);
+let configuredHome;
+for (let index = 0; index < argv.length; index += 1) {
+  const argument = argv[index];
+  if (argument !== '--home') {
+    fail('unknown option ' + JSON.stringify(argument) + ' — accepted: --home DIR');
+  }
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith('--')) {
+    fail('--home takes exactly one directory, got ' + JSON.stringify(value));
+  }
+  if (configuredHome !== undefined) {
+    fail('--home given twice');
+  }
+  configuredHome = value;
+  index += 1;
+}
+
+try {
+  install(resolveHome(configuredHome));
+} catch (error) {
+  abort(error instanceof Error ? error.message : String(error));
+}
