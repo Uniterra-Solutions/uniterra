@@ -39,6 +39,12 @@
       "@xmanrui/dsh-im",
       "uniterra-skill-pdd-software-development",
       "uniterra-skill-tidy-up-your-thoughts"
-    ]
+    ],
+    "ownVersions": {
+      "uniterra-startup-check": "0.0.0",
+      "uniterra-plugin-manager": "0.0.0",
+      "uniterra-skill-pdd-software-development": "1.17.0",
+      "uniterra-skill-tidy-up-your-thoughts": "0.10.0"
+    }
   }
 }

@@ -24,9 +24,25 @@
  * Installed tab lists every dependency of a profile and offers to remove it — so
  * a bundled member must never be one.
  *
+ * An own member's version is the version its package declares, not a placeholder
+ * the manifest may leave empty. The manifest is hand-authored and carries that
+ * version; generation reads `packages/<bundle>/package.json` and stops when the
+ * two disagree, naming the member, the manifest's version and the package's.
+ * The version it read is written into the generated profile's `uniterra.ownVersions`
+ * record — the one place a generated profile states an own member's pin, because
+ * the dependency table above cannot hold it. A package this tree has not built
+ * yet (nothing named it under `packages/`) is a named "not built yet" state: it
+ * is reported, and no version is written for it in any profile. The manifest's
+ * `0.0.0-workspace` is that declaration, never a version — an own entry still
+ * saying it while the package is on disk is exactly the disagreement that stops
+ * the generation. A not-built member stays in the bundle list, so the startup
+ * check refuses it at boot instead of the app quietly getting smaller.
+ *
  * `--sync` reads the profiles already installed under DIR and rewrites their
  * bundle lists from the manifest: a bundle the manifest no longer carries is
- * removed, a bundle the user installed stays. What the previous run owned is
+ * removed from the selection, from the dependency table, and from the profile's
+ * `node_modules` — that package directory is one we installed, not user data —
+ * while a bundle the user installed stays. What the previous run owned is
  * recorded in the profile manifest itself, under `uniterra.bundled` — a field
  * app-boot does not read — so a bundle of ours and a bundle of the user's
  * cannot be confused after an update. A `dependencies` entry on a member that
@@ -43,8 +59,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import {
+  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** How this generator names itself in the profiles it writes. */
@@ -53,13 +71,18 @@ const generatorEntry = 'scripts/build-bundled.mjs';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
 const profileRoot = join(repoRoot, 'profiles');
+const packagesRoot = join(repoRoot, 'packages');
 const profileManifestFilename = 'package.json';
 
 /** The manifest format this script reads; a different number is a different schema. */
 const schemaVersion = 2;
 
-/** The version a workspace member pins: its own package.json carries the real one. */
-const workspaceVersion = '0.0.0-workspace';
+/**
+ * What an own member declares while this tree has not built its package yet:
+ * a state, never a version. A real entry carries the version
+ * `packages/<bundle>/package.json` declares.
+ */
+const notBuiltVersion = '0.0.0-workspace';
 
 /** The pinned-version shape the manifest accepts; ranges, tags and protocols are rejected. */
 const pinnedVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -72,6 +95,16 @@ const memberFields = ['id', 'bundle', 'version', 'origin', 'source', 'order', 'p
 
 /** Where a profile manifest records the bundle list this generator owns. */
 const recordField = 'uniterra';
+
+/**
+ * Where that record states the version each own member's package declares, as
+ * resolved from this tree at generation time. Own members hold no dependency
+ * entry, so this is the only place a generated profile carries their pin.
+ */
+const ownVersionsField = 'ownVersions';
+
+/** The profile directory's `node_modules`, where a selected bundle's package lives. */
+const modulesDirName = 'node_modules';
 
 function fail(message) {
   console.error('[bundled] ' + message);
@@ -111,6 +144,94 @@ function requireBundleList(value, where, field) {
     names.push(name);
   }
   return names;
+}
+
+/**
+ * The packages this tree carries, by the name each one declares.
+ * @returns {Map<string, { dir: string, version: string | undefined }>} one entry per
+ *   directory under `packages/` whose `package.json` names it; `version` is
+ *   `undefined` when that manifest declares none.
+ */
+function treePackages() {
+  const packages = new Map();
+  if (!existsSync(packagesRoot)) {
+    return packages;
+  }
+  const names = readdirSync(packagesRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
+    .sort();
+  for (const name of names) {
+    const dir = join(packagesRoot, name);
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(join(dir, profileManifestFilename), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (typeof manifest?.name !== 'string' || manifest.name === '') continue;
+    // One package per declared name; the first directory in sort order wins, so
+    // the map is deterministic without making a duplicate directory a failure of
+    // a generation that never reads it.
+    if (packages.has(manifest.name)) continue;
+    packages.set(manifest.name, {
+      dir,
+      version: typeof manifest.version === 'string' && manifest.version !== '' ? manifest.version : undefined,
+    });
+  }
+  return packages;
+}
+
+/**
+ * Reconcile every own member's declared version with the version its package
+ * declares on disk. Runs after the manifest is validated and before anything is
+ * written: a disagreement stops the generation naming the member and both
+ * versions, so no profile is touched. A package this tree has not built yet is a
+ * reported state, not a failure — a sibling package may simply not have landed —
+ * and its version is left out of every profile rather than invented.
+ * @param members - the validated manifest members; each own member gains `ownState`.
+ * @returns {{ pinned: number, notBuilt: { id: string, bundle: string, declared: string, reason: string }[] }}
+ *   how many own members' versions were proven, and the not-built ones with the
+ *   reason their version is unknown.
+ */
+function resolveOwnVersions(members) {
+  const packages = treePackages();
+  const notBuilt = [];
+  let pinned = 0;
+  for (const member of members) {
+    if (member.origin !== 'own') continue;
+    const where = 'manifest member ' + JSON.stringify(member.id);
+    const carried = packages.get(member.bundle);
+    if (carried === undefined) {
+      member.ownState = 'not-built';
+      notBuilt.push({
+        id: member.id,
+        bundle: member.bundle,
+        declared: member.version,
+        reason: 'this tree carries no package named ' + member.bundle,
+      });
+      continue;
+    }
+    const declaredAt = join(carried.dir, profileManifestFilename);
+    if (carried.version === undefined) {
+      fail(where + ': ' + declaredAt + ' declares no "version", so the version of ' + member.bundle + ' cannot be resolved');
+    }
+    if (member.version === notBuiltVersion) {
+      fail(
+        where + ': the manifest says ' + JSON.stringify(notBuiltVersion) + ' (not built yet), but this tree carries ' +
+          member.bundle + ' at ' + carried.version + ' (' + declaredAt + ') — an own entry carries the version its package declares',
+      );
+    }
+    if (member.version !== carried.version) {
+      fail(
+        where + ': the manifest pins ' + JSON.stringify(member.version) + ' but ' + declaredAt + ' declares ' +
+          JSON.stringify(carried.version) + ' — the manifest and the package disagree',
+      );
+    }
+    member.ownState = 'pinned';
+    pinned += 1;
+  }
+  return { pinned, notBuilt };
 }
 
 /**
@@ -205,17 +326,20 @@ function readManifest() {
     const origin = requireString(entry.origin, where, 'origin');
 
     if (origin === 'own') {
-      if (version !== workspaceVersion) {
+      // The real version packages/<bundle>/package.json declares, or the named
+      // not-built state: the two are reconciled with the tree below, and the
+      // sentinel is never accepted as a version.
+      if (version !== notBuiltVersion && !pinnedVersion.test(version)) {
         fail(
-          where + ': an own member pins "' + workspaceVersion + '" (its own package.json carries the real version), got ' +
-            JSON.stringify(version),
+          where + ': an own member carries the version packages/<bundle>/package.json declares, or "' +
+            notBuiltVersion + '" while this tree has not built that package, got ' + JSON.stringify(version),
         );
       }
     } else if (origin === 'third-party' || origin === 'installation') {
-      if (version === workspaceVersion) {
+      if (version === notBuiltVersion) {
         fail(
           where + ': a ' + origin + ' member pins the published version it is installed at, not "' +
-            workspaceVersion + '"',
+            notBuiltVersion + '"',
         );
       }
       if (!pinnedVersion.test(version)) {
@@ -344,17 +468,26 @@ function readManifest() {
 /**
  * The derived bundle list of one profile.
  * @param profileName - the profile to plan.
- * @param members - validated manifest members.
+ * @param members - validated manifest members, own versions already resolved.
  * @returns {{
  *   name: string, bundles: string[],
  *   dependencies: { bundle: string, version: string }[], notDependencies: string[],
+ *   ownVersions: Record<string, string>,
  * }} the ordered bundle names, the dependency spec of each third-party bundle
- *   the profile installs (its pinned version), and the names of the members
- *   that must hold no dependency entry: the installation carries those, and the
- *   installer links the own ones into the profile's `node_modules`.
+ *   the profile installs (its pinned version), the names of the members that
+ *   must hold no dependency entry (the installation carries those, and the
+ *   installer links the own ones into the profile's `node_modules`), and the
+ *   version each own member's package declares — the pin a generated profile has
+ *   no dependency entry to carry.
  */
 function planProfile(profileName, members) {
   const ordered = membersOf(members, profileName);
+  const ownVersions = {};
+  for (const member of ordered) {
+    if (member.origin === 'own' && member.ownState === 'pinned') {
+      ownVersions[member.bundle] = member.version;
+    }
+  }
   return {
     name: profileName,
     bundles: ordered.map(member => member.bundle),
@@ -364,13 +497,14 @@ function planProfile(profileName, members) {
     notDependencies: ordered
       .filter(member => member.origin !== 'third-party')
       .map(member => member.bundle),
+    ownVersions,
   };
 }
 
 /**
  * Render one profile manifest: the bundle list app-boot composes from, the
- * dependency specs (third-party pins only), and the record of which bundles
- * this generator owns.
+ * dependency specs (third-party pins only), and the record of which bundles this
+ * generator owns, including the version each own member was proven to carry.
  * @param plan - the derived plan of one profile.
  * @returns {string} the file text, 2-space JSON with a trailing newline.
  */
@@ -384,7 +518,11 @@ function renderProfile(plan) {
     private: true,
     dependencies,
     dsh: { profile: { bundles: [...plan.bundles] } },
-    [recordField]: { generatedBy: generatorEntry, bundled: [...plan.bundles] },
+    [recordField]: {
+      generatedBy: generatorEntry,
+      bundled: [...plan.bundles],
+      [ownVersionsField]: { ...plan.ownVersions },
+    },
   };
   return JSON.stringify(manifest, undefined, 2) + '\n';
 }
@@ -420,6 +558,8 @@ function writeAtomic(path, text) {
  *   bundled: number, added: string[], removed: string[], keptUser: number,
  *   pruned: string[],
  * }} the pending write, or the fact that no profile is installed there.
+ *   `removed` names the members this update drops: their selection, their
+ *   dependency entry and their package directory all go.
  */
 function planInstalled(plan, installedPath) {
   if (!existsSync(installedPath)) {
@@ -468,7 +608,12 @@ function planInstalled(plan, installedPath) {
     ...installed,
     dependencies,
     dsh: { ...installed.dsh, profile: { ...installed.dsh?.profile, bundles: [...current, ...keptUser] } },
-    [recordField]: { ...installed[recordField], generatedBy: generatorEntry, bundled: [...current] },
+    [recordField]: {
+      ...installed[recordField],
+      generatedBy: generatorEntry,
+      bundled: [...current],
+      [ownVersionsField]: { ...plan.ownVersions },
+    },
   };
   const nextText = JSON.stringify(next, undefined, 2) + '\n';
   return {
@@ -482,6 +627,60 @@ function planInstalled(plan, installedPath) {
     keptUser: keptUser.length,
     pruned,
   };
+}
+
+/**
+ * The path one bundle's package occupies inside a profile. A name that does not
+ * resolve inside that profile's `node_modules` stops the run, so a corrupt
+ * installed manifest can never steer the removal below outside it.
+ * @param profileDir - the profile directory.
+ * @param bundle - the bundle package name, possibly scoped.
+ * @returns {string} the absolute package path.
+ */
+function packagePathIn(profileDir, bundle) {
+  const modulesDir = join(profileDir, modulesDirName);
+  const path = join(modulesDir, ...bundle.split('/'));
+  if (path !== modulesDir && path.startsWith(modulesDir + sep)) {
+    return path;
+  }
+  fail(
+    'installed profile ' + profileDir + ': ' + JSON.stringify(bundle) +
+      ' does not name a package path inside ' + modulesDir + ', so it cannot be removed',
+  );
+}
+
+/**
+ * Remove the package directory of every member this update drops. The directory
+ * is one Uniterra installed — a symlink the installer made or a package pnpm
+ * put there — not user data, so a member that left the manifest leaves no trace.
+ * Runs before the manifest is written: a failure here leaves the manifest on
+ * disk untouched, so the next run computes the same drop and retries it, rather
+ * than recording the drop and orphaning a directory no later run can identify
+ * as ours.
+ * @param profileDir - the installed profile whose `node_modules` is pruned.
+ * @param names - the dropped bundle names (`planInstalled`'s `removed`).
+ * @returns {string[]} the paths removed, in the order they were named.
+ */
+function removeDroppedPackages(profileDir, names) {
+  const removed = [];
+  for (const name of names) {
+    const path = packagePathIn(profileDir, name);
+    // lstat, not exists: a dangling link left by an earlier run is still a path
+    // this update owns and must clear.
+    if (lstatSync(path, { throwIfNoEntry: false }) === undefined) {
+      continue;
+    }
+    try {
+      rmSync(path, { recursive: true, force: true });
+    } catch (error) {
+      fail(
+        'cannot remove the dropped package ' + path + ': ' + error.message +
+          ' — the profile manifest was left as it was, so the next run retries',
+      );
+    }
+    removed.push(path);
+  }
+  return removed;
 }
 
 const argv = process.argv.slice(2);
@@ -510,6 +709,7 @@ if (installedHome !== null && !existsSync(installedHome)) {
 }
 
 const { profiles, members } = readManifest();
+const { pinned, notBuilt } = resolveOwnVersions(members);
 const plans = profiles.map(profileName => planProfile(profileName, members));
 const installs = installedHome === null
   ? []
@@ -522,6 +722,19 @@ console.log(
     String(profiles.length) +
     ' profiles (' + profiles.join(', ') + ')',
 );
+const ownMembers = members.filter(member => member.origin === 'own');
+console.log(
+  '[bundled] own members: ' + String(pinned) + ' of ' + String(ownMembers.length) +
+    ' pinned from packages/<bundle>/package.json' +
+    (notBuilt.length === 0 ? '' : ', ' + String(notBuilt.length) + ' not built yet'),
+);
+for (const state of notBuilt) {
+  console.log(
+    '[bundled] not built yet: ' + JSON.stringify(state.id) + ' (' + state.bundle + ') — ' + state.reason +
+      '; the manifest declares ' + JSON.stringify(state.declared) +
+      ', so no profile records a version for it and the startup check refuses it at boot',
+  );
+}
 
 // Every profile and every installed copy is validated before the first write, so
 // a broken input leaves the previous manifests in place rather than half replaced.
@@ -554,6 +767,10 @@ for (const install of installs) {
     );
     continue;
   }
+  // The drop reaches the disk before the manifest records it: the members being
+  // removed are still selected by the manifest on disk, so a failed removal is
+  // retried by the next run instead of being recorded and left behind.
+  const dropped = removeDroppedPackages(dirname(install.path), install.removed);
   writeAtomic(install.path, install.text);
   console.log(
     '[bundled] installed ' + install.path + ': ' +
@@ -563,4 +780,7 @@ for (const install of installs) {
       (install.pruned.length === 0 ? '' : ', pruned [' + install.pruned.join(', ') + ']') +
       ', ' + String(install.keptUser) + ' user-installed kept',
   );
+  for (const path of dropped) {
+    console.log('[bundled] dropped package: ' + path);
+  }
 }

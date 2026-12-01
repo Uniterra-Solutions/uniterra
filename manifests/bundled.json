@@ -14,7 +14,7 @@
     {
       "id": "startup-check",
       "bundle": "uniterra-startup-check",
-      "version": "0.0.0-workspace",
+      "version": "0.0.0",
       "origin": "own",
       "order": 20,
       "profiles": ["uniterra", "desktop"]
@@ -22,7 +22,7 @@
     {
       "id": "plugin-manager",
       "bundle": "uniterra-plugin-manager",
-      "version": "0.0.0-workspace",
+      "version": "0.0.0",
       "origin": "own",
       "order": 30,
       "profiles": ["uniterra", "desktop"]
@@ -38,7 +38,7 @@
     {
       "id": "cli",
       "bundle": "uniterra-cli",
-      "version": "0.0.0-workspace",
+      "version": "0.0.0",
       "origin": "own",
       "order": 50,
       "profiles": ["uniterra"]
@@ -100,7 +100,7 @@
     {
       "id": "skill-pdd-software-development",
       "bundle": "uniterra-skill-pdd-software-development",
-      "version": "0.0.0-workspace",
+      "version": "1.17.0",
       "origin": "own",
       "order": 120,
       "profiles": ["uniterra", "desktop"]
@@ -108,7 +108,7 @@
     {
       "id": "skill-tidy-up-your-thoughts",
       "bundle": "uniterra-skill-tidy-up-your-thoughts",
-      "version": "0.0.0-workspace",
+      "version": "0.10.0",
       "origin": "own",
       "order": 130,
       "profiles": ["uniterra", "desktop"]
