@@ -39,7 +39,7 @@ give one history two subjects. They remain readable at `1b1217ca^` — `git show
 
 | plan | format | first_commit | last_commit | decisions | status | deleted_in | note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `PENDING` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
+| `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `234ebc20` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
 
 `status` is one of:
 
@@ -99,5 +99,6 @@ A re-run **appends**: new `D` and `E` ids continue the sequence, existing rows a
 supersedes them. Renumbering is never allowed — every task, commit message and review that cites `D007` would
 silently start pointing at something else.
 
-The `PENDING` cell above is the one thing this run leaves for its own deletion commit to fill in; after it, every
-path in `decisions.md` resolves at `869b58ac` and nowhere on disk, which is the state the archive intends.
+Every path in `decisions.md` now resolves at `869b58ac` and nowhere on disk, which is the state the archive
+intends. The plan was deleted in `234ebc20`; six live comments that pointed into its task files were repointed to
+the register in `60230e92`, before the deletion.
