@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "profiles": ["uniterra", "uniterra-desktop"],
+  "startupCheck": "startup-check",
+  "members": [
+    {
+      "id": "startup-check",
+      "name": "uniterra-startup-check",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "order": 10,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "plugin-manager",
+      "name": "uniterra-plugin-manager",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "order": 20,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "market-bridge",
+      "name": "uniterra-market-bridge",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "order": 30,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "cli",
+      "name": "uniterra-cli",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "order": 40,
+      "profiles": ["uniterra"]
+    },
+    {
+      "id": "market",
+      "name": "dshmarket",
+      "version": "1.85.1",
+      "origin": "third-party",
+      "source": "https://github.com/dsh-market/dsh-market",
+      "order": 50,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "tui",
+      "name": "@deepseek-harness-tui/dsh-tui",
+      "version": "0.20.2",
+      "origin": "third-party",
+      "source": "https://github.com/ccch1mneyyy/dsh-TUI",
+      "order": 60,
+      "profiles": ["uniterra"]
+    },
+    {
+      "id": "ds-bot",
+      "name": "ds-bot",
+      "version": "0.4.3",
+      "origin": "third-party",
+      "source": "https://github.com/Fei-Craft/DS-Bot",
+      "order": 70,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "context-insight",
+      "name": "dsh-context",
+      "version": "0.90.0",
+      "origin": "third-party",
+      "source": "https://github.com/bowenliang123/dsh-context",
+      "order": 80,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "desktop-pet",
+      "name": "dsh-pet",
+      "version": "0.4.9",
+      "origin": "third-party",
+      "source": "https://github.com/PC2005-cloud/dsh-pet",
+      "order": 90,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "im-bridge",
+      "name": "@xmanrui/dsh-im",
+      "version": "5.10.0",
+      "origin": "third-party",
+      "source": "https://github.com/xmanrui/dsh-im",
+      "order": 100,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "skill-pdd-software-development",
+      "name": "uniterra-skill-pdd-software-development",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "source": "https://github.com/Uniterra-Solutions/pdd-software-development",
+      "order": 110,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    },
+    {
+      "id": "skill-tidy-up-your-thoughts",
+      "name": "uniterra-skill-tidy-up-your-thoughts",
+      "version": "0.0.0-workspace",
+      "origin": "own",
+      "source": "https://github.com/Uniterra-Solutions/tidy-up-your-thoughts",
+      "order": 120,
+      "profiles": ["uniterra", "uniterra-desktop"]
+    }
+  ]
+}
