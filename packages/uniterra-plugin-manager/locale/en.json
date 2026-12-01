@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin manager",
+    "description": "Presents the installed plugins in two classes: the ones Uniterra brought, which have no remove or switch-off control, and the ones you installed yourself. A plugin the startup check disabled shows the requirement that failed and offers remove or keep, and a dialog names every disablement you have not answered yet."
+  }
+}

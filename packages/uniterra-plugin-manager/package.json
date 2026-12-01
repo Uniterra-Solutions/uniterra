@@ -1,0 +1,30 @@
+{
+  "name": "uniterra-plugin-manager",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The plugin manager as a profile bundle: one page that presents the bundled plugins and the user-installed ones apart, gives the bundled class no remove or switch-off control, and asks what to do with a plugin the startup check disabled",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./client/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "client",
+    "locale",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}
