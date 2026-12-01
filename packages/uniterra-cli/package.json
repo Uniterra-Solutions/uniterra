@@ -1,0 +1,22 @@
+{
+  "name": "uniterra-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The desktop verb as a profile bundle: builds the desktop from this checkout when that build is missing, then launches it and passes its exit code back",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

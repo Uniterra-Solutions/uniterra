@@ -1,0 +1,12 @@
+# The desktop verb is one row of the terminal profile. It reads the first inner
+# argument the launcher handed over and, when that word is `desktop`, builds the
+# desktop from this checkout and launches it; every other word is left alone.
+#
+# The row mounts only in a profile launched by dsh: without a command line there
+# is no argument to route, and the row is not mounted. The same guard is what
+# @deepseek-ai/dsh-base and uniterra-startup-check use for their own
+# launcher-only rows.
+- insert:
+    - id: uniterra-cli
+      name: uniterra-cli
+      disabled: !!js "!ctx.get('cmdlineArgs')"
