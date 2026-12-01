@@ -5,6 +5,8 @@ node_modules/
 # build output (the vendored dsh tree emits lib/, dist/ and .dsh-build/)
 lib/
 dist/
+# ...except the bench's own source, which lives under a directory that happens to be called lib/
+!testing/bench/lib/
 .dsh-build/
 *.tsbuildinfo
 
