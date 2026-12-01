@@ -14,12 +14,15 @@
  *   node scripts/build-bundled.mjs                    # regenerate both profiles
  *   node scripts/build-bundled.mjs --sync --home DIR  # also update an installed home
  *
- * Only third-party bundles appear under `dependencies`: those are the
- * out-of-tree packages pnpm installs into the profile, at the pinned version.
- * Our own bundles and `@deepseek-ai/dsh-base` are carried by the dsh
- * installation itself (the member `origin` says which), so a profile names
- * them in `dsh.profile.bundles` without declaring them as dependencies — the
- * same division the shipped profile templates use.
+ * A profile declares two kinds of dependency. A third-party bundle is the
+ * out-of-tree package pnpm installs into the profile, at the pinned version.
+ * An own bundle is already on this disk, so it becomes a `file:` link to
+ * `packages/<bundle>`: the launcher resolves a bundle from the installation
+ * and then from the profile's own `node_modules`, and only that link puts ours
+ * there. `@deepseek-ai/dsh-base` is carried by the dsh installation itself
+ * (the member `origin` says which), so it stays out of `dependencies` and is
+ * named in `dsh.profile.bundles` only — the same division the shipped profile
+ * templates use.
  *
  * `--sync` reads the profiles already installed under DIR and rewrites their
  * bundle lists from the manifest: a bundle the manifest no longer carries is
@@ -27,7 +30,9 @@
  * recorded in the profile manifest itself, under `uniterra.bundled` — a field
  * app-boot does not read — so a bundle of ours and a bundle of the user's
  * cannot be confused after an update. A rerun on an unchanged tree writes
- * nothing.
+ * nothing. Each write goes through a per-run temporary file in the target
+ * directory and a rename, so two `--sync` runs against the same home never
+ * share a temporary and both land whole.
  *
  * Installing, starting and judging compatibility are not part of this script:
  * the build writes the list, the startup check judges it.
@@ -35,7 +40,8 @@
  * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T02-manifest.md.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +58,13 @@ const schemaVersion = 2;
 
 /** The version a workspace member pins: its own package.json carries the real one. */
 const workspaceVersion = '0.0.0-workspace';
+
+/**
+ * How an own bundle becomes a dependency: a `file:` link from the profile
+ * directory to the workspace package that holds it. Fixed, not computed, so
+ * the generated manifests read the same on every platform.
+ */
+const ownDependencyPrefix = 'file:../../packages/';
 
 /** The pinned-version shape the manifest accepts; ranges, tags and protocols are rejected. */
 const pinnedVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -333,29 +346,35 @@ function readManifest() {
  * The derived bundle list of one profile.
  * @param profileName - the profile to plan.
  * @param members - validated manifest members.
- * @returns {{ name: string, bundles: string[], pinned: { bundle: string, version: string }[] }}
- *   the ordered bundle names and the third-party subset that becomes a dependency.
+ * @returns {{ name: string, bundles: string[], dependencies: { bundle: string, version: string }[] }}
+ *   the ordered bundle names and the dependency spec of each bundle the
+ *   profile installs: a `file:` link for an own member, the pinned version for
+ *   a third-party one. The installation base layer is in neither.
  */
 function planProfile(profileName, members) {
   const ordered = membersOf(members, profileName);
   return {
     name: profileName,
     bundles: ordered.map(member => member.bundle),
-    pinned: ordered
-      .filter(member => member.origin === 'third-party')
-      .map(member => ({ bundle: member.bundle, version: member.version })),
+    dependencies: ordered
+      .filter(member => member.origin === 'own' || member.origin === 'third-party')
+      .map(member => ({
+        bundle: member.bundle,
+        version: member.origin === 'own' ? ownDependencyPrefix + member.bundle : member.version,
+      })),
   };
 }
 
 /**
  * Render one profile manifest: the bundle list app-boot composes from, the
- * third-party dependency pins, and the record of which bundles this generator owns.
+ * dependency specs (own `file:` links and pinned third-party versions), and the
+ * record of which bundles this generator owns.
  * @param plan - the derived plan of one profile.
  * @returns {string} the file text, 2-space JSON with a trailing newline.
  */
 function renderProfile(plan) {
   const dependencies = {};
-  for (const { bundle, version } of plan.pinned) {
+  for (const { bundle, version } of plan.dependencies) {
     dependencies[bundle] = version;
   }
   const manifest = {
@@ -373,13 +392,20 @@ function writeAtomic(path, text) {
   mkdirSync(dirname(path), { recursive: true });
   // Keep the mode of the file being replaced: dsh writes profile manifests 0600.
   const mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined;
-  const temporary = path + '.tmp';
-  if (mode === undefined) {
-    writeFileSync(temporary, text);
-  } else {
-    writeFileSync(temporary, text, { mode });
+  // A per-run name in the target directory: concurrent writers must not share a
+  // temporary, and a rename inside one directory is what makes the swap atomic.
+  const temporary = path + '.' + String(process.pid) + '-' + randomUUID() + '.tmp';
+  try {
+    if (mode === undefined) {
+      writeFileSync(temporary, text);
+    } else {
+      writeFileSync(temporary, text, { mode });
+    }
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
   }
-  renameSync(temporary, path);
 }
 
 /**
@@ -425,7 +451,7 @@ function planInstalled(plan, installedPath) {
   for (const name of removed) {
     delete dependencies[name];
   }
-  for (const { bundle, version } of plan.pinned) {
+  for (const { bundle, version } of plan.dependencies) {
     dependencies[bundle] = version;
   }
   const next = {
@@ -499,9 +525,9 @@ for (const plan of plans) {
     '[bundled] ' + path.slice(repoRoot.length + 1) + ': ' +
       (changed ? 'wrote' : 'unchanged,') + ' ' +
       String(plan.bundles.length) + ' bundles' +
-      (plan.pinned.length === 0
+      (plan.dependencies.length === 0
         ? ''
-        : ', ' + String(plan.pinned.length) + ' pinned third-party dependencies'),
+        : ', ' + String(plan.dependencies.length) + ' dependencies'),
   );
 }
 

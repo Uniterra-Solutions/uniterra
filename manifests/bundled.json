@@ -28,14 +28,6 @@
       "profiles": ["uniterra", "uniterra-desktop"]
     },
     {
-      "id": "market-bridge",
-      "bundle": "uniterra-market-bridge",
-      "version": "0.0.0-workspace",
-      "origin": "own",
-      "order": 40,
-      "profiles": ["uniterra", "uniterra-desktop"]
-    },
-    {
       "id": "cli",
       "bundle": "uniterra-cli",
       "version": "0.0.0-workspace",
