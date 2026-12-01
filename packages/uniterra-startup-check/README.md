@@ -20,20 +20,29 @@ a reason that names the missing authority.
 
 ### Bundled members
 
-For the running profile, every manifest member must be composed, installed and a
-bundle:
+For the running profile, every manifest member must be composed, installed, a
+bundle, carrying every patch file it declares, and at the version its origin
+pins. All five hold for every origin:
 
 - **composed** — named in the profile's `dsh.profile.bundles`, which is what the
   host composes the profile from;
 - **installed** — resolvable from the installation anchor first and the profile
   directory second, the same order the host resolves a selected bundle in;
 - **a bundle** — its `package.json` declares `dsh.bundle.patch`;
+- **its patch files on disk** — every path `dsh.bundle.patch` names (one file, or
+  the ordered list the host also accepts) resolves inside the package. The
+  declaration alone is not proof: the launcher reads the file, and a package
+  whose declared patch file is gone cannot contribute its rows. A missing file
+  refuses the start naming the member and the file;
 - **at the pinned version** — for `origin: "third-party"` and
   `origin: "installation"` the installed `version` must equal the manifest's
-  `version`. An `origin: "own"` member pins the sentinel
-  `0.0.0-workspace`, so its own `package.json` carries the version and only
-  presence is compared (this is the generator's rule, stated in
-  `scripts/build-bundled.mjs`).
+  `version`. An `origin: "own"` member is compared with the version the
+  generated profile records for it in `uniterra.ownVersions`, which the
+  generator copies from that package's own `package.json`. A member the record
+  does not name is the **not-built** state — the generator leaves out an own
+  member this tree carries no package for — and such a member is also absent
+  from disk, so the presence check already refuses it. That is not a version
+  mismatch, and no mismatch is invented for it.
 
 One failure refuses the start. The refusal prints the check's own diagnostic —
 naming the check, the profile, the manifest and every failed member — and then
@@ -111,13 +120,14 @@ names every judgement the check did not make.
 
 | reason | meaning |
 | --- | --- |
-| `bundled-file-contents-not-checked` | A bundled file whose **content** changed is not judged. The PRD (§10) leaves that decision open; the check compares presence and the pinned version only, and says so in the record instead of guessing. |
+| `bundled-file-contents-not-checked` | A bundled file whose **content** changed is not judged. The PRD (§10) leaves that decision open; the check compares presence, the presence of the patch files the package declares, and the pinned version — never a byte — and says so in the record instead of guessing. A patch file that is *gone* is not this branch: it refuses the start. |
 | `range-unsupported: …` | A declared range outside the implemented forms (hyphen ranges, `!=`, wildcards inside a strict bound, protocol specifiers). Reported, never resolved either way. |
 | `workspace-protocol-outside-an-installation` | A `workspace:` dependency, which only an installation checkout can resolve. |
 | `requirement-not-a-string`, `engines-not-an-object`, `peerDependencies-not-an-object`, `dependencies-not-an-object` | A declaration the check cannot read as a range. |
 | `installed-package-missing`, `installed-package-unreadable`, `installed-package-unversioned` | A profile dependency the check cannot inspect. It is never disabled on missing data, and a recorded one stays disabled. |
 | `not-a-bundle` | A profile dependency that declares no `dsh.bundle.patch`; it contributes no plugins. |
 | `state-record-invalid` | The previous record cannot be read. The check does not adopt any plugin from it: nothing is re-enabled on a record it cannot trust, and a newly disabled plugin is still recorded. |
+| `own-versions-unreadable` | `uniterra.ownVersions` is not an object of version strings, so no `origin: "own"` member's version is compared. The condition is recorded rather than read as a mismatch: a version the profile cannot state is not a version that differs. |
 
 ## Known limits
 
@@ -139,9 +149,13 @@ names every judgement the check did not make.
   carried by the installation resolves to the installation copy, exactly as the
   host resolves a selected bundle. The inventory therefore follows the host, not
   the profile's `node_modules`.
-- **Own-member versions are not pinned.** The manifest carries
-  `0.0.0-workspace` for `origin: "own"`, so the check can only require that the
-  package is present and declares a version.
+- **Own-member versions follow the generated profile.** An `origin: "own"`
+  member's version is compared with `uniterra.ownVersions` in the running
+  profile's manifest, which the generator fills from the package's own
+  `package.json`; neither file is written by this check. A profile generated
+  before that record existed names no own member, and then only presence is
+  compared — the same position as the not-built state, and no mismatch is
+  invented.
 
 ## Files
 
@@ -152,7 +166,7 @@ names every judgement the check did not make.
 | `src/index.js` | The plugin: runs the check, prints a refusal, requests the exit. |
 | `src/startup-check.js` | The judgement and the one write. |
 | `src/manifest.js` | Reads `manifests/bundled.json` and locates it. |
-| `src/profile-manifest.js` | Reads and writes the profile manifest and its `uniterra.startupCheck` record. |
-| `src/packages.js` | Resolves a package directory and reads its `package.json`. |
+| `src/profile-manifest.js` | Reads and writes the profile manifest, its `uniterra.startupCheck` record and the generator's `uniterra.ownVersions`. |
+| `src/packages.js` | Resolves a package directory, reads its `package.json`, and reports the patch files its bundle declaration names. |
 | `src/compatibility.js` | Judges one plugin's declared requirements. |
 | `src/semver.js` | The supported version-range forms. |

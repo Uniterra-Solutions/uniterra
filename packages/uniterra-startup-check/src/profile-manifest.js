@@ -11,8 +11,9 @@
  * `dependencies` and leaves `dsh.profile.bundles`; enabling appends it back.
  *
  * The check's own record lives in `uniterra.startupCheck`, next to the
- * generator's `uniterra.bundled` field. app-boot reads neither, and the
- * generator preserves the sibling fields when it rewrites the manifest.
+ * generator's `uniterra.bundled` field and its `uniterra.ownVersions` record of
+ * the version each own member's package declared. app-boot reads none of them,
+ * and the generator preserves the sibling fields when it rewrites the manifest.
  */
 
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
@@ -23,6 +24,9 @@ const RECORD_SCHEMA_VERSION = 1
 
 /** Where the check's record lives, under the profile manifest's `uniterra` field. */
 const RECORD_FIELD = 'startupCheck'
+
+/** Where the generator records the version each own member's package declared. */
+const OWN_VERSIONS_FIELD = 'ownVersions'
 
 /**
  * One plugin row of the record, as the plugin manager presents it.
@@ -81,6 +85,15 @@ const RECORD_FIELD = 'startupCheck'
  * @typedef {{ kind: 'ok', record: StartupCheckRecord }
  *   | { kind: 'absent' }
  *   | { kind: 'invalid', detail: string }} RecordRead
+ */
+
+/**
+ * The generator's own-version record as read: the version each own member's
+ * package declared when the profile was generated (`ok`), no record at all
+ * (`absent`), or one that cannot be used (`invalid`, with the named reason).
+ * @typedef {{ kind: 'ok', versions: Record<string, string> }
+ *   | { kind: 'absent' }
+ *   | { kind: 'invalid', detail: string }} OwnVersionsRead
  */
 
 /**
@@ -189,6 +202,39 @@ function isUnsupportedEntry(value) {
     && typeof value.subject === 'string'
     && typeof value.reason === 'string'
     && typeof value.detail === 'string'
+}
+
+/**
+ * Read the generator's record of the own members' versions, without trusting its
+ * fields. A member the record does not name is the not-built state: the
+ * generator leaves an own member out when this tree carries no package for it,
+ * and such a member is also absent from disk, which the presence check already
+ * refuses. It is not read as a version mismatch here.
+ * @param manifest - the profile manifest.
+ * @returns the own-version read result.
+ */
+export function ownVersionsOf(manifest) {
+  const uniterra = manifest.uniterra
+  if (!isPlainObject(uniterra) || uniterra[OWN_VERSIONS_FIELD] === undefined) return { kind: 'absent' }
+  const declared = uniterra[OWN_VERSIONS_FIELD]
+  if (!isPlainObject(declared)) {
+    return {
+      kind: 'invalid',
+      detail: `uniterra.${OWN_VERSIONS_FIELD} must be a JSON object mapping an own member's bundle name to the version its package declared`,
+    }
+  }
+  /** @type {Record<string, string>} */
+  const versions = {}
+  for (const [bundle, version] of Object.entries(declared)) {
+    if (typeof version !== 'string' || version.trim() === '') {
+      return {
+        kind: 'invalid',
+        detail: `uniterra.${OWN_VERSIONS_FIELD}[${JSON.stringify(bundle)}] must be a non-empty version string, got ${JSON.stringify(version)}`,
+      }
+    }
+    versions[bundle] = version
+  }
+  return { kind: 'ok', versions }
 }
 
 /**

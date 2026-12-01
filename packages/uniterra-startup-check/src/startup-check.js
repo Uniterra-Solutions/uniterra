@@ -4,10 +4,11 @@
  *
  * Two decisions and nothing else:
  *
- * 1. Every bundled member of the running profile is composed, installed at the
- *    version the manifest pins, and is a bundle. A failure here refuses the
- *    start: the check reports it, never repairs it, never substitutes a
- *    version, and never writes the profile.
+ * 1. Every bundled member of the running profile is composed, present with every
+ *    patch file it declares, at the version its origin pins (the manifest's pin,
+ *    or for an own member the version the generated profile records), and is a
+ *    bundle. A failure here refuses the start: the check reports it, never
+ *    repairs it, never substitutes a version, and never writes the profile.
  * 2. Every user-installed plugin whose declared requirements the installation
  *    or a bundled member cannot meet is disabled the way the host expresses a
  *    disabled bundle — it stays in `dependencies` and leaves
@@ -16,15 +17,18 @@
  *    user's decision to keep it is not a condition for recovery.
  *
  * The check runs before the plugins it judges are loaded and never imports
- * them: presence, versions and declarations are read from `package.json` files.
+ * them: presence, versions and declarations are read from `package.json` files,
+ * and the patch files a bundle declares are checked for existence on disk.
  */
 
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { judgePlugin } from './compatibility.js'
 import { locateBundledManifest, readBundledManifest } from './manifest.js'
-import { bundlePatchOf, readPackageManifest, resolvePackageDir, versionOf } from './packages.js'
+import { bundlePatchFilesOf, bundlePatchOf, readPackageManifest, resolvePackageDir, versionOf } from './packages.js'
 import {
+  ownVersionsOf,
   readProfileManifest,
   recordOf,
   selectionOf,
@@ -179,6 +183,16 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
     }
   }
 
+  /**
+   * The version each own member's package declared when the profile was
+   * generated. The generator leaves an own member out when this tree carries no
+   * package for it, and that member is also absent from disk, which the
+   * presence check refuses: a name the record does not carry is the not-built
+   * state, never a version mismatch.
+   */
+  const ownVersionsRead = ownVersionsOf(profileManifest)
+  const ownVersions = ownVersionsRead.kind === 'ok' ? ownVersionsRead.versions : {}
+
   /** The two anchors the host itself resolves a selected bundle through: installation first, then the profile. */
   const anchors = [profile.installAnchor, join(profile.dir, 'package.json')]
   const expected = bundled.members
@@ -210,6 +224,14 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
       })
       continue
     }
+    const missingPatchFiles = bundlePatchFilesOf(read.manifest).filter(file => !existsSync(join(dir, file)))
+    if (missingPatchFiles.length > 0) {
+      failures.push({
+        reason: 'member-patch-missing',
+        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares dsh.bundle.patch ${missingPatchFiles.join(', ')}, but ${missingPatchFiles.length === 1 ? 'that file is' : 'those files are'} missing: the bundle cannot be composed without ${missingPatchFiles.length === 1 ? 'it' : 'them'}`,
+      })
+      continue
+    }
     const installedVersion = versionOf(read.manifest)
     if (installedVersion === undefined) {
       failures.push({
@@ -218,10 +240,15 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
       })
       continue
     }
-    if (member.origin !== 'own' && installedVersion !== member.version) {
+    const pinnedVersion = member.origin === 'own'
+      ? (Object.hasOwn(ownVersions, member.bundle) ? ownVersions[member.bundle] : undefined)
+      : member.version
+    if (pinnedVersion !== undefined && installedVersion !== pinnedVersion) {
       failures.push({
         reason: 'member-version-mismatch',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the bundled manifest pins ${member.version}`,
+        detail: member.origin === 'own'
+          ? `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the generated profile records ${pinnedVersion} for it in uniterra.ownVersions`
+          : `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the bundled manifest pins ${member.version}`,
       })
       continue
     }
@@ -284,8 +311,15 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
   const unsupported = [{
     subject: 'bundled-file-contents',
     reason: CONTENTS_NOT_CHECKED,
-    detail: 'a bundled file whose content changed is not judged: the PRD leaves that decision open, so only presence and the pinned version are compared',
+    detail: 'a bundled file whose content changed is not judged: the PRD leaves that decision open, so presence, the presence of the patch files the package declares, and the pinned version are compared, never a byte',
   }]
+  if (ownVersionsRead.kind === 'invalid') {
+    unsupported.push({
+      subject: 'uniterra.ownVersions',
+      reason: 'own-versions-unreadable',
+      detail: ownVersionsRead.detail,
+    })
+  }
   /** @type {import('./profile-manifest.js').PluginRow[]} */
   const plugins = members.map(member => ({
     name: member.bundle,

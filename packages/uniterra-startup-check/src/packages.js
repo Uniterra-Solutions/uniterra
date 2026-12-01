@@ -1,8 +1,9 @@
 /**
  * Reading installed packages from disk.
  *
- * Presence and version are read from `package.json` files; no package is
- * imported, required, or executed. Resolution mirrors the host's own bundle
+ * Presence and version are read from `package.json` files, and the patch files a
+ * bundle declares are checked for existence on disk; no package is imported,
+ * required, or executed. Resolution mirrors the host's own bundle
  * resolution: search the require paths of the installation anchor first, then
  * the profile directory, so an in-box bundle is always the copy the running
  * installation carries.
@@ -94,6 +95,28 @@ export function bundlePatchOf(manifest) {
   const declaration = bundle.bundle
   if (declaration === null || typeof declaration !== 'object' || Array.isArray(declaration)) return undefined
   return declaration.patch
+}
+
+/**
+ * The patch files a bundle declaration names, as written.
+ *
+ * The host accepts one path (`"patch": "./cordis.patch.yml"`) or an ordered list
+ * of paths (`"patch": ["./cordis.patch.yml", "./presets/ptc.patch.yml"]`), and
+ * resolves each one against the package directory
+ * (`@deepseek-ai/dsh-app-boot`'s `bundlePatchPaths`). A declaration that is
+ * neither a string nor a list of strings names no file this check could look
+ * for, so it yields an empty list; `bundlePatchOf` still reports the declaration
+ * itself, which is what separates "not a bundle" from "a bundle whose patch is
+ * unusable".
+ * @param manifest - a package manifest.
+ * @returns the package-relative patch paths, or undefined when the package declares no bundle.
+ */
+export function bundlePatchFilesOf(manifest) {
+  const patch = bundlePatchOf(manifest)
+  if (patch === undefined) return undefined
+  if (typeof patch === 'string') return [patch]
+  if (Array.isArray(patch) && patch.every(file => typeof file === 'string')) return [...patch]
+  return []
 }
 
 /**
