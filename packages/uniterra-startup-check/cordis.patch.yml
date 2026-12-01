@@ -1,0 +1,11 @@
+# The startup check is the second bundle layer of both profiles: it is applied
+# right after @deepseek-ai/dsh-base and before every other bundled layer, so its
+# row is inserted before the rows those layers contribute.
+#
+# The row mounts only in a profile launched by dsh: without a profileContext
+# there is no profile to judge, and the row is not mounted. The same guard is
+# what @deepseek-ai/dsh-base uses for its own profile-only rows.
+- insert:
+    - id: uniterra-startup-check
+      name: uniterra-startup-check
+      disabled: !!js "!ctx.get('profileContext')"
