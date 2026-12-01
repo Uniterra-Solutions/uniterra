@@ -8,6 +8,7 @@
 | Reviewers | 12 units in 12 disposable worktrees — `RT1` F1 · `RT2` F2 · `RT3` F3 · `RT4` F4 · `RT5` F5 · `RT6` F6 · `RT7` F7 · `RT8` bench (`T07`) · `RT9` `V08` · `RT10` `V09` · `RT11` `V10` · `RC1` the two `REQ-A-J` walks and PRD §5 — all test-construction except `RC1` (code reading). |
 | Functional verdict | **`fail`** — two confirmed counterexamples break a `REQ-F`: a failed desktop build is trusted by the next run and launched (`REQ-F-F6-2`), and six of the twelve bundled members are removable on the market's Installed tab (`REQ-F-F1-2`). |
 | Architectural verdict | **`pass with findings`** — the code obeys all five `REQ-A`s (`REQ-A-J-1` and `-J-2` both hold by walk) and each of the three C checks has gone red at least once, but **every one of the three can be handed a violation of exactly the shape its PRD clause names and still print PASS**. |
+| Remediation | Closed in `1f1d7b88` and the commit carrying this section. See **Closure** at the end: every finding is closed, decided, refuted or listed as still open. |
 
 **Read this first.** The structure is right and the instruments are weak, and in two places the weakness is not an instrument defect but a live product defect. The finding that decides the run is **R-F1**: a desktop build that fails *after* writing its artifacts is not invalidated, so the next `uniterra desktop` prints 「is present; launching it without a build」 and launches the failed build — `REQ-F-F6-2`'s 必須永不發生 arriving one run late, with the verb promising 「the next run builds again」. I reproduced that end to end. The second is **R-F2**: `profiles/uniterra/package.json` carries all six third-party bundled members as `dependencies`, which is precisely the state dshmarket's Installed tab renders as removable; `REQ-F-F1-2` forbids that, `A15` rewrote the neighbouring requirement to permit it, and the generator's own comment still says 「a bundled member must never be one」. Behind those: four flow models certify behaviour they cannot observe, and all three architectural checks are hand-passable. Everything below is reproduced by a command or pinned to a `file:line`; the untested cells are listed rather than smoothed over.
 
@@ -667,3 +668,56 @@ The third-party TUI bundle injects a `@deepseek-ai/dsh-host-webserver` row into 
 - **The `desktop` profile through the CLI**: the launcher reserves the name (`profile "desktop" is managed exclusively by the Electron application`), so no flow can boot it. `F6` judges it structurally only.
 - **`REQ-F-F2-1`'s market rendering**, `R-A6`'s web surface, and `R-RT2-4`'s duplicate-install reachability: named in Unproven with the experiment that would settle each.
 - **The vendored tree's authenticity against GitHub**: the audit trusts the ledger's SHA-256 by the task file's own instruction; a consistently doctored ledger would audit a different archive. Recorded by `RT9` as a design boundary, not a defect.
+
+## Closure
+
+The verdict above describes `2656cc2e`. The fix round that followed is `1f1d7b88` plus the commit carrying this section. Every finding is closed, decided, refuted or listed as still open — none is dropped silently.
+
+### Closed by a fix
+
+Verified on the merged tree: `F1` 16/16 cells · `F2` 14 passed 2 untested · `F3` 24/27 · `F4` 20/20 · `F5` 8/8 · `F6` 6/6 · `F7` 9/9 · all three C checks · the client test 2/2.
+
+| Finding | What changed | What shows it held |
+| --- | --- | --- |
+| `R-F1` | every build-failure branch in `desktop.js` deletes the record before returning, so `judgeBuildState` cannot answer `built: true` for a build that did not succeed | the torn-build sample now prints 「no completed desktop build is recorded …; building it from this checkout first」 and does not launch; `F6`'s `not-built/artifacts-gone/build-failed` row is green after and red on revert |
+| `R-F3` | the bench gains `launch: 'profile' | 'shell'`, which spawns `bin/uniterra`; `F5` adds D5–D8 for the shell and `k` rises to 2 because `launch` is a real factor | the review's own mutation — a bare `uniterra` handing over the desktop verb — now reddens `D5` with four discriminating problems, and the restored shell is green |
+| `R-F4` | `F1` asserts the manager's page model (`view.js`'s `rowOf`) **and** the record half; `rowOf`, not the record, decides `controls` | two separate red legs: record rows given `controls: ['remove']`, and `rowOf`'s bundled branch returning `['remove']` |
+| `R-F5` | the `origin === 'own'` skip is gone; `own-unpinned` machines and D13–D16 added; the false `U5`/`U8` reasons deleted | with the pre-`A14` exemption injected, exactly D13–D16 redden; F1 is 16/16 on the real product |
+| `R-F6` | `packages/uniterra-plugin-manager/client/client.test.mjs` — the assertion `A13` credited T04 with | red when a bundled row is given `['remove']`, green on the tree, no DOM library |
+| `R-F7` | `F5`'s D3/D4 expectation weakened to the terms true on both checkout halves; the held dimension is documented and `V06` owns the other half | the two-machine probe that exposed it is now inside what the row admits |
+| `R-F8` | the bench routes a remove through the plugin manager's own `decide()`/`removeBundle`, reporting `via` | `F7` asserts `via: 'manager'` **and** the three removal writes — red on a no-op `decide`, red on the bench fallback, because `via` alone was insufficient |
+| `R-F9` | the three false premises retired: own-version comparison (`F1`, `F3`), the bench's `keep` writes nothing (`F3`, `F7`), the sync leaves the package directory (`F3`) | each corrected reason now has the assertion it was excusing where the cell is observable |
+| `R-F10` | `F1`'s covering array takes `k` and verifies every required `k`-tuple; `F5` throws when a decision's declared `expect.kind` is not what its terms judge | raising `F1`'s `k` to 3 changes the array (8 → 14 rows) and `k = 4` throws; `F5` reddens on a one-literal `expect.kind` flip |
+| `R-F11` | rows re-derived from the PRD or recorded as implementation choices with a named source (`F1` U9–U11, `F2` U1–U3, `F3` U8, `F7` U9–U11) | no PRD sentence invented; `F4`'s `every-deviation-listed` became `concurrent-deviation-refused`, which the PRD does state |
+| `R-F12` | `F3`'s two reachable cells added (22 → 24 of 27) and the rest re-recorded as impossible by the shape, not by the instrument; `F6` gains the `artifacts-gone × build-failed` cross | `F3` reports 24/27 with the three named; the `F6` cross is `R-F1`'s row |
+| `R-F13` | `F4` re-recorded: 20/20, no red rows, the `A20` defect marked fixed, the seam re-pointed to `startup-check.js:230` | the recorded numbers equal what the run prints |
+| `R-F14` | `F1` PTEST is one row per cell (16), its `term`/`negated`/`held` are read by the judge, NTEST row 1 is a refusal; `F3`'s cross-machine `alsoHeld` claim removed; `F5`'s negation is a predicate, not an id | `F1` 16 rows for 16 cells; `F5` excludes 4 by predicate |
+| `R-F15` | `F1` `maxSamples` 12 over 8 machines, `F6` 12 over 10; a model that exceeds the ceiling throws | setting it to 6 makes `F1` exit 1 naming the shortfall |
+| `R-F16` | `F6`'s already-built rows assert the build entry's own line is absent | a silent rebuild reddens with the entry's line quoted |
+| `R-F17` | the deadline is passed into `bootProfile`; the compose pre-flight is bounded by the remaining budget | a hung compose now ends as `budget-exhausted` at 10 s, not as a result at 74 s |
+| `R-F18` | a remove of a plugin the machine does not carry reports `writes: []` and `nothing-to-remove` | probe returns the empty write list |
+| `R-F19` | an exit-0 launch is `outcome: 'exited'`, `failure: null` | the desktop samples report `exited`; `F6`'s judges and the README follow |
+| `R-F20` | `F2` and `F7` read `boots.at(-1).installed`; `F2` drops `keep: true` entirely | `F2`'s rows are identical before and after; `F7` keeps one named read because `uniterra.bundled` is genuinely absent from the result (see below) |
+| `R-A1` | `V10` resolves write destinations instead of matching text, expands detector names through import aliases, detects `getBuiltinModule`/`createRequire`, bans bench-internal imports, and requires the seven identities | the review's own `mkdirSync` + `dsh-profile.json` probe, the alias probe, the `getBuiltinModule` probe, the bench-lib probe and the `F5`-swap probe all redden |
+| `R-A2` | `V09` judges the inner command of `command`/`builtin`, parses `trap`, accepts both `--profile` spellings, validates the profile name against `profiles/`, requires the sync to precede every handover, and reads the declared `bin` | six probes redden; the delivered shell stays green |
+| `R-A3` | `V08` compares symlink targets, mode bits and `package.json` bytes, binds the study-file class to the measured 391 files, fails on `node_modules` presence, and counts the ledger's divergence table | the review's symlink retarget and five further probes all redden; the untouched tree is green with eight reads |
+| `R-A4` | the generator's comment states the rule it implements and warns against "fixing" the code to match the old sentence | comment-only diff, `node --check` green |
+| `R-A5` | `AGENTS.md` and `README.md` describe the delivered three layers | this file's own instructions reload from the corrected `AGENTS.md` |
+| `R-A7` | `packages/uniterra-cli/README.md` names `desktop`; the register and task files were reconciled in the same round | no `uniterra-desktop` left in the product docs or the register |
+
+### Closed by decision
+
+- **`R-F2`** — the owner ruled on 2026-12-01: keep the behaviour, rewrite the requirement. Recorded as `A23`. `REQ-F-F1-2` now states that our own and in-box members carry no control on any surface we own, and that a third-party member's removal on the market is not durable — the next start restores the declaration and refuses, naming the member and the rebuild route. The PRD's four contradictory sentences, §3's rows, `D3` and the invariant were reconciled to that one reading. The product is unchanged. The rejected alternative — strip the six from `dependencies` and let the installer place them — stays open in `A23`, with its cost.
+
+### Refuted
+
+- **`R-A6`** — the terminal profile does compose a `webServer` (the TUI bundle's `@deepseek-ai/dsh-host-webserver` row) beside the manager row, so the installed list is not desktop-only. See the finding.
+
+### Still open, and why
+
+- **The market's Installed tab still offers removal for the six third-party bundled members.** By `A23` this is the accepted behaviour, with restore-and-refuse as the guarantee. Its rendering remains unobservable here; the requirement no longer claims otherwise.
+- **`F3` U7, the on-disk package deletion.** `removeDroppedPackages` does `rmSync` (corrected from a false claim), but a sample's `removed` list is always empty because the manifest cannot change, so this stays a code-read row rather than an assertion.
+- **`F7`'s one remaining direct read.** `installed.bundles` is the selection, not the class splitter, and `uniterra.bundled` is genuinely absent from the bench result — so F7 keeps one `readProfileManifest`, named in its §2.1.
+- **`F5`'s U2/U7/U8.** A non-flag word that the launcher rewrites to a profile, the shell's own installer failure, and the exact `exec` argv. The bench's shell shim cannot express them; each is recorded with its reason.
+- **The presentation faces and the real build.** The popup's drawing, the real Electron build and window, the market's rendering, and `REQ-F-F4-1`'s content-changed branch (`PRD` §10) remain outside what any instrument here observes. The manager's `controls: []` rendering is the one of these now covered, by `client.test.mjs`.
+- **`R-RT2-4`, duplicate-install reachability.** Unproven; `dsh`'s own reconcile dedupes, so the state may be unreachable.

@@ -35,6 +35,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { BenchFault, limits, takeSample } from '../bench/index.mjs';
+import { viewOf } from '../../packages/uniterra-plugin-manager/src/view.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(here, '..', '..');
@@ -118,7 +119,7 @@ export const terms = Object.freeze([
   },
   {
     id: 'bundled-row-carries-no-control',
-    claim: '管理器讀到的每一列 bundled 都不帶任何控制（沒有 remove、沒有 switch-off 的欄位）。',
+    claim: '管理器讀到的每一列 bundled 都不帶任何控制：啟動檢查寫的紀錄列沒有 controls 欄位，而管理器從那份紀錄算出的頁面模型對 bundled 的每一列給出空的 controls。',
     surface: 'data',
     clause: 'PRD §3 三列 refuse:無入口；REQ-F-F1-2；F1 必須永不發生「介面上看到任何可用於移除或關閉 bundled 的入口」',
   },
@@ -773,13 +774,48 @@ function deviationMarkers(message) {
 }
 
 /**
+ * The page model the manager would draw for one boot.
+ *
+ * The manager decides `controls` in `packages/uniterra-plugin-manager/src/view.js`
+ * (`rowOf`): a bundled row is `controls: []`, a user-installed one `['remove']`.
+ * The startup check's record never carries a control field — it is not where the
+ * manager decides one — so the record half alone cannot be the product's decision;
+ * this builds the same model `index.js`'s `readView` builds, from the bench's own
+ * projection of the record, `boots[].installed.dependencies` (A18) and
+ * `boots[].answers`, and the declared member names the manifest gives the profile.
+ * @param boot - the boot the term's row judges.
+ * @param sample - the bench result, for the declared member names.
+ * @returns the page model, or its `unreadable` reason.
+ */
+function managerViewOf(boot, sample) {
+  const record = boot.manager;
+  if (record.kind !== 'record') {
+    return { status: 'unreadable', profile: sample.profile, detail: 'the boot left no manager record: ' + JSON.stringify(record.why ?? record.kind) };
+  }
+  const dependencies = boot.installed?.dependencies;
+  if (dependencies === null || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
+    return { status: 'unreadable', profile: sample.profile, detail: 'the boot result carries no usable dependencies: ' + JSON.stringify(dependencies) };
+  }
+  const answers = boot.answers;
+  if (answers === undefined) {
+    return { status: 'unreadable', profile: sample.profile, detail: 'the boot result carries no answer-file read' };
+  }
+  return viewOf({
+    profile: sample.profile,
+    record: { plugins: [...record.bundled, ...record.user], disabled: record.disabled },
+    bundled: sample.declared.map(member => member.bundle),
+    dependencies: { ...dependencies },
+    answers: answers.kind === 'ok' ? answers.entries : [],
+    warnings: answers.kind === 'unreadable' ? [{ reason: 'answers-unreadable', detail: answers.why }] : [],
+  });
+}
+
+/**
  * Whether one term is observed on the boot a generated row judges.
  *
  * The term definitions are the model's own claims; this is the reading that
  * makes a row's `term`, `held` and `negated` lists load-bearing instead of
- * decorative. `bundled-row-carries-no-control` is not read here: its assertion
- * is the one in `judgeBoot`, left as it is (the bench drops `controls` today;
- * the dispatcher wires that assertion).
+ * decorative.
  * @param termId - the term's id.
  * @param options - the row's boot, sample, operation and machine.
  * @returns whether the term is observed.
@@ -807,6 +843,20 @@ function termObserved(termId, { boot, sample, operation, machine }) {
       return versionsHold;
     case 'user-class-empty':
       return record.kind === 'record' && record.user.length === 0 && record.disabled.length === 0;
+    case 'bundled-row-carries-no-control': {
+      if (record.kind !== 'record') return false;
+      // Both halves are judged: the record rows the check wrote carry no control
+      // field (the bench now keeps `controls` when a row has one), and the page
+      // model the manager decides from that record gives every bundled row an
+      // empty `controls` — `view.js`'s `rowOf`, not the record, is where the
+      // product decides that.
+      const recordRowsCarryNone = [...record.bundled, ...record.user].every(row => row.controls === undefined);
+      const view = managerViewOf(boot, sample);
+      const viewRowsCarryNone = view.status === 'ok' &&
+        view.classes[0].rows.length === record.bundled.length &&
+        view.classes[0].rows.every(row => Array.isArray(row.controls) && row.controls.length === 0);
+      return recordRowsCarryNone && viewRowsCarryNone;
+    }
     case 'absent-member-refused':
       return failed && message.includes('(ds-bot) is missing');
     case 'unpinned-member-refused':
@@ -825,9 +875,6 @@ function termObserved(termId, { boot, sample, operation, machine }) {
       throw new Error('the model has no observation for term ' + JSON.stringify(termId));
   }
 }
-
-/** The terms whose assertion is not part of the generated-row honesty check. */
-const termsJudgedElsewhere = new Set(['bundled-row-carries-no-control']);
 
 /**
  * Judge one generated row against the sample: the decision's expectation (via
@@ -849,13 +896,11 @@ function judgeRow(row, sample, boot) {
     );
   }
   for (const termId of asserted) {
-    if (termsJudgedElsewhere.has(termId)) continue;
     if (!termObserved(termId, { boot, sample, operation: row.operation, machine: row.machine })) {
       problems.push('the row asserts ' + JSON.stringify(termId) + ' but the sample does not show it');
     }
   }
   for (const termId of row.negated) {
-    if (termsJudgedElsewhere.has(termId)) continue;
     if (termObserved(termId, { boot, sample, operation: row.operation, machine: row.machine })) {
       problems.push('the row negates ' + JSON.stringify(termId) + ' but the sample shows it');
     }

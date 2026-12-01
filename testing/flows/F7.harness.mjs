@@ -88,7 +88,7 @@ export const budget = Object.freeze({
 
 /** Where the model's data surface stops and the presentation surface begins (A13 row 2). */
 export const surfaces = Object.freeze({
-  data: 'the `uniterra.startupCheck` record the boot left (its two classes, each row, the disabled list) and the page model `view.js` computes from the profile manifest: the two classes, each row\'s class, state, reason and `controls`',
+  data: 'the `uniterra.startupCheck` record the boot left (its two classes, each row, the disabled list), the page model `view.js` computes from the profile manifest: the two classes, each row\'s class, state, reason and `controls`, and — for a removal — which code performed it (`action.via`) and the writes that route reported (`action.writes`)',
   presentation: 'the page `packages/uniterra-plugin-manager/client/client.js` draws: the two sections, the state labels, and which buttons a row\'s `controls` becomes. The bench renders no window, and the manager\'s page is a Web surface while the bench boots the terminal profile (A13 row 2)',
 });
 
@@ -253,15 +253,15 @@ export const terms = Object.freeze([
   },
   {
     id: 'removing-a-user-plugin-removes-it-from-the-user-class',
-    claim: '使用者移除自己裝的插件之後（boot C），該名稱不在任何一類、也不在紀錄與停用清單裡；我方那一類的名稱集合與狀態不變。',
+    claim: '使用者移除自己裝的插件之後（boot C），該名稱不在任何一類、也不在紀錄與停用清單裡；我方那一類的名稱集合與狀態不變；這次移除由管理器自己的 decide 執行（action.via 為 manager、三個寫入都由它回報），不是 bench 的替代實作。',
     surface: 'data',
-    clause: 'PRD §3「使用者移除自己裝的插件」→ apply，之後必須成立「該插件不再存在」；§4 F7 正常路徑「使用者對自己裝的執行移除 → 該插件消失」',
+    clause: 'PRD §3「使用者移除自己裝的插件」→ apply，之後必須成立「該插件不再存在」；§4 F7 正常路徑「使用者對自己裝的執行移除 → 該插件消失」；`REQ-F-F7-1` 的動作由管理器執行（R-F8）',
   },
   {
     id: 'removing-the-disabled-plugin-removes-it-and-its-disablement',
-    claim: '使用者移除被停用的插件之後（boot C），該名稱不在任何一類、不在紀錄，停用清單也空了；我方那一類不變。',
+    claim: '使用者移除被停用的插件之後（boot C），該名稱不在任何一類、不在紀錄，停用清單也空了；我方那一類不變；這次移除同樣由管理器自己的 decide 執行（action.via 為 manager、三個寫入都由它回報）。',
     surface: 'data',
-    clause: 'PRD §3「使用者對被停用插件選擇移除」→ apply，之後必須成立「該插件不再存在」；§8「被停用的標示並可處置」',
+    clause: 'PRD §3「使用者對被停用插件選擇移除」→ apply，之後必須成立「該插件不再存在」；§8「被停用的標示並可處置」；`REQ-F-F7-1` 的動作由管理器執行（R-F8）',
   },
 ]);
 
@@ -879,6 +879,27 @@ function judgeCellState(decision, observation, { bundledRows, userRows, first, l
 
   if (decision.action === 'remove-user') {
     require_(problems, last.phase === 'C', 'the removal is judged on boot ' + last.phase + ' instead of the boot after the action (C)');
+    // The removal must be the product's, not the bench's (R-F8): the bench calls
+    // the manager's own `decide()`, which owns the decision and reaches the
+    // host's `removeBundle` for the writes. `action.via` names which code ran;
+    // `action.writes` says the manager's route reached the host service that owns
+    // those three writes — a `decide` that answers `ok` without removing would be
+    // `via: 'manager'` with no write, and a manager that cannot be called would be
+    // `via: 'bench'`.
+    const removal = observation.action;
+    require_(problems, removal !== null && removal !== undefined, 'the remove sample carries no user action to judge the route of');
+    if (removal !== null && removal !== undefined) {
+      require_(
+        problems,
+        removal.via === 'manager',
+        'the removal was performed by ' + JSON.stringify(removal.via ?? null) +
+          ' instead of the plugin manager\'s own decide: the bench\'s fallback ran, so the product\'s remove route is not what this cell exercised',
+      );
+      const writes = Array.isArray(removal.writes) ? removal.writes : [];
+      for (const write of ['node_modules/' + removal.bundle, 'dependencies.' + removal.bundle, 'dsh.profile.bundles']) {
+        require_(problems, writes.includes(write), 'the manager\'s remove route did not report the ' + JSON.stringify(write) + ' write: ' + JSON.stringify(writes));
+      }
+    }
     require_(problems, userRows.length === 0, 'the removed plugin is still in the user class: ' + JSON.stringify(namesOf(userRows)));
     require_(problems, dialog === null, 'the page model still carries a dialog after the removal: ' + JSON.stringify(dialog));
     require_(problems, !bundledRows.some(row => row.name === userPlugin.name), 'the removed user plugin appears in the bundled class');
