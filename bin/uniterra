@@ -1,0 +1,77 @@
+#!/bin/sh
+#
+# uniterra — the terminal entry.
+#
+# Two words, one profile. `uniterra` boots the `uniterra` profile; `uniterra
+# desktop` boots the same profile and hands `desktop` to it as the first inner
+# argument — the launcher reads only its own flags and gives everything after
+# the first token it does not recognise to the booted tree, so the word reaches
+# the profile untouched. Any other first word goes to the launcher as it stands
+# (`uniterra plugin --profile uniterra add <package>` stays plugin management),
+# because the shell does not interpret what it does not own.
+#
+# Before the handover the installed bundle list is reconciled with
+# manifests/bundled.json: a bundle the manifest carries is in the profile, a
+# bundle the manifest no longer carries leaves it, and a bundle the user
+# installed stays. A sync that fails refuses the boot.
+#
+# The shell does nothing else: it does not look for a build output, judge build
+# state, or decide compatibility — the booted profile reports those.
+#
+# See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T01-shell.md.
+
+set -u
+
+profile=uniterra
+
+# The installation root: the directory above this script, with a symlink chain
+# followed so a `bin` link still finds the repository.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=${self%/*}/$target ;;
+  esac
+done
+root=$(cd -P "${self%/*}/.." 2>/dev/null && pwd -P)
+if [ -z "$root" ]; then
+  echo "uniterra: cannot locate the installation root of $self" >&2
+  exit 1
+fi
+
+# The Harness home whose profiles are synced and booted: $DSH_HOME when it
+# names one, else ~/.dsh. A blank value is unset, and a leading `~` is
+# expanded — the same resolution the launcher applies before it reads
+# $DSH_HOME/profiles/<name>.
+os_home=${HOME:?uniterra: HOME is not set}
+home=${DSH_HOME:-}
+case $home in
+  *[![:space:]]*) ;;
+  *) home=$os_home/.dsh ;;
+esac
+case $home in
+  \~) home=$os_home ;;
+  \~/*) home=$os_home/${home#\~/} ;;
+esac
+
+# The one sync: manifests/bundled.json decides which bundles are ours, the
+# installed profile's own record decides which of those the previous run
+# wrote, and everything else is the user's and is left alone. An absent home
+# has no profile to reconcile — the launcher creates it on first boot.
+if [ -d "$home" ]; then
+  status=0
+  node "$root/scripts/build-bundled.mjs" --sync --home "$home" || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "uniterra: bundled sync failed (exit $status); no profile was started" >&2
+    exit "$status"
+  fi
+fi
+
+# Hand over with exec so stdin, signals and the exit code belong directly to
+# the booted process.
+case ${1:-} in
+  desktop) exec dsh --profile "$profile" "$@" ;;
+  '') exec dsh --profile "$profile" ;;
+  *) exec dsh "$@" ;;
+esac
