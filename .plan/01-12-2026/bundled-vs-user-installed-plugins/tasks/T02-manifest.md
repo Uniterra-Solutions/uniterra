@@ -39,7 +39,7 @@
 - **Refusal**：清單不合法時生成中止、指名那一筆、不寫出任何檔案。
 - **Untouched**：`vendor/`、`packages/`、`bin/` 不在本任務範圍。
 - **刪除**：上一版（commit `3d5bf8e0`）生成的 `profiles/uniterra/cordis.patch.yml` 與 `profiles/uniterra-desktop/cordis.patch.yml` 由本版取代，刪除它們；這兩個檔案是本任務上一版的產物，不是別人的。
-- **J 的走查（`REQ-A-J-1`）**：報告要寫下——清單的權威如何被市場排除（`T06`）、啟動校驗（`T03`）與 build 寫入（本任務）三處各自引用，以及「下一個人加一個 bundled 時要在清單之外改哪一處」的答案必須是「不用改」。
+- **J 的走查（`REQ-A-J-1`）**：報告要寫下——清單的權威如何被啟動校驗（`T03`）、佈署器（`T09`）、管理器與 bench 各自引用（市場那一半已由 `A5`、`D15` 撤除），以及「下一個人加一個 bundled 時要在清單之外改哪一處」的答案必須是「不用改」。
 
 ## Report format
 

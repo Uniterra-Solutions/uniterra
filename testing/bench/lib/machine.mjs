@@ -20,9 +20,12 @@
  * plugin state; it is the user's answer to a disablement the boot produced.
  */
 
+import { lstatSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { answerFilePath, writeManagerAnswer } from './answers.mjs';
-import { installerPath } from './bundled-manifest.mjs';
+import { installerPath, repoRoot } from './bundled-manifest.mjs';
 import { fault } from './fault.mjs';
 import {
   profileDir,
@@ -34,7 +37,7 @@ import {
   writeDependencies,
   writeProfileManifest,
 } from './profile-manifest.mjs';
-import { placeMember, removeMember } from './placement.mjs';
+import { packagePath, placeMember, removeMember } from './placement.mjs';
 
 /** How much installer output one step keeps in the result. */
 const installerOutputLimit = 4000;
@@ -165,6 +168,114 @@ export function advanceMachine({ home, profile, advance }, steps) {
 }
 
 /**
+ * The plugin-state fields a removal writes, in the contract's spelling. This is
+ * the bench's report of what the action performed; whether a field changed is a
+ * property of the machine, and the action's `writes` names the removal, not a
+ * diff (the machine after it is what the next boot reads).
+ * @param bundle - the plugin the user removes.
+ * @returns the three write names.
+ */
+function removalWrites(bundle) {
+  return [
+    'node_modules/' + bundle,
+    'dependencies.' + bundle,
+    'dsh.profile.bundles',
+  ];
+}
+
+/**
+ * Take one user-installed plugin off the machine: its package, its dependency
+ * and its selection. This is what the host's own `pluginManager.removeBundle`
+ * does to a profile, and it is the fallback the bench performs when the plugin
+ * manager's own module cannot be imported.
+ * @param options - the profile and the plugin.
+ * @param options.dir - the profile directory.
+ * @param options.path - the profile manifest's absolute path.
+ * @param options.manifest - the profile manifest, as read before the removal.
+ * @param options.bundle - the plugin to remove.
+ */
+function removePluginFiles({ dir, path, manifest, bundle }) {
+  const dependencies = readDependencies(manifest);
+  const selected = selectedBundles(manifest);
+  removeMember(dir, bundle);
+  delete dependencies[bundle];
+  writeDependencies(manifest, dependencies);
+  selectBundles(manifest, selected.filter(name => name !== bundle));
+  writeProfileManifest(path, manifest);
+}
+
+/**
+ * The manager's own module (the one that decides a disposition), for the route
+ * that must be the product's, not the bench's.
+ */
+const managerIndexPath = join(repoRoot, 'packages', 'uniterra-plugin-manager', 'src', 'index.js');
+
+/**
+ * Perform the user's removal through the plugin manager's own disposition path.
+ *
+ * The manager's `decide()` owns the decision — whether the plugin exists, whether
+ * it is the user's to remove, and what "remove" means — and the host's
+ * `pluginManager.removeBundle` owns the writes. This supplies both: a narrow
+ * context exposing only `profileContext`, the capture of the service the plugin
+ * provides, and a `removeBundle` that performs the same three writes the host
+ * service performs on a benched machine. No page route is registered.
+ *
+ * When the plugin provides no `decide` service (a build of the manager without
+ * one), the caller falls back to doing the writes itself, exactly as
+ * `answers.mjs` falls back when the manager's write path is not importable.
+ * @param options - the machine, the plugin and the profile manifest.
+ * @param options.home - the absolute Harness home.
+ * @param options.profile - the profile name.
+ * @param options.path - the profile manifest's absolute path.
+ * @param options.manifest - the profile manifest, as read before the decision.
+ * @param options.bundle - the plugin the user removes.
+ * @returns {Promise<{ wired: boolean, why?: string, outcome?: object, writes: string[], called: boolean }>}
+ *   whether the manager's path could be called at all, its own answer, and the
+ *   writes its host service performed.
+ */
+async function removeWithManager({ home, profile, path, manifest, bundle }) {
+  let manager;
+  try {
+    manager = await import(pathToFileURL(managerIndexPath).href);
+  } catch (error) {
+    return {
+      wired: false,
+      why: 'the plugin manager\'s own module (' + managerIndexPath + ') cannot be imported: ' + String(error?.message ?? error),
+      writes: [],
+      called: false,
+    };
+  }
+  if (typeof manager.apply !== 'function') {
+    return { wired: false, why: 'the plugin manager module ' + managerIndexPath + ' exports no apply', writes: [], called: false };
+  }
+  const dir = profileDir(home, profile);
+  const performed = { writes: [], called: false };
+  let service;
+  const ctx = {
+    profileContext: { dir, name: profile },
+    provide: (id, provided) => {
+      if (id === 'uniterraPlugins') service = provided;
+    },
+    inject: () => {},
+    get: id => id === 'pluginManager'
+      ? {
+          removeBundle: async name => {
+            performed.called = true;
+            removePluginFiles({ dir, path, manifest, bundle: name });
+            performed.writes = removalWrites(name);
+          },
+        }
+      : undefined,
+  };
+  manager.apply(ctx);
+  if (service === undefined || typeof service.decide !== 'function') {
+    return { wired: false, why: 'the plugin manager offered no decide service to the bench', writes: performed.writes, called: performed.called };
+  }
+  const outcome = await service.decide(bundle, 'remove');
+  return { wired: true, outcome, writes: performed.writes, called: performed.called };
+}
+
+/**
  * Do what the user does with a disabled plugin: keep it, or remove it.
  *
  * Keeping is the user's answer to a disablement, and the product records that
@@ -181,18 +292,20 @@ export function advanceMachine({ home, profile, advance }, steps) {
  * manager refuses that `keep` with `not-disabled`, so this reports
  * `nothing-to-answer` and writes nothing.
  *
- * Removing is the user's own removal: the package leaves the machine and its
- * dependency and selection are dropped. The check's record is not touched; the
- * next boot rebuilds it, which is where the result of this action becomes
- * observable.
+ * Removing is the user's own removal: the plugin manager's own `decide()`
+ * performs it through the host's `removeBundle`, so the decision and the writes
+ * are the product's; when that module cannot be imported the bench does the same
+ * three writes itself and `action.via` says `bench`. A plugin that is neither a
+ * package on the machine nor a declared dependency has nothing to remove: this
+ * reports `writes: []` and `nothing-to-remove` instead of fabricating a removal.
  * @param options - the machine and the action.
  * @param options.home - the absolute Harness home.
  * @param options.profile - the profile name.
  * @param options.userAction - `{ bundle, do }`.
  * @param steps - the sample's step log to append to.
- * @returns {Promise<{ bundle: string, do: string, writes: string[], answer: null | object }>}
- *   the plugin-state writes the action performed (none for keep), and what it did
- *   to the manager's answer file.
+ * @returns {Promise<{ bundle: string, do: string, writes: string[], answer: null | object, via?: 'manager' | 'bench' }>}
+ *   the plugin-state writes the action performed (none for keep), what it did to
+ *   the manager's answer file, and — for `remove` — which code performed it.
  * @throws {import('./fault.mjs').BenchFault} when the answer cannot be recorded.
  */
 export async function performUserAction({ home, profile, userAction }, steps) {
@@ -203,18 +316,51 @@ export async function performUserAction({ home, profile, userAction }, steps) {
   }
   const manifest = readProfileManifest(path);
   const dependencies = readDependencies(manifest);
-  removeMember(dir, userAction.bundle);
-  delete dependencies[userAction.bundle];
-  writeDependencies(manifest, dependencies);
-  selectBundles(manifest, selectedBundles(manifest).filter(name => name !== userAction.bundle));
-  writeProfileManifest(path, manifest);
-  const writes = [
-    'node_modules/' + userAction.bundle,
-    'dependencies.' + userAction.bundle,
-    'dsh.profile.bundles',
-  ];
-  steps.push({ kind: 'user-action', detail: 'removed ' + userAction.bundle + ': ' + writes.join(', ') + '; the state record is left for the next boot to rebuild' });
-  return { bundle: userAction.bundle, do: 'remove', writes, answer: null };
+  const packageOnMachine = lstatSync(packagePath(dir, userAction.bundle), { throwIfNoEntry: false }) !== undefined;
+  const dependencyOnMachine = Object.prototype.hasOwnProperty.call(dependencies, userAction.bundle);
+  if (!packageOnMachine && !dependencyOnMachine) {
+    steps.push({
+      kind: 'user-action',
+      detail: 'could not remove ' + userAction.bundle + ': neither the package nor the dependency is on the machine, so there is nothing to remove and nothing is written',
+    });
+    return {
+      bundle: userAction.bundle,
+      do: 'remove',
+      writes: [],
+      answer: { file: path, kind: 'nothing-to-remove', reason: 'not-installed', via: 'bench' },
+      via: 'bench',
+    };
+  }
+  const manager = await removeWithManager({ home, profile, path, manifest, bundle: userAction.bundle });
+  if (!manager.wired) {
+    removePluginFiles({ dir, path, manifest, bundle: userAction.bundle });
+    const writes = removalWrites(userAction.bundle);
+    steps.push({
+      kind: 'user-action',
+      detail: 'removed ' + userAction.bundle + ': ' + writes.join(', ') + ' (the bench\'s fallback: ' + manager.why + '); the state record is left for the next boot to rebuild',
+    });
+    return { bundle: userAction.bundle, do: 'remove', writes, answer: null, via: 'bench' };
+  }
+  const outcome = manager.outcome ?? {};
+  if (outcome.status !== 'ok') {
+    const kind = outcome.status === 'refused' ? 'refused' : 'failed';
+    steps.push({
+      kind: 'user-action',
+      detail: 'the plugin manager did not remove ' + userAction.bundle + ': ' + kind + ' ' + String(outcome.reason ?? outcome.detail ?? 'without a reason'),
+    });
+    return {
+      bundle: userAction.bundle,
+      do: 'remove',
+      writes: manager.writes,
+      answer: { kind, ...(outcome.reason === undefined ? {} : { reason: outcome.reason }), ...(outcome.detail === undefined ? {} : { detail: outcome.detail }), via: 'manager' },
+      via: 'manager',
+    };
+  }
+  steps.push({
+    kind: 'user-action',
+    detail: 'removed ' + userAction.bundle + ': ' + manager.writes.join(', ') + ' (through the plugin manager\'s own decide); the state record is left for the next boot to rebuild',
+  });
+  return { bundle: userAction.bundle, do: 'remove', writes: manager.writes, answer: null, via: 'manager' };
 }
 
 /**

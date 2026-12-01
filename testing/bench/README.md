@@ -16,8 +16,8 @@ import { takeSample, BenchFault } from '../bench/index.mjs';
 
 const sample = await takeSample({ id: 'first-start' });
 const boot = sample.boots[0];
-// boot.outcome      'started' | 'failed'
-// boot.failure       null, or the application's own failure message
+// boot.outcome      'started' | 'exited' | 'failed'
+// boot.failure       null unless the launcher failed before the tree was ready; else the application's own failure message
 // boot.installed     the profile's dsh.profile.bundles, dependencies and uniterra.ownVersions, read after this boot
 // boot.answers       the plugin manager's answer file: which disablements the user has answered
 // boot.manager       the two classes and each plugin's disabled marking
@@ -36,6 +36,7 @@ A **single flat description** of one machine, never one of two fixed variants:
   "id": "conflicting-user-plugin-kept",
   "note": "why this sample exists",
   "profile": "uniterra",
+  "launch": "profile",
   "args": [],
   "set": {
     "absent": ["dsh-pet"],
@@ -49,6 +50,21 @@ A **single flat description** of one machine, never one of two fixed variants:
   "checkout": { "artifacts": "absent", "build": { "outcome": "ok", "produces": "artifacts" } }
 }
 ```
+
+### `launch` — how the application is started
+
+`profile` (the default) spawns the launcher itself: `dsh --profile <profile>
+--patch <the bench's readiness overlay> <args>`. `shell` spawns the terminal
+entry, `bin/uniterra <args>`, with `DSH_HOME` pointing at the scratch home — the
+same route a user takes, so the entry's own handover is what runs. The shell runs
+the installer before it hands over, so its boot gets the same window as any other
+boot; an installer or handover that exits non-zero is a normal `failed` boot with
+the shell's own message, not a bench fault. The readiness observer is added the
+same way in both modes: for `shell`, the bench puts one `dsh` shim on the boot's
+`PATH` that execs the real launcher with the overlay, then hands it the shell's
+call unchanged. A sample that asks for `shell` with a profile other than
+`uniterra` is a sample fault: the entry boots one profile. Nothing defaults to
+`shell`; `profile` is what every existing sample uses.
 
 ### `set` — the machine before the first boot
 
@@ -151,9 +167,19 @@ and `stderr` are what say which happened, never a guess here.
   state was produced by booting. A plugin the boot did not disable has no question
   to answer — the product's manager refuses that `keep` with `not-disabled` — so
   the result is `answer.kind: "nothing-to-answer"` and nothing is written.
-* `remove` — the user's own removal: the package leaves the machine and its
-  dependency and selection are dropped. The check's record is not touched; the
-  next boot rebuilds it, which is where this action becomes observable.
+* `remove` — the user's own removal, performed through the product's own
+  disposition path: the bench calls the plugin manager's `decide(bundle,
+  'remove')` (importing `packages/uniterra-plugin-manager/src/index.js`) with a
+  narrow context, and that decision drives the host `removeBundle` write on the
+  benched machine. `action.via` says `manager` when that happened; when the
+  module cannot be imported the bench performs the same three writes itself and
+  says `bench`. Either way `writes` names only what actually changed — a package
+  path, `dependencies.<name>`, `dsh.profile.bundles` — so a removal the product
+  did not perform reports none. A plugin that is neither a package on the machine
+  nor a declared dependency has nothing to remove: `writes` is `[]` and
+  `answer.kind` is `nothing-to-remove` with `reason: "not-installed"`. The check's
+  record is not touched; the next boot rebuilds it, which is where this action
+  becomes observable.
 
 The boot after the action (phase `C`) reads the answer file back: `boot.answers`
 says which disablements are answered, and `boot.manager.disabled[].disabledAt` is
@@ -168,7 +194,7 @@ bench fault, not a sample.
 
 | Field | Meaning |
 | --- | --- |
-| `sample`, `note`, `profile`, `args` | the description's identity and the inner arguments the booted application received |
+| `sample`, `note`, `profile`, `launch`, `args` | the description's identity, how the application was started (`profile` or `shell`), and the inner arguments the booted application received |
 | `declared` | the manifest's declared members for the profile (`id`, `bundle`, `version`, `origin`) — the authority the machine was built against, handed over so no flow parses the manifest a seventh time |
 | `budgetMs` | the whole-sample budget that was in force |
 | `machine` | the scratch root and home, and whether it was discarded |
@@ -176,7 +202,7 @@ bench fault, not a sample.
 | `sets` | what the machine held after each placement: per member `placedFrom`, `version`, `present`, `composed`, `removedFiles`, `declares`; plus the selected list |
 | `boots` | one entry per boot (below) |
 | `checkout` | the checkout the machine carries: its `root`, `buildEntry`, `vendoredRoot`, the `build` it was placed with, the artifacts it placed (`{ placed, files }`) and the `record` it placed (`{ of, file }`, or `null`) — or `null` when the sample placed none |
-| `action` | the user action performed: `{ bundle, do, writes, answer }`, or `null`. `writes` is the **plugin-state** writes (a package path, `dependencies.<name>`, `dsh.profile.bundles`), so `keep` writes none; `answer` is what the action did to the manager's answer file (`null` for `remove`) |
+| `action` | the user action performed: `{ bundle, do, writes, answer, via? }`, or `null`. `writes` is the **plugin-state** writes that actually changed (a package path, `dependencies.<name>`, `dsh.profile.bundles`), so `keep` writes none and a remove with nothing on the machine writes none; `answer` is what the action did to the manager's answer file (`null` for a completed `remove`, `nothing-to-remove` when there was nothing to take off); `via` is `manager` or `bench` for `remove`, naming which code performed it |
 
 One boot:
 
@@ -184,14 +210,14 @@ One boot:
 | --- | --- |
 | `phase` | `A` (first boot), `B` (after the advance), `C` (after the user action) |
 | `after` | what happened on the machine just before this boot |
-| `outcome` | `started` — the tree mounted and reached its ready state; `failed` — the launcher exited before that |
+| `outcome` | `started` — the tree mounted and reached its ready state; `exited` — the launcher exited zero without becoming ready (a verb that launches the application and ends the start with its code, e.g. `uniterra desktop`); `failed` — the launcher exited non-zero before that |
 | `ready`, `readyAfterMs`, `exitCode`, `signal`, `elapsedMs`, `terminatedBy` | the observable start |
 | `windowMs` | how long this boot was allowed to become observable |
 | `profileManifestChanged` | whether this boot wrote the profile manifest (the check writes it only when something changed) |
 | `installed` | the profile's declaration **after this boot**: `dsh.profile.bundles`, `dependencies`, and `uniterra.ownVersions` when the generator wrote one (below) |
 | `answers` | the plugin manager's answer file after this boot (below) |
 | `stdout`, `stderr` | the boot's output, as lines |
-| `failure` | `null` when started; else `{ message, lines }` — the application's own last diagnostic, with the launcher's `skipping profile bundle` notices left in `stderr` |
+| `failure` | `null` when started or exited; for `failed`, `{ message, lines }` — the application's own last diagnostic, with the launcher's `skipping profile bundle` notices left in `stderr` |
 | `manager` | the inventory the plugin manager reads (below) |
 | `desktopBuild` | what the machine's checkout left behind after this boot (below), or `null` when the sample placed none |
 | `dialog` | the announcement (below) |
@@ -352,14 +378,22 @@ The bench owns the start and the read-back, and it assumes nothing it cannot see
 The budget is written at the entry (`index.mjs`, `limits`): one sample may take
 180 s, one boot may take 45 s to become observable, a started application is left
 alone for 750 ms and gets 5 s to exit after `SIGTERM`. Exceeding any of them ends
-the sample; nothing is retried. A checkout's build entry runs inside the booted
-application, so it has no timer of its own: a build that outlives the boot's
-window makes the sample a `boot-not-observable` fault, never a result.
+the sample; nothing is retried. There is no second budget: the boot receives the
+sample's absolute deadline and both compose pre-flights (`--dump-config`, before
+the observation window) are bounded by the time remaining, so the compose timeout
+is derived from `limits` and never from a constant of its own. A compose that
+outlives the deadline, or a boot whose observation window was the remaining
+budget and is used up, throws `budget-exhausted` rather than returning a result.
+A checkout's build entry runs inside the booted application, so it has no timer of
+its own: a build that outlives the boot's window makes the sample a
+`boot-not-observable` fault, never a result.
 
 A sample that cannot be taken **throws** a `BenchFault` (the runner prints
-`benchFault` and exits 1) and prints no result. A boot that the application
-itself failed is a **result**: `outcome: "failed"` with `failure.message`. That is
-the distinction the contract requires, and it is visible in the exit status:
+`benchFault` and exits 1) and prints no result. A boot that ended without
+becoming ready is a **result**: `outcome: "exited"` when the launcher exited zero
+(a launch that ends the start, with `failure: null`), `outcome: "failed"` with
+`failure.message` when it exited non-zero. That is the distinction the contract
+requires, and it is visible in the exit status:
 
 | Runner exit | Meaning |
 | --- | --- |

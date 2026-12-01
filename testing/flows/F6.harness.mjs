@@ -88,23 +88,32 @@ if (k < 2) throw new Error('F6 models a conjunction of two classes (build state 
  * The harness budget, written here at the entry point and nowhere else.
  *
  * - `maxSamples` bounds how many machines this flow takes: the model needs one
- *   per machine class, nine in all (six cells; the `not-built` state is carried
- *   by four machines, one per judgement answer, so cell D2 is decided four ways).
+ *   per machine class, ten in all (six cells; the `not-built` state is carried
+ *   by four machines, one per judgement answer, so cell D2 is decided four ways,
+ *   and by the second build-failure machine, so D3 is decided twice). It is a
+ *   ceiling above the model's size, not an equality with it: a model that grows
+ *   must be seen as a budget to raise, never as cells that quietly go untested.
  * - `modelMachines` is the number the model itself needs, so a run that takes
  *   fewer is visible as a shortfall rather than as a smaller budget.
  * - `perSampleMs` is the bench's own per-sample budget, restated so a run of
  *   this flow cannot quietly exceed it.
- * - `flowBudgetMs` bounds the whole run of this flow. The nine machines take a
+ * - `flowBudgetMs` bounds the whole run of this flow. The ten machines take a
  *   few seconds each (two boots, a stand-in build and a stand-in launch); the cap
  *   is the guard, and a machine it leaves untaken is reported as skipped, never
  *   counted as a pass.
  */
 export const budget = Object.freeze({
-  maxSamples: 9,
-  modelMachines: 9,
+  maxSamples: 12,
+  modelMachines: 10,
   perSampleMs: limits.sampleBudgetMs,
   flowBudgetMs: 10 * 60 * 1000,
 });
+
+// A ceiling equal to the model's size would turn a growing model into silently
+// untested cells with a green exit; keep headroom above it.
+if (budget.maxSamples <= budget.modelMachines) {
+  throw new Error('the flow budget must leave room above the model: maxSamples ' + String(budget.maxSamples) + ' is not above modelMachines ' + String(budget.modelMachines));
+}
 
 /** Where the model's surfaces stop (A13). */
 export const surfaces = Object.freeze({
@@ -128,35 +137,35 @@ export const terms = Object.freeze([
     claim: '在沒有 checkout 的機器上，`desktop` 動詞拒絕：啟動失敗，動詞自己的句子說沒有任何可建置的 checkout。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
-    clause: 'PRD §3「使用者執行 `uniterra desktop`」列；§4 F6 拒絕路徑「建置失敗時不啟動，使用者看到失敗原因」的第一個前提（沒有原始碼可建）；`src/desktop.js:112–116`',
+    clause: 'PRD §3「使用者執行 `uniterra desktop`」列；§4 F6 拒絕路徑「建置失敗時不啟動，使用者看到失敗原因」的第一個前提（沒有原始碼可建）；`src/desktop.js:145–149`',
   },
   {
     id: 'refusal-says-why',
     claim: '拒絕的句子說出原因：它點名要找的建置入口（`scripts/build-vendored-dsh.mjs`）與它搜尋的起點（bundle 與 installation 的 anchor），不是一句泛用的失敗。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
-    clause: 'REQ-F-F6-2「並顯示失敗原因」；§8「建置失敗與原因」；`src/desktop.js:114`',
+    clause: 'REQ-F-F6-2「並顯示失敗原因」；§8「建置失敗與原因」；`src/desktop.js:147`',
   },
   {
     id: 'refusal-claims-no-window',
     claim: '動詞自己說「No desktop window was opened.」——產品的句子把「沒有視窗」講出來，而不是默默結束。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
-    clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；`src/desktop.js:114`、`131`、`136`',
+    clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；`src/desktop.js:147`、`165`、`170`',
   },
   {
     id: 'nothing-built',
     claim: '這次啟動沒有執行建置：stdout 沒有 `building it from this checkout first` 與 `running <entry>` 這兩行，所以建置入口一個都沒有被呼叫。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
-    clause: '§4 F6 正常路徑「若尚未建置則先…建置」的反面：沒有原始碼就沒有建置；`src/desktop.js:122–125`',
+    clause: '§4 F6 正常路徑「若尚未建置則先…建置」的反面：沒有原始碼就沒有建置；`src/desktop.js:155–158`',
   },
   {
     id: 'nothing-launched',
     claim: '這次啟動沒有執行啟動：stdout 沒有 `launching the desktop application` 這一行，所以啟動命令一個都沒有被呼叫。',
     surface: 'data',
     assertedOn: { machine: 'no-checkout/not-run', boot: 'A' },
-    clause: '§4 F6 必須永不發生；`src/desktop.js:146–148`',
+    clause: '§4 F6 必須永不發生；`src/desktop.js:180–182`',
   },
   {
     id: 'check-ran-before-the-verb',
@@ -170,77 +179,77 @@ export const terms = Object.freeze([
     claim: '紀錄在、產物在的機器上，動詞說「紀錄的建置在場」並直接啟動：stdout 有 `is present; launching it without a build` 與啟動行，沒有建置行，退出碼是應用程式的 0。',
     surface: 'data',
     assertedOn: { machine: 'built/not-run', boot: 'A' },
-    clause: 'REQ-F-F6-1 的邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:120–121`、`146–154`',
+    clause: 'REQ-F-F6-1 的邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:153–154`、`180–189`',
   },
   {
     id: 'build-runs-before-the-launch',
     claim: '未建置的機器上，動詞先建置再啟動：stdout 的 `building it from this checkout first` 與 `running <entry>` 都在 `launching the desktop application` 之前，且 `running` 點名的是這台機器 checkout 的建置入口。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-succeeded', boot: 'A' },
-    clause: 'REQ-F-F6-1「若尚未建置則先在本機建置，建置成功後才啟動桌面應用」；`src/desktop.js:122–125`、`146–148`',
+    clause: 'REQ-F-F6-1「若尚未建置則先在本機建置，建置成功後才啟動桌面應用」；`src/desktop.js:155–158`、`180–182`',
   },
   {
     id: 'build-records-the-completion',
     claim: '建置成功後，動詞在 `<home>/uniterra/desktop-build.json` 留下一筆完成紀錄（schema 1、`repository` 等於這台機器的 checkout），兩個啟動產物都在磁碟上——這是「完成」與「寫了一半」的分界。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-succeeded', boot: 'A' },
-    clause: 'REQ-F-F6-1 的「建置成功」＝入口回 0 且產物在（`src/desktop.js:134–143`）；紀錄的寫入與格式 `src/build-state.js:129–139`、`86–117`',
+    clause: 'REQ-F-F6-1 的「建置成功」＝入口回 0 且產物在（`src/desktop.js:168–177`）；紀錄的寫入與格式 `src/build-state.js:129–139`、`86–117`',
   },
   {
     id: 'recorded-build-is-trusted-on-the-next-run',
     claim: 'boot A 建置並寫下紀錄之後，同一台機器的 boot B 說紀錄的建置在場、不再建置就啟動——紀錄是給下一次執行讀的，而它真的被讀了。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-succeeded', boot: 'B' },
-    clause: '§4 F6 邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:118–121`；`src/build-state.js:148–159`',
+    clause: '§4 F6 邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:151–154`；`src/build-state.js:148–159`',
   },
   {
     id: 'build-failure-refuses',
     claim: '建置以非零退出結束時，動詞不啟動：失敗句點名建置入口與它的結束方式（`the desktop build failed (exit 1)`），並說沒有開視窗。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-failed', boot: 'A' },
-    clause: 'REQ-F-F6-2「建置失敗時不啟動，並顯示失敗原因」；§4 F6 拒絕路徑與必須永不發生；`src/desktop.js:130–133`',
+    clause: 'REQ-F-F6-2「建置失敗時不啟動，並顯示失敗原因」；§4 F6 拒絕路徑與必須永不發生；`src/desktop.js:164–167`',
   },
   {
     id: 'failure-is-not-recorded',
     claim: '失敗的建置不留下完成紀錄：boot A 之後 `<home>/uniterra/desktop-build.json` 仍不存在，所以下一次執行沒有東西可以誤認為已建置。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-failed', boot: 'A' },
-    clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；紀錄只在零退出且產物齊備後寫（`src/desktop.js:134–143`）、`src/build-state.js:5–10`',
+    clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；紀錄只在零退出且產物齊備後寫（`src/desktop.js:168–177`）、`src/build-state.js:5–10`',
   },
   {
     id: 'interruption-refuses',
     claim: '建置被訊號結束時，動詞同樣不啟動：失敗句說 `the desktop build failed (signal SIGKILL)`，並說沒有開視窗。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-interrupted', boot: 'A' },
-    clause: '§4 F6 邊界行為「建置中斷」＋ task Flow 的不變式；`src/desktop.js:53–56`、`130–133`',
+    clause: '§4 F6 邊界行為「建置中斷」＋ task Flow 的不變式；`src/desktop.js:54–57`、`164–167`',
   },
   {
     id: 'interrupted-build-leaves-no-record',
     claim: '中斷的建置留下兩個啟動產物，卻沒有完成紀錄：產物單獨不算「已建置」，所以下一次執行會重新建置。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-interrupted', boot: 'A' },
-    clause: '`src/build-state.js:5–10`（產物不能回答「已建置」，完成紀錄才分得出半成品）；`src/desktop.js:134–143`',
+    clause: '`src/build-state.js:5–10`（產物不能回答「已建置」，完成紀錄才分得出半成品）；`src/desktop.js:168–177`',
   },
   {
     id: 'next-run-builds-again',
     claim: '中斷之後的 boot B 重新建置：stdout 再次有 `building it from this checkout first` 與 `running <entry>`，沒有啟動行，紀錄仍然不在。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-interrupted', boot: 'B' },
-    clause: '§4 F6 邊界行為「建置中斷（下次執行重新建置）」；`src/desktop.js:122–133`',
+    clause: '§4 F6 邊界行為「建置中斷（下次執行重新建置）」；`src/desktop.js:155–167`',
   },
   {
     id: 'zero-exit-without-artifact-refuses',
     claim: '建置入口回 0 但沒有留下應用時，動詞不把它當成建置成功：它拒絕、點名缺少的產物（`the desktop build exited 0 but did not produce the desktop it should have`），不啟動、不寫紀錄。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-left-no-artifact', boot: 'A' },
-    clause: 'REQ-F-F6-1 的「建置成功」不是退出碼而是產物（`src/desktop.js:134–138`）；REQ-F-F6-2 的拒絕家族',
+    clause: 'REQ-F-F6-1 的「建置成功」不是退出碼而是產物（`src/desktop.js:168–172`）；REQ-F-F6-2 的拒絕家族',
   },
   {
     id: 'not-built-record-absent',
     claim: '沒有紀錄時動詞的判定句是「no completed desktop build is recorded at <recordPath>」，並在同一句說 `; building it from this checkout first`。',
     surface: 'data',
     assertedOn: { machine: 'not-built/build-succeeded', boot: 'A' },
-    clause: '「已建置」的第一個 not-built 答案：`src/build-state.js:150`；`src/desktop.js:123`',
+    clause: '「已建置」的第一個 not-built 答案：`src/build-state.js:150`；`src/desktop.js:156`',
   },
   {
     id: 'not-built-record-unreadable',
@@ -263,6 +272,13 @@ export const terms = Object.freeze([
     assertedOn: { machine: 'not-built/artifacts-gone/build-succeeded', boot: 'A' },
     clause: '「已建置」的第四個 not-built 答案：`src/build-state.js:155–158`',
   },
+  {
+    id: 'failed-build-leaves-nothing-trusted',
+    claim: '當這次建置以非零退出結束、而機器上本來就有一筆指這個 checkout 的完成紀錄時，下一次執行仍然重新建置、不啟動：boot B 的 stdout 有 `building it from this checkout first` 與 `running <entry>`，沒有 `launching the desktop application`，完成紀錄不在。',
+    surface: 'data',
+    assertedOn: { machine: 'not-built/artifacts-gone/build-failed', boot: 'B' },
+    clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；REQ-F-F6-2「建置失敗時不啟動」；`src/desktop.js:164–171`（失敗分支先作廢既有紀錄）、`src/build-state.js:148–159`',
+  },
 ]);
 
 /** The build-state classes: what the verb's two questions can answer before it builds. */
@@ -275,7 +291,7 @@ export const stateClasses = Object.freeze(['built', 'not-built', 'no-checkout'])
  * and a machine with no checkout cannot run one. `build-left-no-artifact` is the
  * verb's own class, separate from `build-succeeded`: the entry exited zero and
  * still did not produce the application, which the verb refuses
- * (`src/desktop.js:134–138`). Merging it into "succeeded" would make a zero exit
+ * (`src/desktop.js:168–172`). Merging it into "succeeded" would make a zero exit
  * look like a finished build, which is exactly what the verb does not do.
  */
 export const resultClasses = Object.freeze([
@@ -315,6 +331,11 @@ const checkouts = Object.freeze({
   'build-fails': Object.freeze({
     artifacts: 'absent',
     build: { outcome: 'exit', status: 1, produces: 'none' },
+  }),
+  'artifacts-gone-build-fails': Object.freeze({
+    artifacts: 'absent',
+    build: { outcome: 'exit', status: 1, produces: 'artifacts' },
+    record: { of: 'this-checkout' },
   }),
   'build-interrupted': Object.freeze({
     artifacts: 'absent',
@@ -438,6 +459,22 @@ export const machines = Object.freeze([
     },
   },
   {
+    id: 'not-built/artifacts-gone/build-failed',
+    decision: 'D3',
+    checkout: 'artifacts-gone-build-fails',
+    answer: null,
+    boots: 2,
+    terms: { A: ['build-failure-refuses', 'failure-is-not-recorded'], B: ['failed-build-leaves-nothing-trusted'] },
+    sample: {
+      id: 'f6-failed-build-over-a-record',
+      note:
+        'F6: a failed build on a machine that already carries a completed-build record of this checkout (R-F1). The record names this checkout while the artifacts are gone, so boot A judges the build missing and runs the stand-in entry, which writes the two artifacts and then exits 1. A build that did not finish must leave nothing trusted: boot A must delete the pre-existing record before it refuses, and boot B must build again and launch nothing, instead of reading "record + artifacts" as a finished build and opening the failed one. The twice-rebuilt machine is the torn-build case the one-line record invalidation closes.',
+      args: ['desktop'],
+      checkout: checkouts['artifacts-gone-build-fails'],
+      advance: { install: true },
+    },
+  },
+  {
     id: 'not-built/build-interrupted',
     decision: 'D4',
     checkout: 'build-interrupted',
@@ -513,7 +550,7 @@ export const judgementAnswers = Object.freeze([
     machine: 'not-built/build-succeeded',
     term: 'not-built-record-absent',
     marker: 'no completed desktop build is recorded at',
-    clause: '`src/build-state.js:150`；`src/desktop.js:123`',
+    clause: '`src/build-state.js:150`；`src/desktop.js:156`',
   },
   {
     id: 'record-unreadable',
@@ -559,42 +596,42 @@ export const decisions = Object.freeze([
     state: 'built',
     result: 'not-run',
     expect: { kind: 'launch', withBuild: false, exitCode: 0, nextRun: 'launch-without-build' },
-    clause: 'REQ-F-F6-1 的邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:118–121`',
+    clause: 'REQ-F-F6-1 的邊界行為「已建置過再次執行（不重建，直接啟動）」；`src/desktop.js:151–154`',
   },
   {
     id: 'D2',
     state: 'not-built',
     result: 'build-succeeded',
     expect: { kind: 'launch', withBuild: true, exitCode: 0, nextRun: 'launch-without-build' },
-    clause: 'REQ-F-F6-1「若尚未建置則先在本機建置，建置成功後才啟動桌面應用」；§4 F6 正常路徑；`src/desktop.js:122–143`',
+    clause: 'REQ-F-F6-1「若尚未建置則先在本機建置，建置成功後才啟動桌面應用」；§4 F6 正常路徑；`src/desktop.js:155–177`',
   },
   {
     id: 'D3',
     state: 'not-built',
     result: 'build-failed',
     expect: { kind: 'refuse', ending: 'exit', exitCode: 1, record: 'absent', nextRun: 'build-again' },
-    clause: 'REQ-F-F6-2「建置失敗時不啟動，並顯示失敗原因」；§4 F6 拒絕路徑與必須永不發生；`src/desktop.js:130–133`',
+    clause: 'REQ-F-F6-2「建置失敗時不啟動，並顯示失敗原因」；§4 F6 拒絕路徑與必須永不發生；`src/desktop.js:164–167`',
   },
   {
     id: 'D4',
     state: 'not-built',
     result: 'build-interrupted',
     expect: { kind: 'refuse', ending: 'signal', exitCode: 1, record: 'absent', nextRun: 'build-again' },
-    clause: '§4 F6 邊界行為「建置中斷（下次執行重新建置）」＋ task Flow 的不變式；`src/desktop.js:53–56`、`130–133`；`src/build-state.js:5–10`',
+    clause: '§4 F6 邊界行為「建置中斷（下次執行重新建置）」＋ task Flow 的不變式；`src/desktop.js:54–57`、`164–167`；`src/build-state.js:5–10`',
   },
   {
     id: 'D5',
     state: 'no-checkout',
     result: 'not-run',
     expect: { kind: 'refuse', ending: 'none', exitCode: 1, record: 'none', nextRun: null },
-    clause: '§4 F6 的正常路徑與拒絕路徑都要求「有原始碼可建」；`src/desktop.js:112–116`',
+    clause: '§4 F6 的正常路徑與拒絕路徑都要求「有原始碼可建」；`src/desktop.js:145–149`',
   },
   {
     id: 'D6',
     state: 'not-built',
     result: 'build-left-no-artifact',
     expect: { kind: 'refuse', ending: 'no-artifact', exitCode: 1, record: 'absent', nextRun: 'build-again' },
-    clause: 'REQ-F-F6-1 的「建置成功」是產物而不是退出碼；`src/desktop.js:134–138`；REQ-F-F6-2 的拒絕家族',
+    clause: 'REQ-F-F6-1 的「建置成功」是產物而不是退出碼；`src/desktop.js:168–172`；REQ-F-F6-2 的拒絕家族',
   },
 ]);
 
@@ -605,14 +642,14 @@ export const decisions = Object.freeze([
  *
  * This is also where the task file's flow is re-projected: it pairs 已建置 with
  * 建置成功／失敗／中斷, but a machine the verb judges built never runs a build
- * (`src/desktop.js:120–121`), so 已建置 ∧ 建置成功 is D1 — the recorded build
+ * (`src/desktop.js:153–154`), so 已建置 ∧ 建置成功 is D1 — the recorded build
  * stands — and 已建置 ∧ {建置失敗, 建置中斷, 建置產不出應用} do not exist.
  */
 export const unreachableCells = Object.freeze([
   {
     state: 'built',
     result: 'build-succeeded',
-    why: 'a built machine runs no build: the recorded build stands and the verb launches it without building (`src/desktop.js:120–121`). This is the task file\'s 已建置 ∧ 建置成功, read as D1.',
+    why: 'a built machine runs no build: the recorded build stands and the verb launches it without building (`src/desktop.js:153–154`). This is the task file\'s 已建置 ∧ 建置成功, read as D1.',
   },
   {
     state: 'built',
@@ -632,12 +669,12 @@ export const unreachableCells = Object.freeze([
   {
     state: 'not-built',
     result: 'not-run',
-    why: 'a not-built state always enters the build (`src/desktop.js:122–143`); there is no "not built and no attempt" state in the verb.',
+    why: 'a not-built state always enters the build (`src/desktop.js:155–177`); there is no "not built and no attempt" state in the verb.',
   },
   {
     state: 'no-checkout',
     result: 'build-succeeded',
-    why: 'the refusal precedes any build (`src/desktop.js:112–116`), so a machine with no checkout cannot have a build result.',
+    why: 'the refusal precedes any build (`src/desktop.js:145–149`), so a machine with no checkout cannot have a build result.',
   },
   {
     state: 'no-checkout',
@@ -680,7 +717,7 @@ export const closedCells = Object.freeze([
   {
     id: 'U3',
     cell: 'D3 未建置 × 建置失敗 → 無視窗且非零退出',
-    now: 'walked on `f6-build-fails` (boot A): the build entry exits 1, the verb refuses with its own sentence, writes no record, launches nothing; boot B builds again.',
+    now: 'walked on `f6-build-fails` (boot A): the build entry exits 1, the verb refuses with its own sentence, writes no record, launches nothing; boot B builds again. It is walked a second time on `f6-failed-build-over-a-record`, where the machine already carried a completion record of this checkout (R-F1): the refusal deletes that record, so boot B builds again instead of launching the artifacts the failed build wrote.',
   },
   {
     id: 'U4',
@@ -725,25 +762,25 @@ export const untestedBranches = Object.freeze([
     id: 'U9',
     branch: '建置入口起不來：`runOnTerminal` 的 `outcome.error` 非 undefined 的那一支',
     surface: 'data',
-    why: 'the verb spawns `process.execPath <entry>` (`src/desktop.js:125`), and a spawn of the running Node never fails on a machine where the bench wrote the entry; no sample field makes it unspawnable. The branch is `src/desktop.js:126–129`.',
+    why: 'the verb spawns `process.execPath <entry>` (`src/desktop.js:158`), and a spawn of the running Node never fails on a machine where the bench wrote the entry; no sample field makes it unspawnable. The branch is `src/desktop.js:159–162`.',
   },
   {
     id: 'U10',
     branch: '啟動命令起不來：`pnpm` 不在 PATH，或啟動器交來的套件管理器失敗的那一支',
     surface: 'data',
-    why: 'the launched command is `pnpm` from the machine\'s PATH (`launchCommand`, `src/desktop.js:95–99`), and a benched machine inherits the bench\'s PATH; no sample field removes it or supplies a failing package manager. The branch is `src/desktop.js:149–152`.',
+    why: 'the launched command is `pnpm` from the machine\'s PATH (`launchCommand`, `src/desktop.js:128–132`), and a benched machine inherits the bench\'s PATH; no sample field removes it or supplies a failing package manager. The branch is `src/desktop.js:183–186`.',
   },
   {
     id: 'U11',
     branch: '被啟動的應用非零退出：動詞轉述它的結束並回傳它的碼',
     surface: 'data',
-    why: 'the stand-in launch script always exits 0 (`testing/bench/lib/checkout.mjs`); no sample field sets the launch\'s ending. The branch is `src/desktop.js:153`. The exit code the flow observes on D1/D2 is the stand-in\'s 0.',
+    why: 'the stand-in launch script always exits 0 (`testing/bench/lib/checkout.mjs`); no sample field sets the launch\'s ending. The branch is `src/desktop.js:187`. The exit code the flow observes on D1/D2 is the stand-in\'s 0.',
   },
   {
     id: 'U12',
     branch: '完成紀錄寫不下去：`writeBuildRecord` 拋出時動詞仍啟動的那一支',
     surface: 'data',
-    why: 'it needs `<home>/uniterra/` to be unwritable after a successful build, which no sample field expresses. The branch is `src/desktop.js:139–143`; the code\'s own sentence says the next run will build again.',
+    why: 'it needs `<home>/uniterra/` to be unwritable after a successful build, which no sample field expresses. The branch is `src/desktop.js:173–177`; the code\'s own sentence says the next run will build again.',
   },
   {
     id: 'U13',
@@ -1045,10 +1082,17 @@ const runningPrefix = 'uniterra-cli: running ';
 /**
  * The verb's decision to build: the tail of the same sentence that names the
  * not-built answer (`<detail>; building it from this checkout first`,
- * `src/desktop.js:123`). It is a suffix, not a line of its own — the old model
+ * `src/desktop.js:156`). It is a suffix, not a line of its own — the old model
  * looked for it as a line prefix, which the product never prints.
  */
 const buildingLine = 'building it from this checkout first';
+
+/**
+ * The stand-in build entry's own line. It prints into the same stdout as the
+ * verb, so a run that silently rebuilds on an already-built machine is visible in
+ * the event, not only in the verb's self-report (R-F16).
+ */
+const buildEntryLine = 'uniterra-desktop-build:';
 
 /** The build's completion record as the bench read it after a boot, or null. */
 function recordOf(boot) {
@@ -1131,9 +1175,18 @@ export function judgeDecision(decision, boot, sample) {
     } else {
       if (buildAt !== -1) problems.push('the verb entered the build on a checkout it had already built');
       if (runningAt !== -1) problems.push('the verb spawned the build entry on a checkout it had already built');
+      if (stdoutSays(boot, buildEntryLine)) {
+        problems.push('the build entry ran although the record says the build is present: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith(buildEntryLine))));
+      }
     }
     for (const marker of ['the desktop build failed', 'the desktop build could not start', 'the desktop build exited 0 but did not produce', 'the desktop application could not start', 'the desktop application ended with']) {
       if (messageOf(boot).includes(marker)) problems.push('the launch was not reached cleanly, the verb says: ' + JSON.stringify(messageOf(boot)));
+    }
+    if (boot.outcome !== 'exited') {
+      problems.push('the launcher reports ' + JSON.stringify(boot.outcome) + ' after the launch; a verb that launches and exits 0 without the tree becoming ready is `exited`, not `failed`');
+    }
+    if (boot.failure !== null) {
+      problems.push('the launched boot carries a failure message, so the launch was reported as a failed start: ' + JSON.stringify(boot.failure.message));
     }
     if (boot.exitCode !== decision.expect.exitCode) {
       problems.push('the verb ended the start with ' + JSON.stringify(boot.exitCode) + ', not with the application\'s code ' + String(decision.expect.exitCode));
@@ -1188,6 +1241,11 @@ export function judgeNextRun(decision, boot, sample) {
     if (!stdoutSays(boot, launchLine)) problems.push('the next run never reached the launch');
     if (stdoutSays(boot, buildingLine)) problems.push('the next run built a checkout the record says is already built');
     if (stdoutSays(boot, runningPrefix)) problems.push('the next run spawned the build entry again');
+    if (stdoutSays(boot, buildEntryLine)) {
+      problems.push('the build entry ran on the next run although the record says the build is present: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith(buildEntryLine))));
+    }
+    if (boot.outcome !== 'exited') problems.push('the next run reports ' + JSON.stringify(boot.outcome) + ' after the launch, not the `exited` a launch-and-exit start is');
+    if (boot.failure !== null) problems.push('the next run reports the launch as a failed start: ' + JSON.stringify(boot.failure.message));
     if (boot.exitCode !== 0) problems.push('the next run ended with ' + JSON.stringify(boot.exitCode) + ', not with the launched application\'s code 0');
     if (!recordNamesThisCheckout(boot)) problems.push('the next run\'s completed-build record does not name this checkout: ' + JSON.stringify(recordOf(boot)));
     return problems;
@@ -1268,7 +1326,12 @@ const termJudges = Object.freeze({
     }
     if (stdoutSays(boot, buildingLine)) problems.push('the verb entered the build although the record says the build is present');
     if (stdoutSays(boot, runningPrefix)) problems.push('the verb spawned the build entry although the record says the build is present');
+    if (stdoutSays(boot, buildEntryLine)) {
+      problems.push('the build entry ran although the record says the build is present: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith(buildEntryLine))));
+    }
     if (!stdoutSays(boot, launchLine)) problems.push('the verb did not reach the launch');
+    if (boot.outcome !== 'exited') problems.push('the launched boot reports ' + JSON.stringify(boot.outcome) + ' instead of the `exited` a launch-and-exit start is');
+    if (boot.failure !== null) problems.push('the launched boot carries a failure message: ' + JSON.stringify(boot.failure.message));
     if (boot.exitCode !== 0) problems.push('the verb ended the start with ' + JSON.stringify(boot.exitCode) + ' instead of the launched application\'s code 0');
     return problems;
   },
@@ -1304,7 +1367,12 @@ const termJudges = Object.freeze({
       problems.push('the next run does not say the recorded build is present and is launched without a build: ' + JSON.stringify(boot.stdout));
     }
     if (stdoutSays(boot, buildingLine) || stdoutSays(boot, runningPrefix)) problems.push('the next run built again instead of using the record');
+    if (stdoutSays(boot, buildEntryLine)) {
+      problems.push('the build entry ran on the next run although the record says the build is present: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith(buildEntryLine))));
+    }
     if (!stdoutSays(boot, launchLine)) problems.push('the next run did not reach the launch');
+    if (boot.outcome !== 'exited') problems.push('the next run reports ' + JSON.stringify(boot.outcome) + ' rather than the `exited` a launch-and-exit start is');
+    if (boot.failure !== null) problems.push('the next run carries a failure message: ' + JSON.stringify(boot.failure.message));
     if (boot.exitCode !== 0) problems.push('the next run ended with ' + JSON.stringify(boot.exitCode) + ' instead of the launched application\'s code 0');
     return problems;
   },
@@ -1369,6 +1437,15 @@ const termJudges = Object.freeze({
   'not-built-artifacts-gone': boot => {
     const at = boot.stdout.findIndex(line => line.includes('is no longer on disk; missing ') && line.includes('; building it from this checkout first'));
     return at === -1 ? ['no line both names the missing artifacts and says the verb is building: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:')))] : [];
+  },
+  'failed-build-leaves-nothing-trusted': boot => {
+    const problems = [];
+    if (!stdoutSays(boot, buildingLine)) problems.push('the run after a failed build did not build again: no ' + JSON.stringify(buildingLine) + ' line');
+    if (!stdoutSays(boot, runningPrefix)) problems.push('the run after a failed build did not spawn the build entry again');
+    if (stdoutSays(boot, launchLine)) problems.push('the run after a failed build launched what the failed build left behind (stdout: ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra-cli:'))) + ')');
+    const record = recordOf(boot);
+    if (record === null || record.kind !== 'absent') problems.push('a run after a failed build found a completed-build record to trust: ' + JSON.stringify(record));
+    return problems;
   },
 });
 

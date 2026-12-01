@@ -6,7 +6,7 @@
 | Class | `construction` |
 | Requirement | `REQ-F-F4-1` |
 | Depends on | `T02` |
-| Seam | `packages/uniterra-startup-check/src/index.ts` |
+| Seam | `packages/uniterra-startup-check/src/index.js` |
 | Owned files | `packages/uniterra-startup-check/**` |
 | REQs | `REQ-F-F3-3`, `REQ-F-F3-5`, `REQ-F-F4-1`, `REQ-F-F4-2`, `REQ-A-J-2` |
 | Plan | `.plan/01-12-2026/bundled-vs-user-installed-plugins/` |
@@ -21,7 +21,7 @@
 ## Construction
 
 - **Purpose**：應用啟動前有一道判定。bundled 不齊備或版本不符 → 啟動失敗，不修復、不降級。使用者自裝的插件與本體或任一 bundled 的宣告依賴衝突 → 被暫時停用並記錄；只有在它的依賴再次相容後才恢復。
-- **Seam**：`packages/uniterra-startup-check/src/index.ts` — 本任務建立的校驗入口，掛在啟動流程的最前面。
+- **Seam**：`packages/uniterra-startup-check/src/index.js` — 本任務建立的校驗入口，掛在啟動流程的最前面。
 - **Flow it feeds**：F3（停用與恢復）、F4（啟動失敗）。
 - **Files owned**：
   - `packages/uniterra-startup-check/**` — 插件本體、它的設定與宣告。

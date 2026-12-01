@@ -54,7 +54,7 @@ export const k = 3;
  * The harness budget, written here at the entry point and nowhere else.
  *
  * - `maxSamples` bounds how many machines this flow takes; the model needs at
- *   most 24 unique machines (21 NTEST cells, the fully positive PTEST cell, the
+ *   most 26 unique machines (23 NTEST cells, the fully positive PTEST cell, the
  *   recovery cell and the two-plugin cell).
  * - `perSampleMs` is the bench's own per-sample budget, restated so a run of
  *   this flow cannot quietly exceed it.
@@ -68,8 +68,8 @@ export const budget = Object.freeze({
 
 /** Where the model's data surface stops and the presentation surface begins (A13). */
 export const surfaces = Object.freeze({
-  data: 'the boot result, the `uniterra.startupCheck` record the boot left (the manager inventory) and the check\'s stderr diagnostic (`dialog.owed` / `dialog.named`)',
-  presentation: 'the popup the manager draws, the controls it renders and the answer it writes; the bench renders no window and reads no answer file (A13 rows 1-2)',
+  data: 'the boot result, the `uniterra.startupCheck` record the boot left (the manager inventory), the check\'s stderr diagnostic (`dialog.owed` / `dialog.named`) and the plugin manager\'s answer file (which disablements the user answered)',
+  presentation: 'the popup the manager draws and the controls it renders; the bench renders no window (A13 row 1) and does not draw the manager\'s page',
 });
 
 /** The plugin the flow installs, and the second one for the multi-disable cell. */
@@ -194,11 +194,10 @@ function declarationsFor(phase, shape, pluginClass) {
 export const terms = Object.freeze([
   {
     id: 'updated-set-equals-manifest',
-    claim: '更新到第二個集合之後（boot B），管理器讀到的 bundled 名稱集合恰好等於清單為該 profile 宣告的成員，且每一列 enabled；非 own 成員的版本等於清單釘住的版本。',
+    claim: '更新到第二個集合之後（boot B），管理器讀到的 bundled 名稱集合恰好等於清單為該 profile 宣告的成員，且每一列 enabled；每個成員的版本等於清單釘住的版本（own 成員另等於 profile 的 `uniterra.ownVersions`）。',
     surface: 'data',
     clause: 'REQ-F-F3-1；PRD §3「使用者更新到新版本」之後必須成立「bundled 換成新清單的內容」',
     cell: { shape: 'restored-set', plugin: 'compatible', disposition: 'undecided' },
-    alsoHeld: ['user-plugin-survives-update'],
   },
   {
     id: 'user-plugin-survives-update',
@@ -206,7 +205,6 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'REQ-F-F3-2；PRD §3 不變式第三條；F3 必須永不發生「user installed 被自動移除」',
     cell: { shape: 'restored-set', plugin: 'compatible', disposition: 'undecided' },
-    alsoHeld: ['updated-set-equals-manifest'],
   },
   {
     id: 'newly-incompatible-disabled-before-ready',
@@ -214,7 +212,6 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'REQ-F-F3-3；PRD §3「校驗判定某個 user installed 不相容」',
     cell: { shape: 'flipped-requirements', plugin: 'body-conflict', disposition: 'undecided' },
-    alsoHeld: ['dialog-names-what-this-boot-disabled'],
   },
   {
     id: 'dialog-names-what-this-boot-disabled',
@@ -222,15 +219,13 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'REQ-F-F3-4（資料面）；PRD §4 F3 正常路徑「彈窗點名被停用者」；A13 第一列',
     cell: { shape: 'flipped-requirements', plugin: 'body-conflict', disposition: 'undecided' },
-    alsoHeld: ['newly-incompatible-disabled-before-ready'],
   },
   {
     id: 'keep-holds-disabled',
-    claim: '使用者保留一個被停用的插件之後（boot C），它仍然是 D：不因保留而恢復；保留不寫入任何插件狀態。',
+    claim: '使用者保留一個被停用的插件之後（boot C），它仍然是 D：不因保留而恢復，也不因保留被移除；管理器的答案檔記下這次停用（名為該插件的條目，`disabledAt` 等於 boot C 記錄的停用戳記），插件狀態本身不被保留改寫。',
     surface: 'data',
-    clause: 'REQ-F-F3-5；PRD §3「使用者對被停用插件選擇保留」列「它維持停用，直到依賴再次相容」',
+    clause: 'REQ-F-F3-5；PRD §3「使用者對被停用插件選擇保留」列「它維持停用，直到依賴再次相容」；答案檔的寫入由管理器的 `writeAnswer` 承載（A18）',
     cell: { shape: 'flipped-requirements', plugin: 'body-conflict', disposition: 'keep' },
-    alsoHeld: ['no-auto-removal'],
   },
   {
     id: 'remove-is-read-back',
@@ -238,15 +233,13 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'PRD §3「使用者對被停用插件選擇移除」；F3 正常路徑「使用者逐個決定移除或保留」',
     cell: { shape: 'flipped-requirements', plugin: 'body-conflict', disposition: 'remove' },
-    alsoHeld: [],
   },
   {
     id: 'compatible-keep-writes-nothing',
-    claim: '一個依賴相容、本來就沒有被停用的插件，使用者選擇保留之後（boot C）仍然 enabled：保留不製造停用、不改變 bundled 集合。這是任務要求的「依賴相容但使用者選擇保留」格。',
+    claim: '一個依賴相容、本來就沒有被停用的插件，使用者對它按保留時（boot C），管理器的 keep 回報 `not-disabled`、不寫答案檔，插件仍 enabled。PRD §3 的保留列以「該插件處於暫時停用」為前置，故這一格不是 PRD 陳述的行為，而是任務 V03 步驟 3 指定取樣的實作選擇（§6 U8）。',
     surface: 'data',
-    clause: 'REQ-F-F3-5 的否定面；任務 V03 步驟 3 指定的 NTEST 格',
+    clause: '實作選擇，不是 PRD 需求（§6 U8）；任務 V03 步驟 3 指定的 NTEST 格；PRD §3 保留列的前置條件',
     cell: { shape: 'same-set', plugin: 'compatible', disposition: 'keep' },
-    alsoHeld: [],
   },
   {
     id: 'requirements-met-reenables',
@@ -254,7 +247,6 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'REQ-F-F3-5；PRD §3「依賴再次相容」；狀態轉移 D → E',
     cell: { shape: 'recovered-requirements', plugin: 'compatible', disposition: 'keep' },
-    alsoHeld: [],
   },
   {
     id: 'dialog-names-each-disabled',
@@ -270,15 +262,13 @@ export const terms = Object.freeze([
         { name: secondPlugin.name, version: secondPlugin.version, class: 'bundled-conflict' },
       ],
     },
-    alsoHeld: [],
   },
   {
     id: 'bundled-set-and-pins-hold',
-    claim: '一個沒有偏差的更新（boot A → 安裝階段 → boot B），兩個 boot 的 bundled 集合都等於清單、每一列 enabled、非 own 版本被釘住。',
+    claim: '一個沒有偏差的更新（boot A → 安裝階段 → boot B），兩個 boot 的 bundled 集合都等於清單、每一列 enabled、每個成員的版本被釘住（own 成員另等於 profile 的 `uniterra.ownVersions`）。',
     surface: 'data',
-    clause: 'REQ-F-F3-1 的對照面；PRD §3 不變式「每一次啟動 bundled 集合與版本等於我方清單」；F3 必須永不發生「bundled 被更新到清單以外的版本」',
+    clause: 'REQ-F-F3-1 的對照面；PRD §3 不變式「每一次啟動 bundled 集合與版本等於我方清單」；F3 必須永不發生「bundled 被更新到清單以外的版本」；A14 之後 own 成員也由 profile 的 `uniterra.ownVersions` 釘住',
     cell: { shape: 'same-set', plugin: 'compatible', disposition: 'undecided' },
-    alsoHeld: [],
   },
   {
     id: 'no-auto-removal',
@@ -286,7 +276,6 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'REQ-F-F3-2；PRD §4 F3 必須永不發生「user installed 被自動移除」；狀態轉移 X1',
     cell: { shape: 'same-set', plugin: 'body-conflict', disposition: 'keep' },
-    alsoHeld: ['keep-holds-disabled'],
   },
   {
     id: 'no-silent-disable',
@@ -294,14 +283,14 @@ export const terms = Object.freeze([
     surface: 'data',
     clause: 'PRD §4 F3 必須永不發生「使用者未被告知就被停用」；REQ-F-F3-3、REQ-F-F3-4；狀態轉移 X3',
     cell: { shape: 'flipped-requirements', plugin: 'bundled-conflict', disposition: 'undecided' },
-    alsoHeld: [],
   },
 ]);
 
 /**
- * The cells this model declares but cannot decide, each with its reason. They
- * are reported on every run: a run that skipped them silently would read as a
- * pass over the presentation face of three requirements.
+ * The cells this model declares but cannot decide (or, for U8, samples without a
+ * PRD requirement to decide them), each with its reason. They are reported on
+ * every run: a run that skipped them silently would read as a pass over the
+ * presentation face of three requirements.
  */
 export const untestedCells = Object.freeze([
   {
@@ -318,15 +307,15 @@ export const untestedCells = Object.freeze([
   },
   {
     id: 'U3',
-    cell: '「保留後不再問」對「未決定下次再問」的區分（REQ-F-F3-5 與 F3 邊界行為）',
+    cell: '「保留後不再問」的讀取面：管理器下一次渲染時如何用答案檔（REQ-F-F3-5 與 F3 邊界行為的呈現）',
     surface: 'data',
-    why: 'the bench\'s `keep` writes nothing (testing/bench/lib/machine.mjs:179-181), while the product\'s keep writes the answer to `uniterra-plugin-manager.json` (packages/uniterra-plugin-manager/src/decisions.js). `dialog.owed` means "this boot disabled it", not "it is unanswered"; the bench does not read the answer file, so keep and undecided are the same shape here. Only the plugin state (still disabled) is judged.',
+    why: 'the answer itself is now sampled: the bench\'s `keep` records it through the plugin manager\'s own `writeAnswer` and reads the file back after every boot (`testing/bench/lib/machine.mjs` `keepUserPlugin`, `testing/bench/lib/answers.mjs` `writeManagerAnswer`; A18 / `b905a9eb`). This flow judges that boot C\'s answer file holds the entry keyed by boot C\'s `disabledAt` and that the plugin is still disabled. What is still not sampled is the manager\'s next read: whether it suppresses the question when it draws the popup again (T04\'s read face), not the answer file.',
   },
   {
     id: 'U4',
     cell: '管理器的 POST /uniterra/plugin-manager/disposition 路徑（keep 的答案檔、remove 的 host `pluginManager.removeBundle`）',
     surface: 'data',
-    why: '`userAction` is the bench performing the machine change itself (testing/bench/lib/machine.mjs), not calling the product\'s route; `action.writes` is the bench\'s write list, not T04\'s `writeAnswer` / `removeBundle`. The flow judges what the machine looks like after the disposition, not how the product performs it.',
+    why: '`userAction` is the bench performing the machine change itself (testing/bench/lib/machine.mjs), not calling the product\'s route; `action.writes` is the bench\'s write list, not `pluginManager.removeBundle`. For keep the bench does call the manager\'s own `writeAnswer` (A18), but the HTTP route that would call it is still not exercised. The flow judges what the machine looks like after the disposition, not how T04 performs it.',
   },
   {
     id: 'U5',
@@ -344,13 +333,13 @@ export const untestedCells = Object.freeze([
     id: 'U7',
     cell: '「清單不再列的成員真的從磁碟刪除」',
     surface: 'data',
-    why: 'the manifest cannot change (U2), and the update path\'s sync drops a removed member from `dependencies` and `dsh.profile.bundles` but never removes its package directory (`scripts/build-bundled.mjs:449-471`, `scripts/install-uniterra.mjs:522-540`). Recorded as a code-read finding in F3.md §7 D1, not as a green cell.',
+    why: 'the deletion exists: `removeDroppedPackages` `rmSync`s every dropped member\'s package directory before the profile manifest is rewritten (`scripts/build-bundled.mjs:664-683`, called at `:773`; `49b8a0bb`), so D1 is fixed. What the bench still cannot make is a non-empty drop list: a sample\'s installed profile always records the same `uniterra.bundled` the current manifest declares, so `planInstalled`\'s `removed` is empty and the deletion is never reached (U2). Recorded as a code-read, not a green cell.',
   },
   {
     id: 'U8',
-    cell: 'own bundled 成員的版本釘住（清單的 0.0.0-workspace 哨兵）',
+    cell: '依賴相容 × 保留（PRD 未述的實作選擇）',
     surface: 'data',
-    why: 'the check exempts `origin: "own"` from the pinned version (`packages/uniterra-startup-check/src/startup-check.js:221`, `member.origin !== \'own\'`); the manifest writes the sentinel `0.0.0-workspace` and the tree\'s package reports `0.0.0`, so only presence and selection are judged for own members. The non-own pins are judged (X2).',
+    why: 'PRD §3\'s keep row presupposes a disabled plugin (`該插件處於暫時停用`), so a compatible plugin that the user keeps has no PRD expectation; the cell is sampled because V03 step 3 asks for it. The model judges the implementation choice: the manager refuses a keep for a plugin the boot did not disable (`not-disabled`), the bench reports `nothing-to-answer` and writes no answer file, and the plugin stays enabled. It is not counted as a PRD requirement.',
   },
 ]);
 
@@ -450,6 +439,7 @@ function expectationOf(cellSpec) {
   const newlyB = disabledB.filter(name => !disabledA.includes(name));
   const stillB = disabledB.filter(name => !newlyB.includes(name));
   const disabledC = cellSpec.disposition === 'remove' ? disabledB.filter(name => name !== target) : disabledB;
+  const keepAnswer = cellSpec.disposition === 'keep' ? (disabledB.length > 0 ? 'answered' : 'nothing-to-answer') : null;
   const usersOn = boot => Object.fromEntries(plugins.map(plugin => [plugin.name, stateOn(plugin, boot, cellSpec, target)]));
   return {
     bootA,
@@ -465,6 +455,7 @@ function expectationOf(cellSpec) {
     disabledC,
     newlyC: [],
     stillC: disabledC,
+    keepAnswer,
     recovered: plugins.filter(plugin => plugin.pre !== 'compatible' && plugin.post === 'compatible').map(plugin => plugin.name),
     aUsers: usersOn('A'),
     bUsers: usersOn('B'),
@@ -487,6 +478,7 @@ function expectationSummary(cellSpec) {
     newlyDisabledByTheUpdate: expected.newlyB,
     disabledAfterDisposition: expected.disabledC,
     disposition: cellSpec.disposition,
+    keepAnswer: expected.keepAnswer,
     bootC: expected.bootC,
   };
 }
@@ -514,10 +506,7 @@ function clauseOf(cellSpec) {
  */
 function negationReason(candidate) {
   if (candidate.shape === 'flipped-requirements' && candidate.plugin === 'compatible') {
-    return 'contradictory: the flipped-requirements shape exists to make a formerly compatible plugin newly incompatible, so a post-update compatible plugin cannot occur in it; the compatible rows are covered by same-set / restored-set';
-  }
-  if (candidate.plugin === 'compatible' && candidate.disposition === 'remove') {
-    return 'not an F3 disposition: a plugin whose requirements are met is not disabled, so the dialog offers it no remove; removing an enabled user plugin is the market uninstall (F2), not this flow';
+    return 'impossible by the shape\'s definition, not an instrument limit: flipped-requirements exists to make a formerly compatible plugin newly incompatible, so a post-update compatible plugin cannot occur in it; the compatible rows are covered by same-set / restored-set';
   }
   if (candidate.shape === 'same-set' && candidate.plugin === 'compatible' && candidate.disposition === 'undecided') {
     return 'the fully positive cell (no deviation, no action) is held by the PTEST term `bundled-set-and-pins-hold`; the NTEST array carries only cells with a deviation or an action';
@@ -553,8 +542,7 @@ function rowOf({ array, index, cellSpec, term }) {
           asserts: term.claim,
           surface: term.surface,
           clause: term.clause,
-          ...(term.alsoHeld.length === 0 ? {} : { alsoHeld: term.alsoHeld }),
-          negated: terms.filter(candidate => candidate.id !== term.id && !term.alsoHeld.includes(candidate.id)).map(candidate => candidate.id),
+          negated: terms.filter(candidate => candidate.id !== term.id).map(candidate => candidate.id),
         }),
     ...(term === undefined ? { clause: clauseOf(cellSpec) } : {}),
     replay: {
@@ -646,10 +634,25 @@ function judgeBundled(boot, declared, problems) {
   );
   const off = manager.bundled.filter(row => row.enabled !== true).map(row => row.name);
   require_(problems, off.length === 0, 'bundled rows reported as not enabled: ' + JSON.stringify(off));
+  const ownVersions = boot.installed === undefined ? null : boot.installed.ownVersions;
   for (const member of declared) {
-    if (member.origin === 'own') continue;
     const row = manager.bundled.find(candidate => candidate.name === member.bundle);
     if (row === undefined) continue;
+    if (member.origin === 'own') {
+      const recorded = ownVersions === null ? undefined : ownVersions[member.bundle];
+      require_(
+        problems,
+        typeof recorded === 'string' && recorded !== '',
+        'the profile records no uniterra.ownVersions entry for own member ' + member.bundle + ' (the check compares an own member against that record): ' + JSON.stringify(ownVersions),
+      );
+      if (typeof recorded === 'string' && recorded !== '') {
+        require_(
+          problems,
+          row.version === recorded,
+          'own bundled row ' + member.bundle + ' is at ' + JSON.stringify(row.version) + ' but the profile records ' + JSON.stringify(recorded) + ' in uniterra.ownVersions',
+        );
+      }
+    }
     require_(
       problems,
       row.version === member.version,
@@ -814,6 +817,67 @@ function judgeAction(result, cellSpec, expected, plugins, problems) {
 }
 
 /**
+ * Judge what the manager recorded for a kept disablement: the plugin state must
+ * not move (still disabled), and boot C's answer file must hold the entry keyed
+ * by boot C's own `disabledAt` stamp — the manager writes that file through its
+ * own `writeAnswer` (A18), so a no-op writer must redden this.
+ * @param bootC - the boot after the keep.
+ * @param expected - the cell's expectation.
+ * @param plugins - the cell's plugins.
+ * @param result - the bench result.
+ * @param problems - the problem list.
+ */
+function judgeKeepAnswer(bootC, expected, plugins, result, problems) {
+  const name = plugins[0].name;
+  if (expected.keepAnswer === 'nothing-to-answer') {
+    require_(
+      problems,
+      result.action !== null && result.action.answer !== null && result.action.answer.kind === 'nothing-to-answer',
+      'a keep with no disablement to answer reported ' + JSON.stringify(result.action === null ? null : result.action.answer),
+    );
+    require_(
+      problems,
+      result.action !== null && result.action.answer !== null && result.action.answer.reason === 'not-disabled',
+      'the manager did not refuse the keep with `not-disabled`: ' + JSON.stringify(result.action === null ? null : result.action.answer),
+    );
+    const entries = bootC.answers.kind === 'ok' ? bootC.answers.entries : [];
+    require_(problems, entries.length === 0, 'a keep with no disablement to answer left entries in the manager\'s answer file: ' + JSON.stringify(entries));
+    return;
+  }
+
+  const entry = bootC.manager.kind === 'record' ? bootC.manager.disabled.find(candidate => candidate.name === name) : undefined;
+  require_(problems, entry !== undefined, 'boot C has no disablement of ' + name + ' to key the kept answer to');
+  const stamp = entry === undefined ? undefined : entry.disabledAt;
+  const row = bootC.manager.kind === 'record' ? bootC.manager.user.find(candidate => candidate.name === name) : undefined;
+  require_(
+    problems,
+    row !== undefined && row.enabled === false,
+    'the kept plugin ' + name + ' did not stay disabled on boot C: ' + JSON.stringify(row),
+  );
+  require_(
+    problems,
+    bootC.answers.kind === 'ok',
+    'boot C\'s manager answer file is ' + bootC.answers.kind + ' instead of holding the kept answer' +
+      (bootC.answers.why === undefined ? '' : ': ' + bootC.answers.why),
+  );
+  const held = bootC.answers.kind === 'ok' ? bootC.answers.entries.find(candidate => candidate.name === name) : undefined;
+  require_(problems, held !== undefined, 'boot C\'s manager answer file holds no entry for the kept plugin ' + name + ': ' + JSON.stringify(bootC.answers));
+  if (held !== undefined) {
+    require_(
+      problems,
+      held.disabledAt === stamp,
+      'the kept answer is keyed to ' + JSON.stringify(held.disabledAt) + ' but boot C disabled ' + name + ' at ' + JSON.stringify(stamp) + '; the manager keys its answer by that stamp',
+    );
+  }
+  const answer = result.action === null ? null : result.action.answer;
+  require_(problems, answer !== null && answer.via === 'manager', 'the keep answer was not recorded through the manager\'s own writeAnswer: ' + JSON.stringify(answer));
+  if (answer !== null && answer.via === 'manager') {
+    require_(problems, answer.kind === 'written' || answer.kind === 'unchanged', 'the manager did not record the keep answer: ' + JSON.stringify(answer));
+    require_(problems, answer.disabledAt === stamp, 'the answer the manager recorded is keyed to ' + JSON.stringify(answer.disabledAt) + ' but boot C disabled ' + name + ' at ' + JSON.stringify(stamp));
+  }
+}
+
+/**
  * The disabled stamps one boot carries, for the keep answer's key.
  * @param boot - one boot.
  * @returns a map from plugin name to `disabledAt`, empty when there is no record.
@@ -900,6 +964,7 @@ export function judgeSample(cellSpec, result) {
       );
       require_(problems, bootC.dialog.popup.observable === false, 'the bench claimed to observe the popup on boot C');
       require_(problems, typeof bootC.dialog.popup.why === 'string' && bootC.dialog.popup.why !== '', 'the unobservable popup carries no reason on boot C');
+      if (cellSpec.disposition === 'keep') judgeKeepAnswer(bootC, expected, plugins, result, problems);
     }
   }
 
@@ -1012,7 +1077,7 @@ export async function run(options = {}) {
     model: 'testing/flows/F3.md',
     harness: 'testing/flows/F3.harness.mjs',
     k,
-    generated: 'from `terms` in the harness: one row per term at the cell that decides it; the other terms are listed under `negated` (or `alsoHeld` when the same boot decides them)',
+    generated: 'from `terms` in the harness: one row per term at the cell that decides it; the other 11 terms are listed under `negated`',
     size: generated.ptest.length,
     budget,
     rows: generated.ptest,
@@ -1130,10 +1195,40 @@ export async function run(options = {}) {
   return summary;
 }
 
+/**
+ * The readable report printed beside the JSON summary: how many machines were
+ * sampled, which of the 27 grid cells this run actually walked, and every
+ * declared limitation — so "24 of 27" can never be mistaken for a pass.
+ * @param summary - the run's summary.
+ */
+function report(summary) {
+  const impossible = summary.cells.filter(cell => cell.status === 'untested' && cell.excluded !== null).length;
+  process.stderr.write('\nF3 — 使用者更新到新版本\n');
+  process.stderr.write(
+    'k = ' + String(summary.k) + '；PTEST ' + String(summary.arrays.ptest.size) + ' 列；NTEST ' + String(summary.arrays.ntest.size) + ' 列\n',
+  );
+  process.stderr.write(
+    'samples ' + String(summary.samples.length) + '；cells ' + String(summary.cellsReached) + ' / ' + String(summary.cells.length) + ' walked' +
+      (impossible === 0 ? '' : ' (' + String(impossible) + ' impossible by the model\'s own definitions)') +
+      '；failing ' + String(summary.failingRows.length) + '；exit ' + String(summary.exitCode) + '\n',
+  );
+  for (const cell of summary.cells.filter(entry => entry.status === 'untested')) {
+    process.stderr.write('  [' + cell.machine + '] untested — ' + cell.why + '\n');
+  }
+  for (const row of summary.failingRows) {
+    process.stderr.write('\nFAILING row:\n' + JSON.stringify(row, undefined, 2) + '\n');
+  }
+  process.stderr.write('\ndeclared limitations:\n');
+  for (const limitation of summary.untestedCells) {
+    process.stderr.write('  [' + limitation.id + '] ' + limitation.cell + '\n');
+  }
+}
+
 const invokedDirectly = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   try {
     const summary = await run({ generateOnly: process.argv.includes('--generate-only') });
+    if (summary.generatedOnly !== true) report(summary);
     process.exitCode = summary.exitCode;
   } catch (error) {
     if (error instanceof BenchFault) {

@@ -6,7 +6,7 @@ reads the first inner argument the shell handed over and, when that word is
 and then launches it.
 
 The package is `origin: "own"` in `manifests/bundled.json` and belongs to the
-`uniterra` profile only; `uniterra-desktop` does not mount it. Its substance is
+`uniterra` profile only; `desktop` does not mount it. Its substance is
 the row in `cordis.patch.yml` plus `src/`, which runs two of the repository's own
 entry points and writes one small record. It depends on no package outside Node's
 standard library.

@@ -6,7 +6,7 @@
 | Class | `construction` |
 | Requirement | `REQ-F-F7-1` |
 | Depends on | `T02`, `T03` |
-| Seam | `packages/uniterra-plugin-manager/src/index.ts` |
+| Seam | `packages/uniterra-plugin-manager/src/index.js` |
 | Owned files | `packages/uniterra-plugin-manager/**` |
 | REQs | `REQ-F-F1-2`, `REQ-F-F3-4`, `REQ-F-F7-1`, `REQ-F-F7-2`, `REQ-F-F7-3` |
 | Plan | `.plan/01-12-2026/bundled-vs-user-installed-plugins/` |
@@ -21,7 +21,7 @@
 ## Construction
 
 - **Purpose**：一個畫面把已安裝插件分成兩類呈現；我方帶來的那一類沒有任何移除或關閉的控制；被停用者標示原因並提供「移除」與「保留」兩個處置；啟動完成後以一個彈窗點名本次被停用者。
-- **Seam**：`packages/uniterra-plugin-manager/src/index.ts` — 本任務建立的管理器入口（也是它對外的唯一頁面）。
+- **Seam**：`packages/uniterra-plugin-manager/src/index.js` — 本任務建立的管理器入口（也是它對外的唯一頁面）。
 - **Flow it feeds**：F7（管理已安裝）、F1（bundled 的呈現）、F3（停用後的告知與去留）。
 - **Files owned**：
   - `packages/uniterra-plugin-manager/**` — 管理器本體、它的頁面與宣告。
@@ -34,7 +34,7 @@
   6. 管理器本身出現在「我方帶來」那一類裡。
   7. 明確不做：不改插件檔案、不重算相容性（那是校驗的事）、不影響市場。
 - **Refusal**：`refuse:無入口` — 對我方那一類，移除與關閉不是被拒絕的動作，是沒有渲染的動作。
-- **Untouched**：市場（`T06`）與校驗（`T03`）不在本任務範圍；若市場自帶的已安裝分頁與本管理器重複（PRD §10 未決），本任務不改市場，於報告中指出重複的具體位置。
+- **Untouched**：市場（第三方 bundle；`D15`）與校驗（`T03`）不在本任務範圍；若市場自帶的已安裝分頁與本管理器重複（PRD §10 未決），本任務不改市場，於報告中指出重複的具體位置。
 
 ## Report format
 

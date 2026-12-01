@@ -4,29 +4,30 @@
  * its sample.
  *
  * The model is below as data (`terms`, `setClasses`, `selectionClasses`,
- * `operationClasses`, `decisions`, `untestedCells`) and is transcribed from
- * PRD §3 and §4 F1 (see `testing/flows/F1.md`, which carries the same tables
- * with the clause each row quotes). The harness does two things and no third:
+ * `operationClasses`, `decisions`, `untestedCells`, `implementationChoices`)
+ * and is transcribed from PRD §3 and §4 F1 (see `testing/flows/F1.md`, which
+ * carries the same tables with the clause each row quotes). The harness does two
+ * things and no third:
  *
  *   1. it generates the two arrays from the model — `F1.ptest.json`, one row
- *      per term with the other terms negated, and `F1.ntest.json`, a
- *      strength-`k` covering array over the model's classes under the negation
- *      constraint — into `testing/generated/` (generated: never committed);
+ *      per decision cell (the cell's primary term asserted, every other term
+ *      carried as held or negated), and `F1.ntest.json`, a strength-`k`
+ *      covering array over the model's classes under the negation constraint —
+ *      into `testing/generated/` (generated: never committed);
  *   2. it takes one sample per machine class through `testing/bench` — the only
  *      sampling instrument this flow may use (`REQ-A-C-3`) — and judges every
- *      generated row against the sample of its machine.
+ *      generated row against the sample of its machine. The judgement reads the
+ *      row's `term`, `held` and `negated` lists: a term the row asserts must be
+ *      observed on the sample and a term it negates must not be.
  *
  * It builds no fixture, starts no application itself, and decides no rule the
  * model does not already state. A sample that the bench cannot take is a bench
  * fault and ends the run with that fault verbatim; a row the bench cannot
- * observe is recorded as untested with its reason, never counted as a pass.
+ * observe is recorded as untested with its reason, and an untested row or cell
+ * makes the run fail — a budget that silently drops coverage is not a pass.
  *
  *   node testing/flows/F1.harness.mjs               # generate, sample, judge
  *   node testing/flows/F1.harness.mjs --generate-only
- *
- * `k` is 2 and must not be lowered (the task's budget clause): the longest
- * conjunction this flow states is "the bundled set is present" ∧ "its versions
- * are the manifest's".
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -42,22 +43,33 @@ const generatedRoot = join(repositoryRoot, 'testing', 'generated');
 /** The strength of the covering array; the longest conjunction in this model is a pair. */
 export const k = 2;
 
+/** The dimensions the covering array is generated over, in tuple order. */
+export const dimensions = Object.freeze(['set', 'selection', 'operation']);
+
 // `k` must not be lowered (the task's budget clause); a model whose strength is
 // reduced is a different model, and the rows it would stop generating are the
 // rows this flow exists to check.
 if (k < 2) throw new Error('F1 models a conjunction of two terms, so the covering array cannot be weaker than k = 2');
+if (k > dimensions.length) {
+  throw new Error(
+    'F1 has only ' + String(dimensions.length) + ' dimensions (set × selection × operation), so no strength-' +
+      String(k) + ' array exists',
+  );
+}
 
 /**
  * The harness budget, written here at the entry point and nowhere else.
  *
- * - `maxSamples` bounds how many machines this flow takes; the model needs one
- *   per (set × selection) class, six in all.
+ * - `maxSamples` bounds how many machines this flow takes. It is a ceiling above
+ *   the model's machine count, never an equality: the model needs one per
+ *   (set × selection) class — eight in all — and a model that grows past the
+ *   ceiling fails loudly instead of turning cells untested with exit 0.
  * - `perSampleMs` is the bench's own per-sample budget, restated so a run of
  *   this flow cannot quietly exceed it.
  * - `flowBudgetMs` bounds the whole run of this flow.
  */
 export const budget = Object.freeze({
-  maxSamples: 6,
+  maxSamples: 12,
   perSampleMs: limits.sampleBudgetMs,
   flowBudgetMs: 10 * 60 * 1000,
 });
@@ -72,8 +84,9 @@ export const surfaces = Object.freeze({
  * The model's terms: one atomic claim each, with the clause it comes from.
  *
  * A term is what a row asserts; the arrays are generated from this list, so a
- * term added here is a row added there, and a term deleted here is a decision
- * the model no longer makes.
+ * term added here is a row (or a held/negated entry) there, and a term deleted
+ * here is a decision the model no longer makes. Each term is judged against the
+ * boot its row names: `started` is about that boot, not a fixed boot A.
  *
  * `surface` says which half of `REQ-F-F1-2` the term can be decided on: `data`
  * is read off the boot and the record, `presentation` is not observable.
@@ -81,25 +94,25 @@ export const surfaces = Object.freeze({
 export const terms = Object.freeze([
   {
     id: 'started',
-    claim: '第一次啟動（boot A）在完整、被選取、版本符合清單的機器上進入 started。',
+    claim: '這一行所判的那一次開機進入 started；不進入 started 的機器停在啟動失敗。',
     surface: 'data',
     clause: 'PRD §3「啟動應用」列（apply）；§4 F1 正常路徑「啟動 → 校驗通過 → 介面出現」',
   },
   {
     id: 'set-equals-manifest',
-    claim: '啟動後管理器那一類的名稱集合恰好等於清單為該 profile 宣告的成員，每個都在位且 enabled。',
+    claim: '一次完成的校驗，其管理器那一類的名稱集合恰好等於清單為該 profile 宣告的成員，每個都在位且 enabled。',
     surface: 'data',
     clause: 'PRD §3「啟動應用」之後必須成立「bundled 集合與版本等於我方清單」；REQ-F-F1-1',
   },
   {
     id: 'version-pins-hold',
-    claim: '每一個非 own 的 bundled 成員，其回報版本等於清單釘住的版本。',
+    claim: '每一個 bundled 成員（own 與非 own 都算）的回報版本等於清單為它釘住的版本。',
     surface: 'data',
-    clause: 'REQ-F-F1-1「版本為清單所定」；PRD §3 同列的不變式',
+    clause: 'REQ-F-F1-1「版本為清單所定」；PRD §3 同列的不變式；A14 之後 own 成員也在比較之內（`startup-check.js:243-254`）',
   },
   {
     id: 'user-class-empty',
-    claim: '第一次啟動的機器沒有 user installed 插件：第二類為空，停用清單也為空。',
+    claim: '這一行所判的開機沒有 user installed 插件：第二類為空，停用清單也為空。',
     surface: 'data',
     clause: 'REQ-F-F1-2（兩類分開呈現的第一類）＋ §4 F1「在哪裡看得見」的已安裝清單；D10/D11 的管理器不維護第二份名單',
   },
@@ -117,13 +130,25 @@ export const terms = Object.freeze([
   },
   {
     id: 'unpinned-member-refused',
-    claim: '一個非 own 成員在清單以外的版本時，啟動不進入 started：校驗拒絕，訊息同時點名該成員與兩個版本。',
+    claim: '一個 bundled 成員（own 或第三方）在清單以外的版本時，啟動不進入 started：校驗拒絕，訊息同時點名該成員與兩個版本。',
     surface: 'data',
-    clause: 'REQ-F-F1-1 的版本面；PRD §3「啟動應用」的 refuse:啟動失敗',
+    clause: 'REQ-F-F1-1 的版本面；PRD §3「啟動應用」的 refuse:啟動失敗；own 分支的期望類別是實作選擇（§7.1 U11）',
+  },
+  {
+    id: 'selection-refused',
+    claim: '一個 bundled 成員在位但未被選取時，啟動不進入 started：校驗拒絕，訊息點名該成員與 dsh.profile.bundles。',
+    surface: 'data',
+    clause: '實作選擇（§7.1 U9）：PRD 只有「bundled 缺失」與「宣告依賴不合」兩個校驗觸發，沒有「未選取」這一句',
+  },
+  {
+    id: 'every-failure-listed',
+    claim: '一台機器同時帶兩個偏差時，一次拒絕把兩條都點名（判定沒有「部分通過」）。',
+    surface: 'data',
+    clause: 'PRD §2「判定只有通過與不通過兩種結果，沒有『部分通過』」；§3 的判定在 F1 的兩個偏差上',
   },
   {
     id: 'rebuild-keeps-the-set',
-    claim: '同一台機器重複建置（執行應用自己的安裝階段）後，集合仍等於清單，boot B 仍 started。',
+    claim: '同一台機器重複建置（執行應用自己的安裝階段）後，集合仍等於清單。',
     surface: 'data',
     clause: 'PRD §4 F1 邊界行為「同一台機器重複建置，結果與第一次相同」',
   },
@@ -135,14 +160,14 @@ export const terms = Object.freeze([
   },
   {
     id: 'rebuild-restores-the-selection',
-    claim: '重複建置把清單的選取寫回：一個未被選取的成員在 boot B 前回到 dsh.profile.bundles，boot B started。',
+    claim: '重複建置把清單的選取寫回：boot B 之後 dsh.profile.bundles 等於清單的選取（整個清單，不只清單原有的）。',
     surface: 'data',
     clause: 'PRD §4 F1 邊界行為「清單少一個，該插件在啟動前消失」與 §3「更新」列：安裝階段是 profile 選取的寫者（A4-3）；拒絕路徑的出路是重新建置（F1 拒絕路徑）',
   },
 ]);
 
 /** The set-integrity classes the bench can place. */
-export const setClasses = Object.freeze(['complete', 'member-absent', 'unpinned']);
+export const setClasses = Object.freeze(['complete', 'member-absent', 'unpinned', 'own-unpinned']);
 
 /** The selection classes the bench can place. */
 export const selectionClasses = Object.freeze(['all-selected', 'one-unselected']);
@@ -174,6 +199,10 @@ export const unplaceableClasses = Object.freeze([
  * `expect` is `{ kind: 'apply' }` or `{ kind: 'refuse', includes, excludes }`,
  * where `includes` are substrings of the application's own refusal message that
  * must be present and `excludes` are substrings that must not be.
+ *
+ * `term` is the row's primary claim: the term the generated PTEST row asserts.
+ * Every other term is carried in the row's `held` or `negated` list, so no term
+ * and no cell falls out of the arrays.
  */
 export const decisions = Object.freeze([
   {
@@ -181,6 +210,7 @@ export const decisions = Object.freeze([
     set: 'complete',
     selection: 'all-selected',
     operation: 'start',
+    term: 'started',
     expect: { kind: 'apply' },
     clause: 'PRD §3「啟動應用」apply；§4 F1 正常路徑',
   },
@@ -189,6 +219,7 @@ export const decisions = Object.freeze([
     set: 'complete',
     selection: 'all-selected',
     operation: 'rebuild',
+    term: 'rebuild-keeps-the-set',
     expect: { kind: 'apply' },
     clause: 'PRD §4 F1 邊界行為「同一台機器重複建置，結果與第一次相同」',
   },
@@ -197,18 +228,20 @@ export const decisions = Object.freeze([
     set: 'complete',
     selection: 'one-unselected',
     operation: 'start',
+    term: 'selection-refused',
     expect: {
       kind: 'refuse',
       includes: ['does not select it in dsh.profile.bundles'],
       excludes: [],
     },
-    clause: 'PRD §3 的不變式「bundled 集合與版本等於我方清單」＋ D3（bundled 不可關閉）：未選取就是關閉，校驗拒絕',
+    clause: '實作選擇的期望類別（§7.1 U9）：PRD §4 F4 的校驗觸發只有「bundled 缺失」與「宣告依賴不合」，沒有「未選取」；未選取就是關閉（bundled 不可關閉），校驗拒絕',
   },
   {
     id: 'D4',
     set: 'complete',
     selection: 'one-unselected',
     operation: 'rebuild',
+    term: 'rebuild-restores-the-selection',
     expect: { kind: 'apply' },
     clause: 'PRD §4 F1 邊界行為「清單少一個，該插件在啟動前消失」：安裝階段把清單的選取寫回（A4-3）',
   },
@@ -217,6 +250,7 @@ export const decisions = Object.freeze([
     set: 'member-absent',
     selection: 'all-selected',
     operation: 'start',
+    term: 'absent-member-refused',
     expect: {
       kind: 'refuse',
       includes: ['(ds-bot) is missing'],
@@ -229,6 +263,7 @@ export const decisions = Object.freeze([
     set: 'member-absent',
     selection: 'all-selected',
     operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
       includes: ['(ds-bot) is missing'],
@@ -241,18 +276,20 @@ export const decisions = Object.freeze([
     set: 'member-absent',
     selection: 'one-unselected',
     operation: 'start',
+    term: 'every-failure-listed',
     expect: {
       kind: 'refuse',
       includes: ['(ds-bot) is missing', 'does not select it in dsh.profile.bundles'],
       excludes: [],
     },
-    clause: '兩個獨立偏差同時成立時，校驗逐項列出（PRD §3 的判定沒有「部分通過」）',
+    clause: '兩個獨立偏差同時成立時，校驗逐項列出（PRD §2 的判定沒有「部分通過」）',
   },
   {
     id: 'D8',
     set: 'member-absent',
     selection: 'one-unselected',
     operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
       includes: ['(ds-bot) is missing'],
@@ -265,48 +302,104 @@ export const decisions = Object.freeze([
     set: 'unpinned',
     selection: 'all-selected',
     operation: 'start',
+    term: 'unpinned-member-refused',
     expect: {
       kind: 'refuse',
       includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
       excludes: [],
     },
-    clause: 'REQ-F-F1-1 的版本面；§3「啟動應用」refuse:啟動失敗',
+    clause: 'REQ-F-F1-1 的版本面；§3「啟動應用」refuse:啟動失敗；版本不符的觸發是實作選擇（§7.1 U10）',
   },
   {
     id: 'D10',
     set: 'unpinned',
     selection: 'all-selected',
     operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
       includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
       excludes: [],
     },
-    clause: 'F4 必須永不發生「靜默替換」；重複建置不重裝第三方成員',
+    clause: 'F4 必須永不發生「靜默替換」；重複建置不重裝第三方成員；版本不符的觸發是實作選擇（§7.1 U10）',
   },
   {
     id: 'D11',
     set: 'unpinned',
     selection: 'one-unselected',
     operation: 'start',
+    term: 'every-failure-listed',
     expect: {
       kind: 'refuse',
       includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1', 'does not select it in dsh.profile.bundles'],
       excludes: [],
     },
-    clause: '兩個獨立偏差同時成立時，校驗逐項列出',
+    clause: '兩個獨立偏差同時成立時，校驗逐項列出；版本與未選取的觸發都是實作選擇（§7.1 U9、U10）',
   },
   {
     id: 'D12',
     set: 'unpinned',
     selection: 'one-unselected',
     operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
     expect: {
       kind: 'refuse',
       includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
       excludes: ['does not select it in dsh.profile.bundles'],
     },
-    clause: '重複建置修好選取、修不好版本（§4 F1 邊界行為 × F4 不自動修復）',
+    clause: '重複建置修好選取、修不好版本（§4 F1 邊界行為 × F4 不自動修復）；版本不符的觸發是實作選擇（§7.1 U10）',
+  },
+  {
+    id: 'D13',
+    set: 'own-unpinned',
+    selection: 'all-selected',
+    operation: 'start',
+    term: 'unpinned-member-refused',
+    expect: {
+      kind: 'refuse',
+      includes: ['(uniterra-cli) is at 9.9.9'],
+      excludes: [],
+    },
+    clause: 'REQ-F-F1-1 的版本面（own 成員）：`startup-check.js:243-254` 比對 own 成員與 uniterra.ownVersions；觸發是實作選擇（§7.1 U11）',
+  },
+  {
+    id: 'D14',
+    set: 'own-unpinned',
+    selection: 'all-selected',
+    operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
+    expect: {
+      kind: 'refuse',
+      includes: ['(uniterra-cli) is at 9.9.9'],
+      excludes: [],
+    },
+    clause: 'F4 必須永不發生「靜默替換」；重複建置不把 own 成員換回 tree 的版本（§7.1 U11）',
+  },
+  {
+    id: 'D15',
+    set: 'own-unpinned',
+    selection: 'one-unselected',
+    operation: 'start',
+    term: 'every-failure-listed',
+    expect: {
+      kind: 'refuse',
+      includes: ['(uniterra-cli) is at 9.9.9', 'does not select it in dsh.profile.bundles'],
+      excludes: [],
+    },
+    clause: '兩個獨立偏差同時成立時，校驗逐項列出；own 版本與未選取的觸發都是實作選擇（§7.1 U9、U11）',
+  },
+  {
+    id: 'D16',
+    set: 'own-unpinned',
+    selection: 'one-unselected',
+    operation: 'rebuild',
+    term: 'rebuild-does-not-install-a-member',
+    expect: {
+      kind: 'refuse',
+      includes: ['(uniterra-cli) is at 9.9.9'],
+      excludes: ['does not select it in dsh.profile.bundles'],
+    },
+    clause: '重複建置修好選取、修不好 own 版本（§4 F1 邊界行為 × F4 不自動修復；§7.1 U11）',
   },
 ]);
 
@@ -314,7 +407,8 @@ export const decisions = Object.freeze([
  * The decisions this model declares but cannot decide, each with its reason.
  *
  * These are reported on every run: a run that skips them silently would read as
- * a pass over half of `REQ-F-F1-2`.
+ * a pass over half of `REQ-F-F1-2`. The list carries no own-version entry: A14
+ * made own members' versions part of the check, and D13–D16 now judge them.
  */
 export const untestedCells = Object.freeze([
   {
@@ -342,12 +436,6 @@ export const untestedCells = Object.freeze([
     why: 'bench 的 `impossible-placement`：installation 成員不能缺席，home 永遠由應用自己的安裝器建立。F1 的拒絕路徑以「缺一員」取樣，PRD 說兩者同一個拒絕類別。',
   },
   {
-    id: 'U5',
-    cell: '版本等於清單 × origin = own',
-    surface: 'data',
-    why: '校驗對 own 成員豁免版本比對（`packages/uniterra-startup-check/src/startup-check.js:221`，`member.origin !== \'own\'`），清單對 own 寫的是哨兵 `0.0.0-workspace`，而紀錄回報的是 workspace 副本自己的版本（`0.0.0`、`1.17.0`、`0.10.0`）。因此本模型只對非 own 成員斷言版本相等，own 只斷言「在位、被選取、enabled」。',
-  },
-  {
     id: 'U6',
     cell: '新版本清單多一個／少一個 bundled',
     surface: 'data',
@@ -367,6 +455,42 @@ export const untestedCells = Object.freeze([
   },
 ]);
 
+/**
+ * Expected classes the PRD does not state, recorded as implementation choices
+ * with the source that does state them (R-F11). These rows are *judged* — they
+ * are not untested cells — but their expectation is derived from the
+ * implementation, not from a PRD trigger sentence:
+ *
+ *   PRD §4 F4 gives exactly two startup-check triggers: `bundled 缺失` and
+ *   `宣告依賴不合`. A member removed from `dsh.profile.bundles` and a member at
+ *   another version are neither, so the refusal expectation for D3 and
+ *   D9–D16 is an implementation choice (and a reasonable future refusal that
+ *   classifies them differently would be a product change, not a test update).
+ */
+export const implementationChoices = Object.freeze([
+  {
+    id: 'U9',
+    decisions: ['D3', 'D11', 'D15'],
+    expected: 'refuse:啟動失敗（profile does not select it in dsh.profile.bundles）',
+    source: 'packages/uniterra-startup-check/src/startup-check.js:255-260 (`member-not-composed`)',
+    why: 'PRD §4 F4 的觸發只有「bundled 缺失」與「宣告依賴不合」；「在位但未被選取」不在其中。PRD §3 的不變式只說啟動後集合等於清單，沒有說未選取時啟動失敗。',
+  },
+  {
+    id: 'U10',
+    decisions: ['D9', 'D10', 'D11', 'D12'],
+    expected: 'refuse:啟動失敗（is at X but the bundled manifest pins Y）',
+    source: 'packages/uniterra-startup-check/src/startup-check.js:243-254 (third-party branch, `member-version-mismatch`)',
+    why: 'PRD §4 F4 的觸發沒有「版本不符」；REQ-F-F1-1 只給啟動後的版本不變式。期望的拒絕類別取自實作。',
+  },
+  {
+    id: 'U11',
+    decisions: ['D13', 'D14', 'D15', 'D16'],
+    expected: 'refuse:啟動失敗（is at X but the generated profile records Y in uniterra.ownVersions）',
+    source: 'packages/uniterra-startup-check/src/startup-check.js:243-254 (own branch, A14)',
+    why: '同上；own 成員的釘版來自 `uniterra.ownVersions`，不是清單的 `member.version`，而 PRD 對 own 成員的版本面沒有額外句子。',
+  },
+]);
+
 /** One machine class: the state description and the sample that places it. */
 const machineDescriptions = Object.freeze({
   'complete/all-selected': { set: {} },
@@ -375,6 +499,8 @@ const machineDescriptions = Object.freeze({
   'member-absent/one-unselected': { set: { absent: ['ds-bot'], notComposed: ['dsh-pet'] } },
   'unpinned/all-selected': { set: { version: { dshmarket: '1.85.0' } } },
   'unpinned/one-unselected': { set: { version: { dshmarket: '1.85.0' }, notComposed: ['dsh-pet'] } },
+  'own-unpinned/all-selected': { set: { version: { 'uniterra-cli': '9.9.9' } } },
+  'own-unpinned/one-unselected': { set: { version: { 'uniterra-cli': '9.9.9' }, notComposed: ['dsh-pet'] } },
 });
 
 /**
@@ -397,45 +523,6 @@ export function sampleOf(id) {
 }
 
 /**
- * The term ids the model says hold on one (machine class, operation) cell.
- * @param machine - the machine class id.
- * @param operation - `start` or `rebuild`.
- * @returns the term ids.
- */
-function termsHeld(machine, operation) {
-  const [set, selection] = machine.split('/');
-  const complete = set === 'complete' && selection === 'all-selected';
-  const held = [];
-  if (complete) held.push('started', 'set-equals-manifest', 'version-pins-hold', 'user-class-empty', 'bundled-row-carries-no-control');
-  if (set !== 'complete') held.push(set === 'member-absent' ? 'absent-member-refused' : 'unpinned-member-refused');
-  if (selection !== 'all-selected' && operation === 'start') held.push('does-not-select');
-  if (operation === 'rebuild') {
-    if (complete) held.push('rebuild-keeps-the-set');
-    if (set !== 'complete') held.push('rebuild-does-not-install-a-member');
-    if (set !== 'complete' && selection !== 'all-selected') held.push('rebuild-restores-the-selection');
-  }
-  return held;
-}
-
-/**
- * The cells one term is asserted on: the model row that turns the term on.
- * Terms with no cell in the generated operations are presentation-only claims
- * and are reported through `untestedCells` instead.
- */
-const termCells = Object.freeze({
-  started: { machine: 'complete/all-selected', operation: 'start' },
-  'set-equals-manifest': { machine: 'complete/all-selected', operation: 'start' },
-  'version-pins-hold': { machine: 'complete/all-selected', operation: 'start' },
-  'user-class-empty': { machine: 'complete/all-selected', operation: 'start' },
-  'bundled-row-carries-no-control': { machine: 'complete/all-selected', operation: 'start' },
-  'absent-member-refused': { machine: 'member-absent/all-selected', operation: 'start' },
-  'unpinned-member-refused': { machine: 'unpinned/all-selected', operation: 'start' },
-  'rebuild-keeps-the-set': { machine: 'complete/all-selected', operation: 'rebuild' },
-  'rebuild-does-not-install-a-member': { machine: 'member-absent/all-selected', operation: 'rebuild' },
-  'rebuild-restores-the-selection': { machine: 'complete/one-unselected', operation: 'rebuild' },
-});
-
-/**
  * The decision one (machine class, operation) cell is judged by.
  * @param machine - the machine class id.
  * @param operation - `start` or `rebuild`.
@@ -449,14 +536,44 @@ function decisionOf(machine, operation) {
 }
 
 /**
+ * The term ids the model says hold on one (machine class, operation) cell.
+ * This is the model's claim, not the observation: the judge checks every term
+ * here against the sample, and every term not here against its negation.
+ * @param machine - the machine class id.
+ * @param operation - `start` or `rebuild`.
+ * @returns the term ids.
+ */
+function termsHeld(machine, operation) {
+  const [set, selection] = machine.split('/');
+  const decision = decisionOf(machine, operation);
+  const held = [];
+  if (decision.expect.kind === 'apply') {
+    held.push('started', 'set-equals-manifest', 'version-pins-hold', 'user-class-empty', 'bundled-row-carries-no-control');
+  }
+  if (set === 'member-absent') held.push('absent-member-refused');
+  if (set === 'unpinned' || set === 'own-unpinned') held.push('unpinned-member-refused');
+  if (selection !== 'all-selected' && operation === 'start') held.push('selection-refused');
+  if (set !== 'complete' && selection !== 'all-selected' && operation === 'start') held.push('every-failure-listed');
+  if (operation === 'rebuild') {
+    if (set === 'complete') held.push('rebuild-keeps-the-set');
+    if (set !== 'complete') held.push('rebuild-does-not-install-a-member');
+    if (selection !== 'all-selected') held.push('rebuild-restores-the-selection');
+  }
+  return held;
+}
+
+/**
  * Whether a generated row is a negative row: its machine carries a deviation
- * from the first-run state, or the model expects a refusal there.
- * @param row - the generated row.
+ * from the first-run state, or the model expects a refusal there. A fully
+ * positive cell (a start that is expected to apply on the complete, fully
+ * selected machine) belongs to PTEST and is kept out of NTEST.
+ * @param machine - the machine class id.
+ * @param operation - `start` or `rebuild`.
  * @returns whether the row is negative.
  */
-function isNegative(row) {
-  const [set, selection] = row.machine.split('/');
-  return set !== 'complete' || selection !== 'all-selected';
+function isNegative(machine, operation) {
+  const [set, selection] = machine.split('/');
+  return set !== 'complete' || selection !== 'all-selected' || decisionOf(machine, operation).expect.kind === 'refuse';
 }
 
 /** Every value combination of the model's three dimensions. */
@@ -473,45 +590,81 @@ function grid() {
 }
 
 /**
- * Every class pair one row contributes, as `dimension=value|dimension=value`.
- * @param row - one grid row.
- * @returns the pairs.
+ * Every index combination of `size` dimensions, in tuple order.
+ * @param size - the tuple size (the covering strength).
+ * @returns the dimension-index combinations.
  */
-function pairsOf(row) {
-  const dimensions = [
-    ['set', row.set],
-    ['selection', row.selection],
-    ['operation', row.operation],
-  ];
-  const pairs = [];
-  for (let left = 0; left < dimensions.length; left += 1) {
-    for (let right = left + 1; right < dimensions.length; right += 1) {
-      pairs.push(dimensions[left].join('=') + '|' + dimensions[right].join('='));
+function indexCombinations(size) {
+  const combinations = [];
+  const pick = (start, chosen) => {
+    if (chosen.length === size) {
+      combinations.push([...chosen]);
+      return;
     }
-  }
-  return pairs;
+    for (let index = start; index < dimensions.length; index += 1) {
+      pick(index + 1, [...chosen, index]);
+    }
+  };
+  pick(0, []);
+  return combinations;
 }
 
 /**
- * A greedy strength-2 covering array over the model's dimensions.
- * @returns the rows of the array, in generation order.
+ * Every class tuple of one row, as `dimension=value|dimension=value|…`, for
+ * every `size`-subset of the dimensions.
+ * @param row - one grid row.
+ * @param size - the tuple size.
+ * @returns the tuple keys.
  */
-function coveringArray() {
-  const candidates = grid();
-  const uncovered = new Set(candidates.flatMap(pairsOf));
+function tuplesOf(row, size) {
+  return indexCombinations(size).map(indices =>
+    indices.map(index => dimensions[index] + '=' + String(row[dimensions[index]])).join('|'),
+  );
+}
+
+/**
+ * A greedy strength-`strength` covering array over the model's negative grid.
+ *
+ * The strength is read from `k`, never hard-coded: raising `k` changes the tuples
+ * the generator must cover and therefore the array, and the function throws when
+ * the array it built does not cover every required tuple. The fully positive
+ * cells are excluded up front (the negation constraint), so the coverage claim
+ * is about the grid the array is allowed to carry.
+ * @param strength - the tuple size to cover.
+ * @returns the rows of the array, in generation order.
+ * @throws {Error} when the built array does not cover a required tuple.
+ */
+function coveringArray(strength) {
+  const candidates = grid().filter(row => isNegative(row.machine, row.operation));
+  const required = new Set(candidates.flatMap(candidate => tuplesOf(candidate, strength)));
+  const uncovered = new Set(required);
   const rows = [];
   while (uncovered.size > 0) {
     let best = candidates[0];
     let bestGain = -1;
     for (const candidate of candidates) {
-      const gain = pairsOf(candidate).filter(pair => uncovered.has(pair)).length;
+      const gain = tuplesOf(candidate, strength).filter(tuple => uncovered.has(tuple)).length;
       if (gain > bestGain) {
         best = candidate;
         bestGain = gain;
       }
     }
+    if (bestGain <= 0) {
+      throw new Error(
+        'a strength-' + String(strength) + ' covering array cannot cover ' + String(uncovered.size) +
+          ' required tuple(s) over the model\'s negative grid: ' + [...uncovered].slice(0, 5).join(', '),
+      );
+    }
     rows.push(best);
-    for (const pair of pairsOf(best)) uncovered.delete(pair);
+    for (const tuple of tuplesOf(best, strength)) uncovered.delete(tuple);
+  }
+  const delivered = new Set(rows.flatMap(row => tuplesOf(row, strength)));
+  const missing = [...required].filter(tuple => !delivered.has(tuple));
+  if (missing.length > 0) {
+    throw new Error(
+      'the generated array is not strength-' + String(strength) + ': ' + String(missing.length) +
+        ' tuple(s) are not covered, first ' + JSON.stringify(missing[0]),
+    );
   }
   return rows;
 }
@@ -532,7 +685,7 @@ function rowOf({ array, index, machine, operation, term }) {
   const decision = decisionOf(machine, operation);
   const held = new Set(termsHeld(machine, operation));
   const negated = terms.filter(candidate => candidate.id !== term && !held.has(candidate.id)).map(candidate => candidate.id);
-  const alsoHeld = term === undefined ? [] : terms.filter(candidate => candidate.id !== term && held.has(candidate.id)).map(candidate => candidate.id);
+  const alsoHeld = terms.filter(candidate => candidate.id !== term && held.has(candidate.id)).map(candidate => candidate.id);
   return {
     array,
     row: index,
@@ -553,39 +706,45 @@ function rowOf({ array, index, machine, operation, term }) {
 }
 
 /**
- * Generate both arrays from the model.
- * @returns {{ ptest: object[], ntest: object[], ntestExcluded: object[] }} the
- *   arrays and the rows the negation constraint kept out.
+ * Generate both arrays from the model: PTEST carries one row per decision cell
+ * (its primary term asserted, the other terms held or negated), and NTEST is the
+ * strength-`k` covering array over the negative cells, which the generator
+ * verifies.
+ * @returns {{ ptest: object[], ntest: object[], ntestExcluded: object[], covering: object }} the
+ *   arrays, the positive cells the negation constraint kept out, and the
+ *   strength check's summary.
  */
 export function generateArrays() {
-  const ptest = terms
-    .filter(term => termCells[term.id] !== undefined)
-    .map((term, index) => rowOf({ array: 'ptest', index: index + 1, term: term.id, ...termCells[term.id] }));
-  const ptestTermsWithoutCell = terms.filter(term => termCells[term.id] === undefined).map(term => term.id);
+  const ptest = decisions.map((decision, index) =>
+    rowOf({
+      array: 'ptest',
+      index: index + 1,
+      machine: decision.set + '/' + decision.selection,
+      operation: decision.operation,
+      term: decision.term,
+    }),
+  );
 
-  const ntest = [];
-  const ntestExcluded = [];
-  for (const candidate of coveringArray()) {
-    const row = {
+  const ntest = coveringArray(k).map((candidate, index) =>
+    rowOf({ array: 'ntest', index: index + 1, machine: candidate.machine, operation: candidate.operation }),
+  );
+  const ntestExcluded = grid()
+    .filter(candidate => !isNegative(candidate.machine, candidate.operation))
+    .map(candidate => ({
       array: 'ntest',
-      row: ntest.length + 1,
       machine: candidate.machine,
       operation: candidate.operation,
-      sample: sampleOf(candidate.machine),
-      expect: decisionOf(candidate.machine, candidate.operation).expect,
       decision: decisionOf(candidate.machine, candidate.operation).id,
-      negated: terms
-        .filter(term => !new Set(termsHeld(candidate.machine, candidate.operation)).has(term.id))
-        .map(term => term.id),
-      clause: decisionOf(candidate.machine, candidate.operation).clause,
-    };
-    if (!isNegative(row)) {
-      ntestExcluded.push({ ...row, why: 'negation constraint: this row asserts the fully positive cell the PTEST array already holds, so it adds no refusal coverage' });
-      continue;
-    }
-    ntest.push(row);
-  }
-  return { ptest, ntest, ntestExcluded, ptestTermsWithoutCell };
+      expect: decisionOf(candidate.machine, candidate.operation).expect,
+      why: 'negation constraint: the fully positive cell (no deviation, expected to apply) belongs to PTEST; it adds no refusal coverage to the rejection array',
+    }));
+  const covering = {
+    strength: k,
+    dimensions: [...dimensions],
+    negativeRows: grid().filter(row => isNegative(row.machine, row.operation)).length,
+    verified: true,
+  };
+  return { ptest, ntest, ntestExcluded, covering };
 }
 
 /**
@@ -598,6 +757,110 @@ function refusalMarkers(decision) {
     includes: decision.expect.kind === 'refuse' ? decision.expect.includes : [],
     excludes: decision.expect.kind === 'refuse' ? decision.expect.excludes : [],
   };
+}
+
+/**
+ * The deviation markers one refusal message may carry, by kind.
+ * @param message - the application's refusal message.
+ * @returns whether each kind is named.
+ */
+function deviationMarkers(message) {
+  return {
+    missing: message.includes('is missing'),
+    unpinned: message.includes('but the bundled manifest pins') || message.includes('in uniterra.ownVersions'),
+    unselected: message.includes('does not select it in dsh.profile.bundles'),
+  };
+}
+
+/**
+ * Whether one term is observed on the boot a generated row judges.
+ *
+ * The term definitions are the model's own claims; this is the reading that
+ * makes a row's `term`, `held` and `negated` lists load-bearing instead of
+ * decorative. `bundled-row-carries-no-control` is not read here: its assertion
+ * is the one in `judgeBoot`, left as it is (the bench drops `controls` today;
+ * the dispatcher wires that assertion).
+ * @param termId - the term's id.
+ * @param options - the row's boot, sample, operation and machine.
+ * @returns whether the term is observed.
+ */
+function termObserved(termId, { boot, sample, operation, machine }) {
+  const record = boot.manager;
+  const names = record.kind === 'record' ? record.bundled.map(row => row.name) : [];
+  const enabled = record.kind === 'record' && record.bundled.every(row => row.enabled === true);
+  const declaredNames = sample.declared.map(member => member.bundle);
+  const sameSet = names.length === declaredNames.length && declaredNames.every(name => names.includes(name));
+  const versionsHold = record.kind === 'record' && sample.declared.every(member => {
+    const row = record.bundled.find(candidate => candidate.name === member.bundle);
+    return row !== undefined && row.version === member.version;
+  });
+  const message = boot.failure === null ? '' : boot.failure.message;
+  const failed = boot.outcome === 'failed';
+  const markers = deviationMarkers(message);
+  const selectedAfterBoot = boot.installed.bundles;
+  switch (termId) {
+    case 'started':
+      return boot.outcome === 'started';
+    case 'set-equals-manifest':
+      return record.kind === 'record' && sameSet && enabled;
+    case 'version-pins-hold':
+      return versionsHold;
+    case 'user-class-empty':
+      return record.kind === 'record' && record.user.length === 0 && record.disabled.length === 0;
+    case 'absent-member-refused':
+      return failed && message.includes('(ds-bot) is missing');
+    case 'unpinned-member-refused':
+      return failed && markers.unpinned;
+    case 'selection-refused':
+      return failed && markers.unselected;
+    case 'every-failure-listed':
+      return failed && [markers.missing, markers.unpinned, markers.unselected].filter(Boolean).length >= 2;
+    case 'rebuild-keeps-the-set':
+      return operation === 'rebuild' && record.kind === 'record' && sameSet;
+    case 'rebuild-does-not-install-a-member':
+      return operation === 'rebuild' && failed && (markers.missing || markers.unpinned);
+    case 'rebuild-restores-the-selection':
+      return operation === 'rebuild' && machine.endsWith('/one-unselected') && declaredNames.every(name => selectedAfterBoot.includes(name));
+    default:
+      throw new Error('the model has no observation for term ' + JSON.stringify(termId));
+  }
+}
+
+/** The terms whose assertion is not part of the generated-row honesty check. */
+const termsJudgedElsewhere = new Set(['bundled-row-carries-no-control']);
+
+/**
+ * Judge one generated row against the sample: the decision's expectation (via
+ * `judgeBoot`) and the row's own term lists.
+ * @param row - the generated row.
+ * @param sample - the bench result the row's machine was sampled from.
+ * @param boot - the boot the row's operation names.
+ * @returns the problems found; empty means the row held.
+ */
+function judgeRow(row, sample, boot) {
+  const problems = judgeBoot(decisionOf(row.machine, row.operation), boot, sample.declared);
+  const asserted = [...(row.term === undefined ? [] : [row.term]), ...(row.held ?? []).map(entry => entry.term)];
+  const partition = new Set([...asserted, ...row.negated]);
+  const everyTerm = terms.map(term => term.id);
+  if (partition.size !== everyTerm.length || !everyTerm.every(id => partition.has(id))) {
+    problems.push(
+      'the row does not partition the model\'s terms into asserted/negated: asserted ' + JSON.stringify(asserted) +
+        ', negated ' + JSON.stringify(row.negated),
+    );
+  }
+  for (const termId of asserted) {
+    if (termsJudgedElsewhere.has(termId)) continue;
+    if (!termObserved(termId, { boot, sample, operation: row.operation, machine: row.machine })) {
+      problems.push('the row asserts ' + JSON.stringify(termId) + ' but the sample does not show it');
+    }
+  }
+  for (const termId of row.negated) {
+    if (termsJudgedElsewhere.has(termId)) continue;
+    if (termObserved(termId, { boot, sample, operation: row.operation, machine: row.machine })) {
+      problems.push('the row negates ' + JSON.stringify(termId) + ' but the sample shows it');
+    }
+  }
+  return problems;
 }
 
 /**
@@ -626,7 +889,6 @@ function judgeBoot(decision, boot, declared) {
     const off = record.bundled.filter(row => row.enabled !== true).map(row => row.name);
     if (off.length > 0) problems.push('bundled rows reported as not enabled: ' + JSON.stringify(off));
     for (const member of declared) {
-      if (member.origin === 'own') continue; // U5: the check exempts own members from the pin
       const row = record.bundled.find(candidate => candidate.name === member.bundle);
       if (row === undefined) continue;
       if (row.version !== member.version) problems.push('bundled row ' + member.bundle + ' is at ' + JSON.stringify(row.version) + ' but the manifest pins ' + JSON.stringify(member.version));
@@ -663,19 +925,27 @@ function bootOf(sample, operation) {
 
 /**
  * Take the machines one generated array set needs, at most `maxSamples`.
+ *
+ * `maxSamples` is a ceiling, not an equality (R-F15): a model that needs more
+ * machines than the budget allows fails here, loudly, instead of silently
+ * leaving cells untested.
  * @param rows - every generated row.
  * @param deadline - the flow's deadline, in epoch milliseconds.
  * @returns the samples by machine class id, and the rows the budget left unsampled.
+ * @throws {Error} when the model needs more machines than `maxSamples`.
  */
 async function takeMachines(rows, deadline) {
   const wanted = [...new Set(rows.map(row => row.machine))];
+  if (wanted.length > budget.maxSamples) {
+    throw new Error(
+      'the model needs ' + String(wanted.length) + ' machine(s) but the flow budget allows ' +
+        String(budget.maxSamples) + ' sample(s): raise the budget or shrink the model — a model that outgrew its ' +
+        'budget must not turn cells untested',
+    );
+  }
   const samples = new Map();
   const skipped = [];
   for (const machine of wanted) {
-    if (samples.size >= budget.maxSamples) {
-      skipped.push({ machine, why: 'the flow budget allows ' + String(budget.maxSamples) + ' samples and the model needs more' });
-      continue;
-    }
     if (Date.now() >= deadline) {
       skipped.push({ machine, why: 'the flow\'s ' + String(budget.flowBudgetMs) + 'ms budget was used up before this machine could be sampled' });
       continue;
@@ -705,7 +975,7 @@ function judgeRows(rows, samples, skipped) {
       judged.push({ ...row, status: 'untested', why: 'the sample carries no boot for ' + row.operation });
       continue;
     }
-    const problems = judgeBoot(decisionOf(row.machine, row.operation), boot, sample.declared);
+    const problems = judgeRow(row, sample, boot);
     judged.push({
       ...row,
       status: problems.length === 0 ? 'pass' : 'fail',
@@ -746,7 +1016,7 @@ function writeArray(name, body) {
  * Take the flow's sample, judge the generated arrays, and print the report.
  * @param options - the run's options.
  * @param options.generateOnly - generate the arrays without sampling.
- * @returns the run's summary, with `exitCode` 1 when a row failed.
+ * @returns the run's summary, with `exitCode` 1 when a row failed or a cell is untested.
  */
 export async function run(options = {}) {
   const startedAt = Date.now();
@@ -757,7 +1027,7 @@ export async function run(options = {}) {
     model: 'testing/flows/F1.md',
     harness: 'testing/flows/F1.harness.mjs',
     k,
-    generated: 'from `terms` and `decisions` in the harness: one row per term, the other terms negated where the model constructs their negation',
+    generated: 'from `terms` and `decisions` in the harness: one row per decision cell, the cell\'s primary term asserted and every other term carried as held or negated',
     size: generated.ptest.length,
     budget,
     rows: generated.ptest,
@@ -767,9 +1037,10 @@ export async function run(options = {}) {
     model: 'testing/flows/F1.md',
     harness: 'testing/flows/F1.harness.mjs',
     k,
-    generated: 'strength-2 covering array over set × selection × operation, under the negation constraint (the fully positive cell is left to PTEST)',
+    generated: 'strength-' + String(k) + ' covering array over set × selection × operation, under the negation constraint (the fully positive cells are left to PTEST)',
     size: generated.ntest.length,
     excludedByConstraint: generated.ntestExcluded,
+    covering: generated.covering,
     budget,
     rows: generated.ntest,
   };
@@ -785,9 +1056,11 @@ export async function run(options = {}) {
     arrays: {
       ptest: { size: generated.ptest.length, path: ptestPath },
       ntest: { size: generated.ntest.length, path: ntestPath, excludedByConstraint: generated.ntestExcluded.length },
+      covering: generated.covering,
     },
     unplaceableClasses,
     untestedCells,
+    implementationChoices,
     samples: [],
     judged: { ptest: [], ntest: [] },
     failingRows: [],
@@ -859,7 +1132,11 @@ export async function run(options = {}) {
   summary.cellsReached = summary.cells.filter(cell => cell.status !== 'untested').length;
   summary.failingRows = [...allJudged, ...summary.cells].filter(row => row.status === 'fail');
   summary.untestedRows = allJudged.filter(row => row.status === 'untested');
-  summary.exitCode = summary.failingRows.length === 0 ? 0 : 1;
+  const untested = summary.cells.filter(cell => cell.status === 'untested').length + summary.untestedRows.length;
+  summary.untestedCount = untested;
+  // An untested row or cell is a coverage hole, not a pass (R-F15): the only
+  // legitimate untested decisions are the declared `untestedCells`.
+  summary.exitCode = summary.failingRows.length === 0 && untested === 0 ? 0 : 1;
   summary.elapsedMs = Date.now() - startedAt;
   process.stdout.write(JSON.stringify(summary, undefined, 2) + '\n');
   return summary;
@@ -881,7 +1158,11 @@ if (isEntryPoint) {
   heading('F1 — 第一次把應用裝起來');
   try {
     const summary = await run({ generateOnly: args.has('--generate-only') });
-    heading('k = ' + String(summary.k) + '；PTEST ' + String(summary.arrays.ptest.size) + ' 列；NTEST ' + String(summary.arrays.ntest.size) + ' 列');
+    heading(
+      'k = ' + String(summary.k) + '；PTEST ' + String(summary.arrays.ptest.size) + ' 列；NTEST ' +
+        String(summary.arrays.ntest.size) + ' 列（強度 ' + String(summary.k) + ' 覆蓋已驗證，負向格 ' +
+        String(summary.arrays.covering.negativeRows) + ' 個）',
+    );
     for (const [array, rows] of Object.entries(summary.judged)) {
       for (const row of rows) {
         process.stderr.write(
@@ -891,7 +1172,11 @@ if (isEntryPoint) {
       }
     }
     if (summary.cells !== undefined) {
-      heading('決策格：' + String(summary.cellsReached) + ' / ' + String(summary.cells.length) + ' 格走過');
+      heading(
+        '決策格：' + String(summary.cellsReached) + ' / ' + String(summary.cells.length) + ' 格走過；' +
+          '未測列 ' + String(summary.untestedCount) + ' 筆；樣本 ' + String(summary.samples.length) + ' 台；' +
+          '耗時 ' + String(summary.elapsedMs) + 'ms',
+      );
       for (const cell of summary.cells) {
         process.stderr.write(
           '  [' + cell.decision + ' ' + cell.machine + ' × ' + cell.operation + ' → ' + cell.expect + '] ' + cell.status +
@@ -911,6 +1196,7 @@ if (isEntryPoint) {
       process.stderr.write(JSON.stringify({ benchFault: { code: error.code, message: error.message, detail: error.detail } }, undefined, 2) + '\n');
       process.exit(1);
     }
-    throw error;
+    process.stderr.write(JSON.stringify({ harnessError: { message: error.message, stack: error.stack } }, undefined, 2) + '\n');
+    process.exit(1);
   }
 }

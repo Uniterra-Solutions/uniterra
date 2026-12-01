@@ -7,9 +7,9 @@
  *
  * The exit status separates the two things a reader must not confuse:
  *
- *   0   the sample was taken. Whether the application started or failed is in
- *       the result, under `boots[].outcome`; that is the application's business,
- *       not the runner's.
+ *   0   the sample was taken. Whether the application started, exited, or
+ *       failed is in the result, under `boots[].outcome`; that is the
+ *       application's business, not the runner's.
  *   1   the bench could not take the sample at all. The fault's code and its
  *       evidence are printed to stderr, and no result is printed: a broken
  *       instrument never looks like a boot result.

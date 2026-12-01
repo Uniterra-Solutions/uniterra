@@ -149,7 +149,7 @@ consistent with a ruling recorded here.
 
 | 取不到 | 影響 | 處置 |
 | --- | --- | --- |
-| 彈窗「真的出現了」 | `REQ-F-F3-4` 的呈現面 | **降級**：`V03` 驗資料面（本次新停用而 `owed`、點名集合與原因）+ 應用 stderr 的證據行；渲染本身由 `T04` 的 client 檢查承擔，不進流程模型 |
+| 彈窗「真的出現了」 | `REQ-F-F3-4` 的呈現面 | **降級且無人承擔**：`V03` 驗資料面（本次新停用而 `owed`、點名集合與原因）+ 應用 stderr 的證據行；彈窗的渲染沒有任何檢查——`T04` 的契約沒有 client 檢查，`packages/` 下也沒有針對我方程式的測試檔，所以 `A13` 不再把它記成已指派。會關掉它的是：對 `packages/uniterra-plugin-manager/client/client.js` 的渲染做一個斷言，餵一列 `controls: []` 進去、斷言它不畫出任何控制，且不引入 DOM 依賴。 |
 | 管理器頁面與「沒有哪些控制」 | `REQ-F-F7-1/2/3` 的呈現面 | 同上，`V07` 驗 view model（兩類、`controls` 為空、管理器在自己那類） |
 | 一次發版的新清單 | `REQ-F-F3-1` 的宣告面 | 降級：`V03` 驗「清單 → 生成的 profile」的對應與 `--sync` 的移出；「換一份清單」不是機器能帶的東西 |
 | 真的第三方套件 | `REQ-F-F2-1` 的市場呈現 | 降級：`V02` 驗資料面（市場對 bundled 的呈現不由我們控制，D15 已定） |
@@ -277,3 +277,19 @@ D6 member-absent/all-selected × rebuild → fail: the run reached "started" ins
 **決定**：依賴安裝**只在佈署器這次真的建立了該 profile 時**發生（首次），不在既有 profile 上發生。這樣兩條都成立：新機器第一次啟動 bundled 就位（F1）；之後任何人刪掉一個 bundled 成員，下一次啟動由校驗拒絕、不補（F4）。`F1` 的 D6/D8 會自己回到綠。
 
 `T09c` 已經在日誌裡分辨 `created` 與 `already installed`，所以這是把安裝步驟掛在 `created` 那一支，而不是新邏輯。
+
+## A23 · 2026-12-01 · 選項 B：保留第三方 bundled 的 `dependencies`，改寫 `REQ-F-F1-2`
+
+**決定（owner，2026-12-01）**：保留現行的安裝路徑——六個第三方 bundled 成員繼續留在 profile 的 `dependencies`（`profiles/uniterra` 六個；`profiles/desktop` 五個，少的是只屬終端 profile 的 `@deepseek-harness-tui/dsh-tui`）——並改寫 `REQ-F-F1-2`，使它描述交付樹真正的行為，而不是斷言一個交付樹不具備的「任何表面都沒有移除」。這是選項 B。
+
+**Evidence**：
+
+- `profiles/uniterra/package.json` 的 `dependencies` 恰好是六個第三方 bundled 成員：`dshmarket`、`@deepseek-harness-tui/dsh-tui`、`ds-bot`、`dsh-context`、`dsh-pet`、`@xmanrui/dsh-im`。
+- `A12` 的讀法：`dshmarket@1.85.1` 的 Installed 分頁列出 profile 的全部 `dependencies`（只排除三個 in-box bundle），並提供 toggle 與 uninstall。
+- `A15` 的量測：把 `ds-bot` 從 `dsh.profile.bundles` 與 `dependencies` 移除，跑一次佈署器，宣告被加回來；套件本身不在磁碟，因此下一次啟動被校驗拒絕，訊息點名該成員並要求重新建置。
+
+**Ruling**：`REQ-F-F1-2` 現在只主張我方與 in-box 的 bundled 成員在我們擁有的表面（管理器、已安裝清單）沒有移除或關閉的控制；第三方的 bundled 成員在市場可能被提供移除，但那個移除不持久——下一次啟動還原宣告並拒絕，點名該成員與重建路徑——所以使用者總是被告知，不會在無聲中失去能力。`REQ-F-F2-1` 的三段措辭不變（我方與 in-box 無動作、第三方可能被提供移除、移除不持久）；`D15` 的發現不變（沒有第三方可用的排除入口），只有它對移除動作的結論改成這個讀法；§8 的市場列同步。§3 的三列 `refuse:無入口` 現在只覆蓋我方與 in-box，並新增一列市場移除（`apply`，不持久）；`D3` 保留原決策但限定在我們擁有的表面；不變式加上市場例外與「還原並拒絕」的保證。
+
+**Affected ids**：`REQ-F-F1-2`（改寫）、`REQ-F-F2-1`（不變，現在與 F1-2 同一讀法）、`D15`（結論改寫，發現不變）、§8（市場列）、§3（三列 `refuse:無入口` 限於我方與 in-box，新增市場移除列，不變式加上市場例外）、`D3`（保留決策，限定在我們擁有的表面並指向本條）、`T02`（產出六個 `dependencies` 的生成器；本決定下不變）、`T09`（不安裝第三方的佈署器；本決定下不變）。
+
+**Rejected（仍然開放）**：選項 A——把六個從 `dependencies` 拿掉，改由佈署器把第三方套件放進 profile。代價是首次安裝路徑要重做（佈署器目前明確不安裝第三方），而且 pnpm 之後可能把沒有被 `dependencies` 引用的套件剪掉。這條路隨時可以推回來；推回來時要改 `T02` 與 `T09`。

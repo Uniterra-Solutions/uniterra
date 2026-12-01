@@ -25,11 +25,16 @@
  * while the bench boots the terminal profile (A13 row 2). Every such cell is
  * named in `untestedCells` and is never counted as a pass.
  *
- * The page model is reached the way the product reaches it: off the profile
- * manifest of the machine the bench retained (`keep: true`), through the same
+ * The page model is reached the way the product reaches it: through the same
  * readers `packages/uniterra-plugin-manager/src/index.js` uses in `readView`,
- * and then `viewOf`. The bench's own result (`manager`) is a split of that same
- * record and is used as the cross-check, not as the input.
+ * and then `viewOf`. The bench's own result supplies two of those fields —
+ * `dependencies` from `boots.at(-1).installed`, the answers from
+ * `boots.at(-1).answers` (`A18`) — and the two it does not carry,
+ * `uniterra.bundled` (not `dsh.profile.bundles`, which `installed.bundles`
+ * holds) and the check's record (the bench's `manager` is a projection that
+ * drops fields a record row may not carry), are read off the profile manifest
+ * of the machine the bench retained (`keep: true`). The bench's `manager` is a
+ * split of that same record and is used as the cross-check, not as the input.
  *
  * It builds no fixture, starts no application itself, and decides no rule the
  * model does not already state. A sample that the bench cannot take is a bench
@@ -50,8 +55,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { BenchFault, limits, takeSample } from '../bench/index.mjs';
-import { readAnswers } from '../../packages/uniterra-plugin-manager/src/decisions.js';
-import { bundledOf, dependenciesOf, readProfileManifest, recordOf } from '../../packages/uniterra-plugin-manager/src/profile.js';
+import { bundledOf, readProfileManifest, recordOf } from '../../packages/uniterra-plugin-manager/src/profile.js';
 import { viewOf } from '../../packages/uniterra-plugin-manager/src/view.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -221,7 +225,7 @@ export const terms = Object.freeze([
     id: 'no-ours-in-the-user-class',
     claim: '只有我方那一類的機器上，第二類為空；清單宣告的每一個名稱都在第一類，沒有任何一列漏進第二類（漏過去就會帶著 remove）。',
     surface: 'data',
-    clause: 'REQ-F-F7-2 的資料面前提；PRD §4 F7 必須永不發生「管理器把兩類混在一起而使用者無法分辨」',
+    clause: 'REQ-F-F7-2 的資料面前提（「第二類為空」是 §8／F7 正常路徑呈現句的推論，不是 PRD 直述的句子；記為實作選擇，見 U11）；PRD §4 F7 必須永不發生「管理器把兩類混在一起而使用者無法分辨」',
   },
   {
     id: 'manager-in-the-bundled-class',
@@ -239,13 +243,13 @@ export const terms = Object.freeze([
     id: 'disabled-plugin-is-marked-with-its-reason-and-controls',
     claim: '被啟動檢查停用的使用者插件仍在第二類：state 為 disabled、reason 是失敗的要求、controls 恰好 ["remove","keep"]；頁面模型的 dialog 點名它，第一次停用的那次開機也由啟動檢查點名（同一個原因）。',
     surface: 'data',
-    clause: 'PRD §4 F7 邊界行為「管理器標示它被停用，並給出去留的處置」；§8「被停用的標示並可處置」；REQ-F-F3-4 的管理器面',
+    clause: 'PRD §4 F7 邊界行為「管理器標示它被停用，並給出去留的處置」；§8「被停用的標示並可處置」；REQ-F-F3-4 的管理器面（dialog 點名由 REQ-F-F3-4 陳述，見 U9）',
   },
   {
     id: 'keep-leaves-the-plugin-disabled',
-    claim: '選擇保留之後（boot C），該插件仍在第二類、仍為 disabled、controls 仍為 ["remove","keep"]，停用的 disabledAt 印記不變；我方那一類不變。',
+    claim: '選擇保留之後（boot C），該插件仍在第二類、仍為 disabled、controls 仍為 ["remove","keep"]，停用的 disabledAt 印記不變，且答案已記錄所以頁面模型不再問它（dialog 為 null、這一步回報 still disabled）；我方那一類不變。',
     surface: 'data',
-    clause: 'PRD §3「使用者對被停用插件選擇保留」→ apply，之後必須成立「它維持停用，直到依賴再次相容」；§4 F7 邊界行為',
+    clause: 'PRD §3「使用者對被停用插件選擇保留」→ apply，之後必須成立「它維持停用，直到依賴再次相容」；§4 F7 邊界行為；REQ-F-F3-5 的失敗樣貌「使用者每次啟動都被同一個彈窗詢問同一件事」',
   },
   {
     id: 'removing-a-user-plugin-removes-it-from-the-user-class',
@@ -305,10 +309,10 @@ export const untestedCells = Object.freeze([
   },
   {
     id: 'U6',
-    cell: '使用者的「保留」寫進 `<profile>/uniterra-plugin-manager.json`，之後的 dialog 不再問',
+    cell: '答案檔本身的形狀（`uniterra-plugin-manager.json` 的 `schemaVersion` 與 `answers` 列）',
     surface: 'data',
-    why: 'bench 的 `keep` 是「什麼都不寫」（`testing/bench/README.md` §userAction、`lib/machine.mjs`），不是 T04 的 `writeAnswer`；答案檔在 benched 機器上不存在，所以 boot C 之後頁面模型的 dialog 仍點名它（未被回答）。本模型只判保留之後的插件狀態（仍 disabled、印記不變），答案檔與 dialog 收斂是 T04 的寫入路徑，不經 bench。',
-    owner: '`T04`（`decisions.js:writeAnswer`）；F3 的 U3 記同一個儀器缺口',
+    why: 'bench 的 `keep` 已經按產品的方式寫入答案檔並回讀（`boot.answers`、`action.answer`；`testing/bench/lib/answers.mjs` 可 import 時經 `decisions.js:writeAnswer` 寫、否則以同形狀的鏡像寫，檔案讀不回來才是 bench fault），所以模型判的是它的**效果**：D9 判保留之後頁面模型不再問（`dialog` 為 `null`）、boot C 回報「still disabled」、插件仍 `disabled`、印記不變。未判的是檔案本身的位元組與 `writeAnswer` 的原子替換，那屬於 `T04` 的 `decisions.js`。',
+    owner: '`T04`（`decisions.js` 的 `readAnswers`／`writeAnswer`）',
   },
   {
     id: 'U7',
@@ -323,6 +327,36 @@ export const untestedCells = Object.freeze([
     surface: 'data',
     why: '那個分支查 `dependencies` 決定呈現或拒絕；取樣面上，檢查只為它找到的 user 套件寫停用紀錄，每個停用都在 `plugins` 有一列，所以這個分支在 benched 機器上到不了。模型只判得到「每一筆停用都對應一列」。',
     owner: '`T04`（`view.js` 的 `dependencies` 判斷）',
+  },
+]);
+
+/**
+ * The expectations the model judges whose clause is not F7's own sentence
+ * (R-F11). These are **not** untested cells: each is decided, and this table
+ * records where its expectation really comes from — a neighbouring requirement
+ * that states it, or the implementation's choice where no sentence does.
+ *
+ * They are kept out of `untestedCells` so a run does not report decided cells as
+ * untested; `F7.md` §7 lists them as `U9`–`U11` beside the untested table.
+ */
+export const expectationSources = Object.freeze([
+  {
+    id: 'U9',
+    cell: 'D3 的「dialog 點名被停用的插件」（`disabled-plugin-is-marked-with-its-reason-and-controls` 的 dialog 半）',
+    surface: 'data',
+    statedBy: '`REQ-F-F3-4`「校驗停用任何插件後，啟動完成時以一個彈窗點名這些插件」：F7 的句子只說管理器標示停用並給出去留的處置，沒有說 dialog 點名',
+  },
+  {
+    id: 'U10',
+    cell: 'D1／D2 的「沒有 dialog」',
+    surface: 'data',
+    statedBy: '`REQ-F-F3-4` 把彈窗限定在「校驗停用任何插件後」，所以在沒有停用者的機器上沒有彈窗；F7 的句子沒有說這件事',
+  },
+  {
+    id: 'U11',
+    cell: '`no-ours-in-the-user-class` 的資料前提：只有我方那一類的機器上第二類為空、宣告的每個名稱都在第一類',
+    surface: 'data',
+    statedBy: '實作選擇：PRD 只說「兩類插件分開呈現」（§8／F7 正常路徑的呈現句），「第二類為空」是從那句推論出來的；`view.js` 的實作（清單只列紀錄的列、分類由 `uniterra.bundled` 決定）讓它在這台機器上必然成立',
   },
 ]);
 
@@ -363,7 +397,7 @@ export const decisions = Object.freeze([
       start: 'started',
       presentation: '兩類都呈現：第一類等於清單的宣告，第二類是那一個使用者插件（enabled、["remove"]）；沒有 dialog。',
     },
-    clause: 'REQ-F-F7-1；PRD §4 F7 正常路徑；§8 管理器',
+    clause: 'REQ-F-F7-1；PRD §4 F7 正常路徑；§8 管理器；「沒有 dialog」由 REQ-F-F3-4 陳述（彈窗只在停用後出現；見 U10）',
   },
   {
     id: 'D2',
@@ -373,7 +407,7 @@ export const decisions = Object.freeze([
       start: 'started',
       presentation: '兩類都在，第二類為空；第一類的每一列都沒有控制；管理器自己在第一類且沒有控制。',
     },
-    clause: 'REQ-F-F7-1、REQ-F-F7-2、REQ-F-F7-3；PRD §4 F7 邊界行為（管理器看自己）',
+    clause: 'REQ-F-F7-1、REQ-F-F7-2、REQ-F-F7-3；PRD §4 F7 邊界行為（管理器看自己）；「沒有 dialog」由 REQ-F-F3-4 陳述（見 U10）',
   },
   {
     id: 'D3',
@@ -383,7 +417,7 @@ export const decisions = Object.freeze([
       start: 'started',
       presentation: '被停用的使用者插件仍在第二類：disabled、帶失敗的要求、["remove","keep"]；頁面模型的 dialog 點名它，這次開機也由啟動檢查點名。',
     },
-    clause: 'REQ-F-F7-1（dispositioning 的那一類）；PRD §4 F7 邊界行為；§8「被停用的標示並可處置」',
+    clause: 'REQ-F-F7-1（dispositioning 的那一類）；PRD §4 F7 邊界行為；§8「被停用的標示並可處置」；dialog 點名由 REQ-F-F3-4 陳述（見 U9）',
   },
   {
     id: 'D4',
@@ -441,7 +475,7 @@ export const decisions = Object.freeze([
     action: 'keep-disabled',
     expect: {
       start: 'started',
-      presentation: '選擇保留之後（boot C），它仍在第二類、仍 disabled、仍是 ["remove","keep"]、停用印記不變；我方那一類不變。',
+      presentation: '選擇保留之後（boot C），它仍在第二類、仍 disabled、仍是 ["remove","keep"]、停用印記不變；答案已記錄，所以 dialog 不再問它；我方那一類不變。',
     },
     clause: 'PRD §3「使用者對被停用插件選擇保留」→ 它維持停用；§4 F7 邊界行為；REQ-F-F3-5',
   },
@@ -619,12 +653,31 @@ function require_(problems, condition, message) {
 /**
  * The page model on the machine the bench retained, reached the way the product
  * reaches it: `uniterra-plugin-manager/src/index.js`'s `readView`, which reads
- * the profile manifest, the check's record, `uniterra.bundled`, `dependencies`
- * and the answer file, and calls `viewOf`.
+ * the check's record, `uniterra.bundled`, `dependencies` and the answer file,
+ * and calls `viewOf`.
+ *
+ * Two of those fields come from the bench's own result: `dependencies` from
+ * `boots.at(-1).installed` and the answers from `boots.at(-1).answers` (the read
+ * `A18` added; a flow no longer keeps a machine for either). The third,
+ * `uniterra.bundled`, the bench does not carry: `installed.bundles` is
+ * `dsh.profile.bundles`, the selection, a different field, and the class split
+ * is decided by `uniterra.bundled` alone. So the harness reads the retained
+ * profile manifest for that one field — and for the check's record beside it,
+ * because the bench's `manager` projection drops fields a record row must not
+ * carry and the model asserts that the record itself carries no control.
  * @param result - the bench sample result, with its machine retained.
  * @returns the page model (or its `unreadable` reason) and the fields it read.
  */
 function viewOn(result) {
+  const boot = result.boots.at(-1);
+  const installed = boot.installed;
+  if (installed === undefined || installed.dependencies === null || typeof installed.dependencies !== 'object' || Array.isArray(installed.dependencies)) {
+    return {
+      status: 'unreadable',
+      profile: result.profile,
+      detail: 'the bench result carries no usable installed profile declaration (dependencies): ' + JSON.stringify(installed?.dependencies),
+    };
+  }
   const profileDir = join(result.machine.home, 'profiles', result.profile);
   const manifestRead = readProfileManifest(profileDir);
   if (manifestRead.kind !== 'ok') {
@@ -648,23 +701,25 @@ function viewOn(result) {
   }
   const bundled = bundledOf(manifestRead.manifest);
   if (bundled.kind !== 'ok') return { status: 'unreadable', profile: result.profile, detail: bundled.detail };
-  const dependencies = dependenciesOf(manifestRead.manifest);
-  if (dependencies.kind !== 'ok') return { status: 'unreadable', profile: result.profile, detail: dependencies.detail };
-  const answers = readAnswers(profileDir);
+  const answers = boot.answers;
+  if (answers === undefined) {
+    return { status: 'unreadable', profile: result.profile, detail: 'the bench result carries no answer-file read for boot ' + boot.phase };
+  }
+  const dependencies = { ...installed.dependencies };
   const view = viewOf({
     profile: result.profile,
     record: record.record,
     bundled: bundled.names,
-    dependencies: dependencies.dependencies,
-    answers: answers.kind === 'ok' ? answers.answers : [],
-    warnings: answers.kind === 'unreadable' ? [{ reason: 'answers-unreadable', detail: answers.detail }] : [],
+    dependencies,
+    answers: answers.kind === 'ok' ? answers.entries : [],
+    warnings: answers.kind === 'unreadable' ? [{ reason: 'answers-unreadable', detail: answers.why }] : [],
   });
-  return { ...view, provenance: { bundled: bundled.names, dependencies: dependencies.dependencies, record: record.record, answers: answers.kind } };
+  return { ...view, provenance: { bundled: bundled.names, dependencies, record: record.record, answers: answers.kind } };
 }
 
 /**
  * Read one sample and build the observation its cells are judged on, then
- * discard the machine the bench retained for the read.
+ * discard the machine the bench retained for the `uniterra.bundled` read.
  * @param sampleKey - `machine/action`.
  * @returns the observation.
  */
@@ -837,6 +892,28 @@ function judgeCellState(decision, observation, { bundledRows, userRows, first, l
 
   if (decision.action === 'keep-disabled') {
     require_(problems, last.phase === 'C', 'the keep is judged on boot ' + last.phase + ' instead of the boot after the action (C)');
+    // The keep is the user's answer, and the answer is observable here: the
+    // bench performs it the way the product does (through the manager's own
+    // writer, read back as `boot.answers`) and the next boot reads the record
+    // again. So the page model must stop asking while the plugin stays
+    // disabled, and the boot must report it as still disabled rather than as a
+    // new disablement (PRD §3's "keep" row; `REQ-F-F3-5`'s failure shape is
+    // exactly "the same dialog every start").
+    require_(
+      problems,
+      dialog === null,
+      'the page model still asks about the kept disablement: ' + JSON.stringify(dialog === null ? null : dialog.entries.map(entry => entry.name)),
+    );
+    require_(
+      problems,
+      last.dialog.owed === false,
+      'the boot after the keep still owes a new-disablement announcement: ' + JSON.stringify(last.dialog.owed),
+    );
+    require_(
+      problems,
+      sameList(last.dialog.stillDisabled.map(entry => entry.name), [userPlugin.name]),
+      'the boot after the keep reports ' + JSON.stringify(last.dialog.stillDisabled.map(entry => entry.name)) + ' as still disabled instead of exactly the kept plugin',
+    );
     const row = userRows.find(candidate => candidate.name === userPlugin.name);
     require_(problems, row !== undefined, 'the kept plugin is no longer a row of the user class: ' + JSON.stringify(namesOf(userRows)));
     if (row !== undefined) {
@@ -1108,6 +1185,7 @@ export async function run(options = {}) {
     },
     impossibleCells,
     untestedCells,
+    expectationSources,
     samples: [],
     judged: { ptest: [], ntest: [] },
     failingRows: [],

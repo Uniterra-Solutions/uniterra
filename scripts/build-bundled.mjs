@@ -14,15 +14,20 @@
  *   node scripts/build-bundled.mjs                    # regenerate both profiles
  *   node scripts/build-bundled.mjs --sync --home DIR  # also update an installed home
  *
- * Only a third-party bundle becomes a dependency: the out-of-tree package pnpm
- * installs into the profile, at the pinned version. A member the installation
- * carries (`origin: "installation"` — the base layer and the web surface) is
- * resolved from the installation, and an own bundle is resolved from the
- * profile's own `node_modules`, which `scripts/install-uniterra.mjs` fills with
- * a symlink to this tree's `packages/<bundle>` on every start; both stay out of
- * `dependencies`. That list is a surface we do not control — the plugin market's
- * Installed tab lists every dependency of a profile and offers to remove it — so
- * a bundled member must never be one.
+ * Exactly the third-party members become `dependencies`, at the pinned version,
+ * and no other member does. A third-party bundle must be a dependency because
+ * `dependencies` is the only list pnpm installs from: it is the only path that
+ * puts the out-of-tree package into the profile, and a first start has no other
+ * way to obtain it. A member the installation carries (`origin:
+ * "installation"` — the base layer and the web surface) is resolved from the
+ * installation, and an own bundle is resolved from the profile's own
+ * `node_modules`, which `scripts/install-uniterra.mjs` fills with a symlink to
+ * this tree's `packages/<bundle>` on every start; both must stay out of
+ * `dependencies`, because a dependency is exactly what the plugin market's
+ * Installed tab offers to remove. So the dependency table is not free of
+ * bundled members and must not be "fixed" to be: delete the third-party
+ * entries and pnpm no longer installs them, and the first start is missing
+ * every one.
  *
  * An own member's version is the version its package declares, not a placeholder
  * the manifest may leave empty. The manifest is hand-authored and carries that

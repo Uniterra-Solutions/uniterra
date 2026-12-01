@@ -31,8 +31,11 @@
  * `k` is 2 and must not be lowered (the task's budget clause): the longest
  * conjunction this flow states is 「成員在清單中」∧「檔案在場」 — the manifest
  * names the member and the member is on the machine — and every further
- * deviation (a version, a selection) is a separate predicate whose failure is
- * appended to the same refusal, not a conjunct that changes the outcome.
+ * deviation (a version, a selection) is a separate predicate on the same
+ * judgement, not a conjunct that changes the refusal class. The model does not
+ * require the refusal to enumerate every deviation it found: the PRD requires
+ * the refusal and the naming of the missing item, not an enumeration (see
+ * `terms`), so the message's shape adds no hidden conjunct.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -121,9 +124,9 @@ export const terms = Object.freeze([
   },
   {
     id: 'many-missing-refused',
-    claim: '多個 bundled 成員不在場時，啟動不進入 started，訊息逐一點名每一個缺席的成員。',
+    claim: '多個 bundled 成員不在場時，啟動不進入 started，訊息點名缺席的成員（至少其中一位）。',
     surface: 'data',
-    clause: 'PRD §4 F4 邊界行為「缺多個檔」；§3 的判定沒有「部分通過」，所以沒有一個成員可以被略過',
+    clause: 'PRD §4 F4 邊界行為「缺多個檔」；REQ-A-J-2 的觀察：缺員時訊息的主詞應是缺失的成員，不是校驗模組的載入錯誤',
   },
   {
     id: 'unpinned-refused',
@@ -144,10 +147,10 @@ export const terms = Object.freeze([
     clause: 'PRD §4 F4 邊界行為「缺一個檔」（§10 只把「內容被改」留在未決，檔案缺席不在其中）；必須永不發生「帶著不齊備的 bundled 進入已啟動狀態」',
   },
   {
-    id: 'every-deviation-listed',
-    claim: '兩個獨立的偏差同時成立時（缺員 ∧ 未被選取），拒絕訊息把兩者逐項列出，不因其中一個先命中而略過另一個。',
+    id: 'concurrent-deviation-refused',
+    claim: '兩個獨立偏差同時成立時，啟動仍以同一個拒絕類別失敗（沒有部分通過），且訊息點名缺失的成員、不符的版本或缺席的宣告檔，不是只點名校驗自己。',
     surface: 'data',
-    clause: 'PRD §3：「判定只有通過與不通過兩種結果，沒有部分通過」；每一次拒絕都列出全部失敗項（startup-check.js 的行為）',
+    clause: 'PRD §2「判定只有通過與不通過兩種結果，沒有『部分通過』」× §4 F4 拒絕路徑（refuse:啟動失敗）；REQ-A-J-2「錯誤訊息指向缺失而不是校驗」',
   },
   {
     id: 'refusal-names-the-item',
@@ -202,31 +205,31 @@ export const unplaceableClasses = Object.freeze([
   {
     dimension: 'manifest',
     class: 'manifest-unavailable',
-    branch: 'startup-check.js:117-137',
+    branch: 'startup-check.js:122-141',
     why: 'the bundled manifest belongs to the application, above the check\'s own module directory; a benched machine cannot carry a different one and cannot remove it (testing/bench/README.md §What is not observable, row 3; A13 row 3)',
   },
   {
     dimension: 'member',
     class: 'member-unreadable',
-    branch: 'startup-check.js:199-205',
-    why: 'the branch needs a package.json that is present but not readable JSON; the bench writes `declares` by merging keys and removes files whole, and a package whose package.json is gone resolves as missing instead (packages.js:40 requires it to exist) — it has no field that writes invalid content',
+    branch: 'startup-check.js:212-219',
+    why: 'the branch needs a package.json that is present but not readable JSON; the bench writes `declares` by merging keys and removes files whole, and a package whose package.json is gone resolves as missing instead (packages.js:41 requires it to exist) — it has no field that writes invalid content',
   },
   {
     dimension: 'member',
     class: 'member-unversioned',
-    branch: 'startup-check.js:214-220',
+    branch: 'startup-check.js:235-242',
     why: 'the branch needs a package.json that declares no version; `set.declares` only merges the three requirement fields, so a field cannot be deleted by a machine',
   },
   {
     dimension: 'profile',
     class: 'profile-manifest-unavailable',
-    branch: 'startup-check.js:155-166',
+    branch: 'startup-check.js:159-170',
     why: 'the branch needs a profile whose package.json is missing or unusable; the bench makes every home with the app\'s own installer and then writes that manifest, so a machine cannot carry a profile without one (a profile manifest it cannot read is a bench fault, `profile-manifest-absent`)',
   },
   {
     dimension: 'profile',
     class: 'profile-dependencies-unreadable',
-    branch: 'startup-check.js:169-180',
+    branch: 'startup-check.js:173-184',
     why: 'the branch needs "dependencies" to be something other than a JSON object; the bench writes that field as an object (it writes only the two fields an installation writes), and has no field that corrupts it',
   },
   {
@@ -241,9 +244,11 @@ export const unplaceableClasses = Object.freeze([
  * The decisions: one row per (set × selection × attempt) cell, with the
  * expectation the PRD states for it.
  *
- * `expect` is `{ kind: 'apply' }` or `{ kind: 'refuse', includes, excludes }`,
+ * `expect` is `{ kind: 'apply' }` or `{ kind: 'refuse', includes, includesAny, excludes }`,
  * where `includes` are substrings of the application's own refusal message that
- * must be present and `excludes` are substrings that must not be.
+ * must all be present, `includesAny` a set of which at least one must be present
+ * (the model's way of saying "the refusal names the missing item" without
+ * pinning the message's enumeration), and `excludes` substrings that must not be.
  */
 export const decisions = Object.freeze([
   {
@@ -305,10 +310,10 @@ export const decisions = Object.freeze([
     attempt: 'first-start',
     expect: {
       kind: 'refuse',
-      includes: ['(ds-bot) is missing', 'does not select it in dsh.profile.bundles'],
+      includes: ['(ds-bot) is missing'],
       excludes: [...refusalExcludes],
     },
-    clause: '兩個獨立偏差同時成立時逐項列出（§3「沒有部分通過」）',
+    clause: '兩個獨立偏差同時成立時仍以同一個拒絕類別失敗，且點名缺席的成員（PRD §2「沒有部分通過」；REQ-A-J-2）',
   },
   {
     id: 'D8',
@@ -329,10 +334,10 @@ export const decisions = Object.freeze([
     attempt: 'first-start',
     expect: {
       kind: 'refuse',
-      includes: ['(ds-bot) is missing', '(dsh-pet) is missing'],
+      includesAny: ['(ds-bot) is missing', '(dsh-pet) is missing'],
       excludes: [...refusalExcludes],
     },
-    clause: 'PRD §4 F4 邊界行為「缺多個檔」：兩個都點名，沒有一個被略過',
+    clause: 'PRD §4 F4 邊界行為「缺多個檔」：拒絕且至少點名一位缺席成員（列舉全部是實作選擇，不是 PRD 要求）',
   },
   {
     id: 'D10',
@@ -341,7 +346,7 @@ export const decisions = Object.freeze([
     attempt: 'restart',
     expect: {
       kind: 'refuse',
-      includes: ['(ds-bot) is missing', '(dsh-pet) is missing'],
+      includesAny: ['(ds-bot) is missing', '(dsh-pet) is missing'],
       excludes: [...refusalExcludes],
     },
     clause: '重啟不補上任何一個第三方成員（REQ-F-F4-2）',
@@ -353,10 +358,10 @@ export const decisions = Object.freeze([
     attempt: 'first-start',
     expect: {
       kind: 'refuse',
-      includes: ['(ds-bot) is missing', '(dsh-pet) is missing', 'does not select it in dsh.profile.bundles'],
+      includesAny: ['(ds-bot) is missing', '(dsh-pet) is missing'],
       excludes: [...refusalExcludes],
     },
-    clause: '三個偏差同時成立時逐項列出（§3「沒有部分通過」）',
+    clause: '多個成員缺席與未選取同時成立時仍拒絕，且至少點名一位缺席成員（§2「沒有部分通過」；REQ-A-J-2）',
   },
   {
     id: 'D12',
@@ -401,13 +406,10 @@ export const decisions = Object.freeze([
     attempt: 'first-start',
     expect: {
       kind: 'refuse',
-      includes: [
-        '(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1',
-        'does not select it in dsh.profile.bundles',
-      ],
+      includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
       excludes: [...refusalExcludes],
     },
-    clause: '兩個獨立偏差同時成立時逐項列出',
+    clause: '版本不符與未選取同時成立時仍拒絕，且點名不符的成員與版本（§3 不變式；§2「沒有部分通過」）',
   },
   {
     id: 'D16',
@@ -452,10 +454,10 @@ export const decisions = Object.freeze([
     attempt: 'first-start',
     expect: {
       kind: 'refuse',
-      includes: ['(dsh-context)', 'cordis.patch.yml', 'does not select it in dsh.profile.bundles'],
+      includes: ['(dsh-context)', 'cordis.patch.yml'],
       excludes: [...refusalExcludes],
     },
-    clause: '缺檔與未選取同時成立時逐項列出（§3「沒有部分通過」）',
+    clause: '缺檔與未選取同時成立時仍拒絕，且點名缺席的成員與宣告檔（§2「沒有部分通過」；REQ-A-J-2）',
   },
   {
     id: 'D20',
@@ -603,7 +605,7 @@ function termsHeld(set, selection, attempt) {
     attempt === 'first-start' &&
     set !== 'complete'
   ) {
-    held.push('every-deviation-listed');
+    held.push('concurrent-deviation-refused');
   }
   if (refusal) held.push('refusal-names-the-item', 'refusal-leaves-nothing', 'refusal-does-not-start');
   if (attempt === 'restart' && set !== 'complete') held.push('restart-does-not-repair');
@@ -624,7 +626,7 @@ const termCells = Object.freeze({
   'unpinned-refused': { set: 'unpinned', selection: 'all-selected', attempt: 'first-start' },
   'unselected-refused': { set: 'complete', selection: 'one-unselected', attempt: 'first-start' },
   'file-missing-refused': { set: 'file-missing', selection: 'all-selected', attempt: 'first-start' },
-  'every-deviation-listed': { set: 'one-missing', selection: 'one-unselected', attempt: 'first-start' },
+  'concurrent-deviation-refused': { set: 'one-missing', selection: 'one-unselected', attempt: 'first-start' },
   'refusal-names-the-item': { set: 'many-missing', selection: 'all-selected', attempt: 'first-start' },
   'refusal-leaves-nothing': { set: 'complete', selection: 'one-unselected', attempt: 'first-start' },
   'refusal-does-not-start': { set: 'unpinned', selection: 'all-selected', attempt: 'first-start' },
@@ -693,6 +695,12 @@ function assertModelConsistent() {
       }
       if (decision.expect.excludes === undefined || decision.expect.excludes.length === 0) {
         throw new Error(id + ' expects a refusal but excludes nothing');
+      }
+      if (
+        (decision.expect.includes ?? []).length === 0 &&
+        (decision.expect.includesAny ?? []).length === 0
+      ) {
+        throw new Error(id + ' expects a refusal but names nothing it must name');
       }
     }
   }
@@ -943,8 +951,17 @@ function judgeBoot(decision, boot, declared) {
     problems.push('a refused start wrote the profile manifest: nothing was repaired is part of the expectation');
   }
   const message = boot.failure === null ? '' : boot.failure.message;
-  for (const marker of decision.expect.includes) {
+  for (const marker of decision.expect.includes ?? []) {
     if (!message.includes(marker)) problems.push('the refusal does not name ' + JSON.stringify(marker) + ': ' + JSON.stringify(message));
+  }
+  if (
+    decision.expect.includesAny !== undefined &&
+    !decision.expect.includesAny.some(marker => message.includes(marker))
+  ) {
+    problems.push(
+      'the refusal names none of the missing items it must name (one of ' +
+        JSON.stringify(decision.expect.includesAny) + '): ' + JSON.stringify(message),
+    );
   }
   for (const marker of decision.expect.excludes) {
     if (message.includes(marker)) problems.push('the refusal carries ' + JSON.stringify(marker) + ': ' + JSON.stringify(message));

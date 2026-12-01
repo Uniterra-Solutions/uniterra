@@ -46,6 +46,9 @@ const declaredFields = ['engines', 'peerDependencies', 'dependencies'];
 /** What a user may do to a disabled plugin: the two dispositions the PRD gives them. */
 const userActions = ['keep', 'remove'];
 
+/** How the application is started: through the launcher's profile flag, or through the terminal entry. */
+const launchModes = ['profile', 'shell'];
+
 /** The fields a checkout description may carry. */
 const checkoutFields = ['build', 'artifacts', 'record'];
 
@@ -412,7 +415,7 @@ function describeCheckout(value) {
  * Normalise one sample description.
  * @param sample - the description, as a caller wrote it.
  * @param manifest - the read bundled manifest.
- * @returns {{ id: string, note: string | null, profile: string, set: object,
+ * @returns {{ id: string, note: string | null, profile: string, launch: 'profile' | 'shell', set: object,
  *   advance: null | { install: boolean, set: object | null },
  *   userAction: null | { bundle: string, do: string },
  *   checkout: null | object }} the machine states to place.
@@ -423,8 +426,8 @@ export function normalizeSample(sample, manifest) {
     throw fault('sample-unreadable', 'a sample must be an object');
   }
   for (const field of Object.keys(sample)) {
-    if (!['id', 'note', 'profile', 'args', 'set', 'advance', 'userAction', 'checkout'].includes(field)) {
-      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, set, advance, userAction, checkout');
+    if (!['id', 'note', 'profile', 'args', 'launch', 'set', 'advance', 'userAction', 'checkout'].includes(field)) {
+      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, launch, set, advance, userAction, checkout');
     }
   }
   if (sample.args !== undefined && (!Array.isArray(sample.args) || !sample.args.every(arg => typeof arg === 'string'))) {
@@ -438,6 +441,16 @@ export function normalizeSample(sample, manifest) {
     throw fault(
       'sample-unreadable',
       'profile ' + JSON.stringify(profile) + ' is not one of the bundled manifest\'s profiles (' + manifest.profiles.join(', ') + ')',
+    );
+  }
+  const launch = sample.launch ?? 'profile';
+  if (!launchModes.includes(launch)) {
+    throw fault('sample-unreadable', 'launch must be one of ' + launchModes.join(', ') + ', got ' + JSON.stringify(sample.launch));
+  }
+  if (launch === 'shell' && profile !== 'uniterra') {
+    throw fault(
+      'sample-unreadable',
+      'launch "shell" boots the terminal entry (bin/uniterra), which hands over to the uniterra profile; profile ' + JSON.stringify(profile) + ' cannot be started that way',
     );
   }
   const set = describeSet(sample.set, manifest, profile, 'set');
@@ -489,6 +502,7 @@ export function normalizeSample(sample, manifest) {
     id: sample.id,
     note: typeof sample.note === 'string' ? sample.note : null,
     profile,
+    launch,
     args: [...(sample.args ?? [])],
     set,
     advance,

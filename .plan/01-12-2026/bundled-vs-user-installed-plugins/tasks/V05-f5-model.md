@@ -4,11 +4,11 @@
 | --- | --- |
 | Task | `V05` |
 | Class | `verification` |
-| Requirement | `REQ-F-F5-1` |
+| Requirement | `REQ-F-F5-1`, `REQ-F-F5-2` |
 | Depends on | `G1` |
 | Flow | F5 |
 | Owned files | `testing/flows/F5.md`<br>`testing/flows/F5.harness.mjs` |
-| REQs | `REQ-F-F5-1` |
+| REQs | `REQ-F-F5-1`, `REQ-F-F5-2` |
 | Plan | `.plan/01-12-2026/bundled-vs-user-installed-plugins/` |
 | PRD | [`../PRD.md`](../PRD.md) — §4 F5 |
 | DAG and other tasks | [`../TASKS.md`](../TASKS.md) |
@@ -16,9 +16,9 @@
 
 ## Verification
 
-- **Flow**：`uniterra` × {無額外參數, 帶額外參數} → 進入文字介面；不變式「終端入口不啟動桌面應用」。
-- **Covers**：`T01`（殼層與轉交）。
-- **Shape**：`A modelling`（服務 `REQ-F-F5-1`）。
+- **Flow**：`uniterra` × {無額外參數, 帶額外參數} → 進入文字介面；第一個詞 → 到達的 profile 與內層參數；不變式「終端入口不啟動桌面應用」。
+- **Covers**：`T01`（殼層與轉交，含 `REQ-F-F5-2` 的詞→參數映射）。
+- **Shape**：`A modelling`（服務 `REQ-F-F5-1`、`REQ-F-F5-2`）。
 - **Files owned**：
   - `testing/flows/F5.md` — 決策表：第一個詞 × 其餘參數 → 到達的 profile 與它收到的內層參數。
   - `testing/flows/F5.harness.mjs` — harness 入口，經由 `testing/bench` 取樣。
@@ -36,3 +36,4 @@
 2. Files：對照 `Owned files`。
 3. 與本檔不符之處與原因。
 4. 發現的生產缺陷（附 seam）與未交付部分。
+5. 反向控制：改掉模型裡的一個字面值（寫出是哪一個），重跑必須變紅；記下變紅的那一列原文與重跑輸出，還原後再跑一次確認全綠。

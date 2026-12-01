@@ -31,10 +31,13 @@
  *   /opt/homebrew/bin/node testing/flows/F5.harness.mjs --generate-only
  *
  * `k` is 1 and must not be raised (the task's budget clause). The model has one
- * factor — the inner command line the shell hands over — and each row asserts
- * one term; strength 1 over that factor's four classes covers every class, and a
- * strength-2 array would sample the same four rows. See `F5.md` §4.2: `k = 1`
- * here is the complete strength for this model, not a reduction of it.
+ * factor — the inner command line the shell hands over — and every PTEST row
+ * asserts one term; strength 1 over that factor's four classes covers every
+ * class, and a strength-2 array would sample the same four rows. A decision may
+ * hold two terms (`D1` holds `terminal-surface-starts` and `no-desktop-start`),
+ * but those are two readouts of one boot, not a conjunction across factors. See
+ * `F5.md` §4.2: `k = 1` here is the complete strength for this model, not a
+ * reduction of it.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -94,14 +97,14 @@ const restWord = 'extra';
 const verbPrefix = 'uniterra-cli:';
 
 /**
- * The marker the `desktop` verb prints when it finds no checkout to build from.
+ * The verb's closing sentence on every refusal and on launching.
  *
- * It is the verb's own sentence, kept short of the paths it names, because those
- * name the installation the launcher came from, which the model does not own.
+ * It is asserted on the `desktop` rows and it is the same sentence on both
+ * halves of the checkout dimension: the verb says it whether it refuses for a
+ * missing checkout or for a failed build (F5.md §4.2/§4.3). The exit code and
+ * the "no checkout" sentence are *not* asserted here: they are the readings of
+ * the checkout dimension, which this model holds constant and V06/F6 owns.
  */
-const noCheckoutMarker = 'no checkout carrying scripts/build-vendored-dsh.mjs';
-
-/** The verb's closing sentence on every refusal and on launching. */
 const noWindowMarker = 'No desktop window was opened';
 
 /**
@@ -158,7 +161,7 @@ export const terms = Object.freeze([
   {
     id: 'desktop-word-reaches-the-verb',
     claim:
-      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束（exit 1），最後一行是「沒有 checkout 可以建置、沒有開任何桌面視窗」。',
+      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束，最後一行是動詞的 `uniterra-cli:` 診斷與「沒有開任何桌面視窗」。exit code 與「沒有 checkout」那一句是 checkout 維度的讀數，不由本模型判（`F5.md` §4.2／§4.3；已建置的機器由 `V06`／F6 承擔）。',
     surface: 'data',
     clause: 'PRD §4 F5 必須永不發生「`uniterra` 與 `uniterra desktop` 的行為互相混淆」的判別面；§3「使用者執行 uniterra desktop」列（建置與啟動的結果屬 F6）',
     checks: ['desktop-verb'],
@@ -410,14 +413,21 @@ const checkRuns = Object.freeze({
     require_(problems, boot.outcome === 'started', 'the terminal-entry boot ended in ' + JSON.stringify(boot.outcome) + ', so it is not a terminal-entry start at all');
   },
 
-  /** The word arrived at the desktop verb, which refused before building. */
+  /**
+   * The word arrived at the desktop verb, which refused before opening a window.
+   *
+   * The terms that hold on both halves of the checkout dimension: the boot did
+   * not reach the terminal surface, the verb ended it, the refusal is the verb's
+   * own `uniterra-cli:` diagnosis, and it states that no window was opened.
+   * `exitCode` is not asserted and neither is the "no checkout" sentence: the
+   * verb exits 1 when no checkout exists and 7 when a checkout's build fails,
+   * so both belong to the checkout dimension (F5.md §4.2/§4.3, R-F7).
+   */
   'desktop-verb'(boot, result, problems) {
     const message = boot.failure === null ? '' : boot.failure.message;
     require_(problems, boot.outcome === 'failed', 'the desktop word reached ' + JSON.stringify(boot.outcome) + ' instead of the verb\'s refusal');
-    require_(problems, boot.exitCode === 1, 'the verb ended with exit ' + JSON.stringify(boot.exitCode) + ', not its own failure code 1');
     require_(problems, boot.terminatedBy === 'itself', 'the boot was ended by ' + String(boot.terminatedBy) + ', so the verb did not end the start itself');
     require_(problems, message.includes(verbPrefix), 'the last diagnostic does not come from the desktop verb (' + JSON.stringify(verbPrefix) + '): ' + JSON.stringify(message));
-    require_(problems, message.includes(noCheckoutMarker), 'the refusal does not name the missing checkout ' + JSON.stringify(noCheckoutMarker) + ': ' + JSON.stringify(message));
     require_(problems, message.includes(noWindowMarker), 'the refusal does not state that no window was opened ' + JSON.stringify(noWindowMarker) + ': ' + JSON.stringify(message));
   },
 
@@ -488,7 +498,7 @@ function expectationSummary(decision) {
     args: invocation.args,
     outcome: decision.expect.kind === 'terminal' ? 'started' : 'failed',
     selectedMember: tuiMember,
-    verbLines: decision.expect.kind === 'terminal' ? 'none' : 'the uniterra-cli refusal (no checkout), exit 1, no window opened',
+    verbLines: decision.expect.kind === 'terminal' ? 'none' : 'the uniterra-cli refusal (the word reached the verb), no window opened',
     ...(decision.expect.kind === 'verb' ? { ignoresRest: decision.expect.ignoresRest } : {}),
   };
 }
@@ -530,12 +540,67 @@ function rowOf({ array, index, machine, term }) {
 }
 
 /**
+ * The checks that carry the `verb` expectation: the word arrived at the desktop
+ * verb, with or without the rest it ignores (`desktop-verb-with-rest` runs
+ * `desktop-verb` first).
+ */
+const verbFamily = Object.freeze(['desktop-verb', 'desktop-verb-with-rest']);
+
+/**
+ * The expectation a decision's terms actually judge.
+ *
+ * Each decision carries its expectation twice — `expect.kind`, which the
+ * generated row writes down, and the checks its terms run. The two must agree:
+ * `terminal` is the `started` readout and `verb` is the `desktop-verb` family.
+ * `generateArrays` refuses a decision whose declaration and judge disagree, so a
+ * generated row cannot state the opposite of what was judged (R-F10).
+ *
+ * @param decision - the model row.
+ * @returns `terminal` or `verb`, the one expectation the row's checks judge.
+ */
+function judgedExpectation(decision) {
+  const checks = new Set(termsOf(decision).flatMap(term => term.checks));
+  const terminal = checks.has('started');
+  const verb = verbFamily.some(id => checks.has(id));
+  if (terminal === verb) {
+    throw new Error(
+      'decision ' + decision.id + ' judges ' + JSON.stringify([...checks]) + ', which is ' +
+        (terminal ? 'both a terminal start and a desktop-verb arrival' : 'neither a terminal start nor a desktop-verb arrival') +
+        '; a decision judges exactly one expectation',
+    );
+  }
+  return terminal ? 'terminal' : 'verb';
+}
+
+/**
+ * Whether one invocation class is an NTEST row under the negation constraint
+ * `F5.md` §6.2 states: a row must be a negative row — its decision expects a
+ * refusal, or its machine carries a deviation.
+ *
+ * The second disjunct never holds in this model: every sample carries the
+ * declared set (`sampleOf` above), and set deviations are F1/F4's. So the
+ * predicate is decided by the decision's declared expectation — not by a row id
+ * (R-F14).
+ *
+ * @param id - the invocation class id.
+ * @returns whether the class may appear in NTEST.
+ */
+function isNegativeRow(id) {
+  const decision = decisionOf(id);
+  // §6.2's "or its machine carries a deviation": no F5 sample does.
+  const machineCarriesDeviation = false;
+  return decision.expect.kind === 'verb' || machineCarriesDeviation;
+}
+
+/**
  * Generate both arrays from the model.
  *
  * The NTEST array is the strength-1 covering array over the model's one factor:
- * every invocation class once. The negation constraint keeps the fully positive
- * class out of it — the terminal entry with no extra args is what the PTEST rows
- * hold, and repeating it there would add no refusal coverage.
+ * every invocation class once, less the classes the negation constraint keeps
+ * out. The constraint is §6.2's predicate — a row must be a negative row, one
+ * whose decision expects a refusal (or whose machine deviates, which none here
+ * does) — so `bare` and `bare-with-rest`, both fully positive starts, stay in
+ * PTEST and are recorded in `excludedByConstraint`.
  * @returns {{ ptest: object[], ntest: object[], ntestExcluded: object[] }} the
  *   arrays and the classes the constraint kept out.
  */
@@ -550,15 +615,32 @@ export function generateArrays() {
     }
   }
 
+  for (const decision of decisions) {
+    const judged = judgedExpectation(decision);
+    if (judged !== decision.expect.kind) {
+      throw new Error(
+        'decision ' + decision.id + ' declares expect.kind ' + JSON.stringify(decision.expect.kind) +
+          ' but its terms judge ' + JSON.stringify(judged) + ' (checks ' +
+          JSON.stringify(termsOf(decision).flatMap(term => term.checks)) +
+          '); the generated row would declare the opposite of what is judged',
+      );
+    }
+  }
+
   const ptest = terms.map((term, index) => rowOf({ array: 'ptest', index: index + 1, machine: term.cell, term }));
 
   const ntest = [];
   const ntestExcluded = [];
   for (const invocation of invocationClasses) {
-    if (invocation.id === 'bare') {
+    if (!isNegativeRow(invocation.id)) {
+      const decision = decisionOf(invocation.id);
       ntestExcluded.push({
         machine: invocation.id,
-        why: 'negation constraint: the fully positive class (the terminal entry with no extra args) is held by the PTEST array; an NTEST row for it would repeat a passing start instead of adding a refusal',
+        decision: decision.id,
+        why:
+          'negation constraint (§6.2): an NTEST row must be a negative row — its decision expects a refusal, or its machine carries a deviation. ' +
+          decision.id + ' for ' + JSON.stringify(invocation.args) + ' expects the terminal surface (a fully positive start) on a machine that carries the declared set, ' +
+          'so the PTEST rows already hold it; an NTEST row would repeat a passing start instead of adding a refusal',
       });
       continue;
     }

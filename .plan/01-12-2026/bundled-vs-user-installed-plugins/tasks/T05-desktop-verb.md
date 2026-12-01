@@ -6,7 +6,7 @@
 | Class | `construction` |
 | Requirement | `REQ-F-F6-1` |
 | Depends on | `T01`, `T02` |
-| Seam | `packages/uniterra-cli/src/index.ts` |
+| Seam | `packages/uniterra-cli/src/index.js` |
 | Owned files | `packages/uniterra-cli/**` |
 | REQs | `REQ-F-F6-1`, `REQ-F-F6-2` |
 | Plan | `.plan/01-12-2026/bundled-vs-user-installed-plugins/` |
@@ -21,7 +21,7 @@
 ## Construction
 
 - **Purpose**：使用者執行 `uniterra desktop` 時，若本機尚未建置就先依我方原始碼建置，建置成功後才啟動桌面應用；建置失敗時不啟動，並說出失敗原因。
-- **Seam**：`packages/uniterra-cli/src/index.ts` — 本任務建立的插件入口，消費殼層轉交下來的內層參數。
+- **Seam**：`packages/uniterra-cli/src/index.js` — 本任務建立的插件入口，消費殼層轉交下來的內層參數。
 - **Flow it feeds**：F6（正常路徑、拒絕路徑、邊界）。
 - **Files owned**：
   - `packages/uniterra-cli/**` — 插件本體、它的設定與宣告。

@@ -10,11 +10,12 @@
  * A build that does not exit zero ends the verb where it stands: no window is
  * opened, the reason is printed, and the exit code is non-zero. The completion
  * record is written only after the build exited zero and the application it
- * should have produced is on disk, so a failed or interrupted run leaves nothing
- * that a later run could mistake for a finished build.
+ * should have produced is on disk, and a build that did not finish deletes any
+ * record already on disk, so a failed or interrupted run leaves nothing that a
+ * later run could mistake for a finished build.
  */
 
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { delimiter, dirname } from 'node:path'
 import { buildRecordPath, judgeBuildState, writeBuildRecord } from './build-state.js'
 import { runOnTerminal } from './process.js'
@@ -86,6 +87,38 @@ function buildEnvironment(profile) {
 }
 
 /**
+ * Delete the completion record, so a build that did not finish cannot be
+ * mistaken for a finished one by a later run.
+ *
+ * The record may predate this run: a checkout whose artifacts went missing is
+ * judged "not built" while its old record is still on disk, and a failed build
+ * can then write the very artifacts that record needs. Removing it is what makes
+ * the refusal's own sentence — "the next run builds again" — true.
+ * @param recordPath - the record's absolute path.
+ * @returns `undefined` when no record is left; otherwise why it could not be removed.
+ */
+function dropBuildRecord(recordPath) {
+  try {
+    rmSync(recordPath, { force: true })
+    return undefined
+  } catch (error) {
+    return describe(error)
+  }
+}
+
+/**
+ * The sentence a failed build's diagnostic ends with: what the next run will do.
+ * @param recordPath - the record's absolute path.
+ * @returns `and the next run builds again.`, or the honest alternative when the
+ *   record could not be invalidated.
+ */
+function afterFailedBuild(recordPath) {
+  const kept = dropBuildRecord(recordPath)
+  if (kept === undefined) return 'and the next run builds again.'
+  return `but the build record at ${recordPath} could not be removed (${kept}), so a later run may treat this build as finished.`
+}
+
+/**
  * The command that launches a desktop this checkout has built: the launcher's
  * own package manager when it supplies one (a packaged application does), else
  * `pnpm` from PATH, which is what the rest of this repository's scripts assume.
@@ -124,16 +157,17 @@ export function runDesktopVerb({ profile, stdout = process.stdout, stderr = proc
     say(stdout, `running ${repository.buildEntry}`)
     const outcome = runOnTerminal(process.execPath, [repository.buildEntry], { cwd: repository.root, env: buildEnvironment(profile) })
     if (outcome.error !== undefined) {
+      dropBuildRecord(recordPath)
       say(stderr, `the desktop build could not start (${repository.buildEntry}): ${describe(outcome.error)}. No desktop window was opened.`)
       return FAILED_EXIT_CODE
     }
     if (outcome.status !== 0) {
-      say(stderr, `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No desktop window was opened, and the next run builds again.`)
+      say(stderr, `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No desktop window was opened, ${afterFailedBuild(recordPath)}`)
       return exitCodeOf(outcome)
     }
     const missing = repository.artifacts.filter(artifact => !existsSync(artifact))
     if (missing.length > 0) {
-      say(stderr, `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No desktop window was opened, and the next run builds again.`)
+      say(stderr, `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No desktop window was opened, ${afterFailedBuild(recordPath)}`)
       return FAILED_EXIT_CODE
     }
     try {

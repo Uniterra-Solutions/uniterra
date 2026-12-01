@@ -35,21 +35,23 @@
  *         third-party member's is not fetched (A15), so its start refuses until
  *         the package is back.
  *
- * k = 2. The longest conjunction is `source=loaded ∧ membership=bundled` in
- * F2-M, `compatible ∧ start` in F2-S, and `membership ∧ package` in F2-D. The
- * class partitions, the array sizes and the flow's budget are below.
+ * k = 2. No term conjunction has more than two literals: `source=loaded ∧
+ * membership=<a bundled class>` in F2-M, `compatible ∧ start` in F2-S, and
+ * `membership ∧ package` in F2-D. A row of F2-M carries three (`source ∧
+ * membership ∧ selection`), because the state the term chooses to make itself
+ * reachable is a third column; `membership=bundled` is not a class value but a
+ * derived union of the two declared bundled classes. The class partitions, the
+ * array sizes and the flow's budget are below.
  *
  * The bench is the only machine: F2 places no fixture, starts nothing itself
  * and fabricates no plugin set. It takes one sample per distinct description and
  * reuses it across rows that share the same cells.
  *
- * The bench's public result carries the boot and the check's state record but
- * not the profile's `dependencies` / `dsh.profile.bundles` values, which are the
- * data surface F2 judges. F2 therefore takes each sample with `keep: true` (the
- * bench's documented "keep the machine for inspection") and reads those two
- * fields off the retained profile manifest after the boot, then discards the
- * retained machine with the same prefix guard the bench uses. That read is the
- * only thing this file does outside the bench's result shape.
+ * The bench's public result carries the boot, the check's state record and the
+ * profile as the last boot left it: `boots.at(-1).installed` is `{ bundles,
+ * dependencies, ownVersions }`, the data surface F2 judges (A18;
+ * `testing/bench/README.md`). F2 reads the declaration there and reads nothing
+ * outside the bench's result shape; it retains no machine.
  *
  * Run:
  *   node testing/flows/F2.harness.mjs
@@ -65,9 +67,8 @@
  *      was exceeded; nothing is claimed green
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BenchFault, takeSample } from '../bench/index.mjs';
 
@@ -209,8 +210,9 @@ const sampleDescriptions = Object.freeze({
 });
 
 /**
- * F2-M's positive terms: a bundled member is not installable. The term's
- * literals are the longest conjunction of the table (k = 2).
+ * F2-M's positive terms: a bundled member is not installable. Two literals is
+ * the class function's maximum interaction (k = 2); an F2-M row carries a third,
+ * its `selection`, because the state the term needs is a table column.
  */
 const marketTerms = Object.freeze([
   Object.freeze({ term: 'in-box-bundled-installed', literals: Object.freeze({ source: 'loaded', membership: 'in-box-bundled' }) }),
@@ -561,48 +563,28 @@ function writeArray(name, rows) {
 }
 
 /**
- * Take one sample and read the two profile fields the model judges off the
- * machine the bench retained. The bench keeps the machine only because this
- * call asks it to; the boot, the placement and the state record are the bench's.
+ * Take one sample and read the two profile fields the model judges off the last
+ * boot's `installed` record. The boot, the placement, the declaration and the
+ * discard are all the bench's; this reads the result it returns.
  * @param description - the bench sample description.
  * @returns the observation.
  */
 async function takeOne(description) {
-  const result = await takeSample(description, { keep: true });
-  try {
-    const boot = result.boots.at(-1);
-    const manifest = JSON.parse(readFileSync(join(result.machine.home, 'profiles', result.profile, 'package.json'), 'utf8'));
-    // The selection the last placement left, before the install phase ran: the
-    // state a removal leaves, which the last boot's manifest is compared against.
-    const placed = result.sets.at(-1);
-    return {
-      boot: boot.outcome,
-      failure: boot.failure === null ? null : boot.failure.message,
-      declared: result.declared,
-      selectedBefore: Array.isArray(placed?.selected) ? [...placed.selected] : [],
-      selected: Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [],
-      dependencies: manifest?.dependencies !== null && typeof manifest?.dependencies === 'object' ? manifest.dependencies : {},
-      userRows: Array.isArray(boot.manager?.user) ? boot.manager.user : [],
-    };
-  } finally {
-    discardRetained(result.machine);
-  }
-}
-
-/**
- * Discard the machine this harness asked the bench to retain. The guard is the
- * bench's: only its own scratch directory under the temporary directory is
- * removed, and anything else is left and named.
- * @param machine - the sample's machine.
- */
-function discardRetained(machine) {
-  const root = machine.root;
-  const temporaryRoot = tmpdir() + sep;
-  if (!root.startsWith(temporaryRoot) || !basename(root).startsWith('uniterra-bench-')) {
-    process.stderr.write('F2: left a retained machine that is not a bench scratch directory: ' + root + '\n');
-    return;
-  }
-  rmSync(root, { recursive: true, force: true });
+  const result = await takeSample(description);
+  const boot = result.boots.at(-1);
+  // The selection the last placement left, before the install phase ran: the
+  // state a removal leaves, which the last boot's manifest is compared against.
+  // It is the bench's own placement record, not a re-read of the home.
+  const placed = result.sets.at(-1);
+  return {
+    boot: boot.outcome,
+    failure: boot.failure === null ? null : boot.failure.message,
+    declared: result.declared,
+    selectedBefore: Array.isArray(placed?.selected) ? [...placed.selected] : [],
+    selected: boot.installed.bundles,
+    dependencies: boot.installed.dependencies,
+    userRows: Array.isArray(boot.manager?.user) ? boot.manager.user : [],
+  };
 }
 
 /**

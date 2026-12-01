@@ -10,23 +10,35 @@
  *             subscribes to (the observer contributes no plugin and writes only
  *             a marker file). The bench then lets the application settle for the
  *             grace period, ends it, and reclaims it.
- *   failed    the launcher exited before the tree reached ready. The exit code,
- *             the signal and the output are the result; the message is the
- *             application's own last diagnostic.
+ *   exited    the launcher exited zero without the tree reaching ready. That is
+ *             not a failed start: a verb that launches the application and ends
+ *             the start with its code (`uniterra desktop`) is a start that
+ *             deliberately ends this way, so it gets its own outcome and no
+ *             failure message.
+ *   failed    the launcher exited non-zero before the tree reached ready. The
+ *             exit code, the signal and the output are the result; the message is
+ *             the application's own last diagnostic.
  *
  * A launcher that neither becomes ready nor exits inside the boot window is a
  * bench failure, not a failed start: it is reported as a `BenchFault` and never
  * as a sample result. The same holds for a launcher that cannot be run at all,
- * and for an observer row the launcher rejects.
+ * for an observer row the launcher rejects, and for a sample whose budget runs
+ * out — the compose pre-flight and the observation window are both bounded by
+ * the sample's deadline, so a slow machine is a `budget-exhausted` fault rather
+ * than a result that looks complete.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { repoRoot } from './bundled-manifest.mjs';
 import { fault } from './fault.mjs';
 
 /** The row the bench inserts to observe readiness; it contributes no plugin. */
 const observerId = 'bench-readiness-observer';
+
+/** The terminal entry the `shell` launch mode runs, exactly as a user runs it. */
+const shellEntryPath = join(repoRoot, 'bin', 'uniterra');
 
 /** The observer's own source, written into the scratch machine, never into the repository. */
 const observerSource = `/**
@@ -96,20 +108,105 @@ function renderOverlay(observerPath, markerPath) {
 }
 
 /**
+ * Quote one string as a POSIX shell word.
+ * @param text - the string.
+ * @returns the quoted word.
+ */
+function shellQuote(text) {
+  return "'" + String(text).replace(/'/g, "'\\''") + "'";
+}
+
+/**
+ * The absolute path of the launcher a boot names.
+ *
+ * The `shell` launch mode must not recurse into its own shim: the terminal entry
+ * execs the launcher by name from PATH, and PATH is about to hold the bench's
+ * shim under that name. The real executable is therefore resolved here, before
+ * the shim exists.
+ * @param launcher - a path, or a name to look up on PATH.
+ * @returns the absolute path, or undefined when the name cannot be found.
+ */
+function resolveLauncher(launcher) {
+  if (launcher.includes('/')) return launcher;
+  const found = spawnSync('sh', ['-c', 'command -v -- "$1"', 'sh', launcher], { encoding: 'utf8' });
+  const path = String(found.stdout ?? '').trim();
+  return path === '' ? undefined : path;
+}
+
+/**
+ * Write the launcher shim the `shell` launch mode needs.
+ *
+ * The terminal entry execs `dsh` from PATH, so the bench cannot hand it
+ * `--patch`. It puts one `dsh` on the machine's PATH instead: that name resolves
+ * to the real launcher plus the same readiness-observer row profile mode adds with
+ * `--patch`, and the shell's own call is handed over unchanged. The shell still
+ * runs as the user runs it — the shim adds an observation, not a behaviour.
+ * @param options - where the shim goes and what it must add.
+ * @param options.directory - the directory to put the name `dsh` in.
+ * @param options.path - the shim's absolute path.
+ * @param options.launcher - the real launcher, a path or a PATH name.
+ * @param options.overlayPath - the readiness-observer overlay.
+ * @throws {import('./fault.mjs').BenchFault} when the launcher cannot be resolved.
+ */
+function writeLauncherShim({ directory, path, launcher, overlayPath }) {
+  const real = resolveLauncher(launcher);
+  if (real === undefined) {
+    throw fault(
+      'launcher-unavailable',
+      'the terminal entry hands over to ' + JSON.stringify(launcher) + ' from PATH, but no such launcher was found, so the bench cannot add its readiness observer: ' + shellEntryPath,
+      { launcher },
+    );
+  }
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(path, [
+    '#!/bin/sh',
+    '# The bench\'s launcher shim: the terminal entry execs `dsh` from PATH, and',
+    '# this is that name. It adds the same readiness-observer row that profile mode',
+    '# adds with --patch, then hands the launcher the shell\'s call unchanged.',
+    'exec ' + shellQuote(real) + ' --patch ' + shellQuote(overlayPath) + ' "$@"',
+    '',
+  ].join('\n'));
+  chmodSync(path, 0o755);
+}
+
+/**
  * Compose one profile without mounting it, so a machine that cannot even be
  * composed is told apart from a bench overlay the launcher rejects.
+ *
+ * The pre-flight is bounded by the sample's own deadline, not by a constant of
+ * its own: it runs before the boot window starts, and a compose that outlives
+ * the sample leaves no time to observe anything, so it is a `budget-exhausted`
+ * fault rather than a pre-flight that came back non-zero.
  * @param options - the launcher, home, profile and optional overlay.
+ * @param options.deadline - the sample's deadline, in epoch milliseconds.
  * @returns {{ status: number | null, signal: string | null, output: string }} the run.
+ * @throws {import('./fault.mjs').BenchFault} when the sample's budget is used up.
  */
-function composeWithoutMounting({ launcher, home, profile, patchPath }) {
+function composeWithoutMounting({ launcher, home, profile, patchPath, deadline }) {
   const args = ['--profile', profile, '--dump-config'];
   if (patchPath !== undefined) args.push('--patch', patchPath);
+  const command = launcher + ' ' + args.join(' ');
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw fault(
+      'budget-exhausted',
+      'the sample\'s budget was used up before the compose pre-flight could run, so the boot could not be observed: ' + command,
+      { command, remainingMs: remaining },
+    );
+  }
   const result = spawnSync(launcher, args, {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
-    timeout: 60000,
+    timeout: remaining,
     env: { ...process.env, DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
   });
+  if (result.error?.code === 'ETIMEDOUT') {
+    throw fault(
+      'budget-exhausted',
+      'the sample\'s budget ran out while the compose pre-flight was still running after ' + String(remaining) + 'ms, so the boot could not be observed: ' + command,
+      { command, timeoutMs: remaining, output: String(result.stdout ?? '') + String(result.stderr ?? '') },
+    );
+  }
   return {
     status: result.status,
     signal: result.signal,
@@ -126,38 +223,65 @@ function composeWithoutMounting({ launcher, home, profile, patchPath }) {
  * @param options.scratchRoot - the machine's scratch directory (cwd, overlay, markers).
  * @param options.phase - the boot's phase label (`A`, `B`, `C`).
  * @param options.windowMs - how long the boot may take to become observable.
+ * @param options.deadline - the sample's deadline in epoch milliseconds; the
+ *   compose pre-flight and the observation window are both bounded by it.
+ * @param options.launch - `profile` (the launcher with a profile flag, the
+ *   default) or `shell` (run the terminal entry, `bin/uniterra`).
  * @param options.args - the inner arguments the launcher hands to the booted application.
  * @param options.limits - the bench's timing constants.
  * @returns {Promise<object>} the boot result.
  * @throws {import('./fault.mjs').BenchFault} when the bench cannot observe the boot.
  */
-export async function bootProfile({ launcher, home, profile, scratchRoot, phase, windowMs, limits, args = [] }) {
+export async function bootProfile({ launcher, home, profile, scratchRoot, phase, windowMs, limits, deadline = Date.now() + windowMs, launch = 'profile', args = [] }) {
   const observerPath = join(scratchRoot, 'readiness-observer.mjs');
   const overlayPath = join(scratchRoot, 'boot-' + phase + '.patch.yml');
   const markerPath = join(scratchRoot, 'boot-' + phase + '.ready');
   writeFileSync(observerPath, observerSource);
   writeFileSync(overlayPath, renderOverlay(observerPath, markerPath));
 
-  const plain = composeWithoutMounting({ launcher, home, profile });
-  if (plain.status === 0) {
-    const patched = composeWithoutMounting({ launcher, home, profile, patchPath: overlayPath });
-    if (patched.status !== 0) {
-      throw fault(
-        'overlay-rejected',
-        'the launcher rejects the bench\'s readiness overlay on a machine it can otherwise compose, so no boot can be observed: ' +
-          launcher + ' --profile ' + profile + ' --dump-config --patch ' + overlayPath,
-        { exitCode: patched.status, signal: patched.signal, output: patched.output.slice(-4000) },
-      );
+  let shimDirectory;
+  if (launch === 'shell') {
+    // The terminal entry runs the installer itself and then hands over; there is
+    // no `--profile` call for the bench to compose, so a machine the installer
+    // cannot prepare is the boot's own `failed` result (the shell's exit code and
+    // message), never a bench fault.
+    shimDirectory = join(scratchRoot, 'launcher-path');
+    writeLauncherShim({ directory: shimDirectory, path: join(shimDirectory, 'dsh'), launcher, overlayPath });
+  } else {
+    const plain = composeWithoutMounting({ launcher, home, profile, deadline });
+    if (plain.status === 0) {
+      const patched = composeWithoutMounting({ launcher, home, profile, patchPath: overlayPath, deadline });
+      if (patched.status !== 0) {
+        throw fault(
+          'overlay-rejected',
+          'the launcher rejects the bench\'s readiness overlay on a machine it can otherwise compose, so no boot can be observed: ' +
+            launcher + ' --profile ' + profile + ' --dump-config --patch ' + overlayPath,
+          { exitCode: patched.status, signal: patched.signal, output: patched.output.slice(-4000) },
+        );
+      }
     }
   }
 
   rmSync(markerPath, { force: true });
   const startedAt = Date.now();
-  const child = spawn(launcher, ['--profile', profile, '--patch', overlayPath, ...args], {
-    cwd: scratchRoot,
-    env: { ...process.env, DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const observeUntil = Math.min(startedAt + windowMs, deadline);
+  if (observeUntil <= startedAt) {
+    throw fault(
+      'budget-exhausted',
+      'the sample\'s budget was used up before the boot could start, so nothing was observed: ' +
+        launcher + ' --profile ' + profile + ' (home ' + home + ')',
+      { phase, windowMs, remainingMs: deadline - startedAt },
+    );
+  }
+  const env = {
+    ...process.env,
+    DSH_HOME: home,
+    DSH_TELEMETRY_DISABLED: '1',
+    ...(shimDirectory === undefined ? {} : { PATH: [shimDirectory, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(delimiter) }),
+  };
+  const child = launch === 'shell'
+    ? spawn(shellEntryPath, args, { cwd: scratchRoot, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    : spawn(launcher, ['--profile', profile, '--patch', overlayPath, ...args], { cwd: scratchRoot, env, stdio: ['pipe', 'pipe', 'pipe'] });
 
   let stdout = '';
   let stderr = '';
@@ -186,11 +310,10 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
 
   let settled = false;
   const becameReady = (async () => {
-    const deadline = startedAt + windowMs;
     for (;;) {
       if (settled) return 'settled';
       if (existsSync(markerPath)) return 'ready';
-      if (Date.now() >= deadline) return 'timeout';
+      if (Date.now() >= observeUntil) return 'timeout';
       await sleep(limits.pollMs);
     }
   })();
@@ -228,13 +351,20 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
   } else if (first === 'timeout') {
     child.kill('SIGKILL');
     await exited;
+    // The observation window is `min(the boot's own window, the sample's
+    // deadline)`: when the two coincide, the sample's budget is what ran out,
+    // not the boot's window, and the two faults are not the same failure.
+    const exhausted = observeUntil === deadline;
     throw fault(
-      'boot-not-observable',
-      'the application neither reached its ready state nor exited within ' + String(windowMs) + 'ms, so the boot could not be observed: ' +
+      exhausted ? 'budget-exhausted' : 'boot-not-observable',
+      (exhausted
+        ? 'the sample\'s budget ran out after ' + String(observeUntil - startedAt) + 'ms and the application had neither reached its ready state nor exited, so the boot could not be observed: '
+        : 'the application neither reached its ready state nor exited within ' + String(windowMs) + 'ms, so the boot could not be observed: ') +
         launcher + ' --profile ' + profile + ' (home ' + home + ')',
       {
         phase,
         windowMs,
+        ...(exhausted ? { remainingMs: deadline - Date.now() } : {}),
         stdout: lines(stdout),
         stderr: lines(stderr),
         exitCode: exit?.code ?? null,
@@ -246,7 +376,10 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
 
   const code = exit?.code ?? null;
   const signal = exit?.signal ?? null;
-  const outcome = ready ? 'started' : 'failed';
+  // Zero exit without readiness is a launch that ended the start, not a failure:
+  // `uniterra desktop` launches the application and returns its code, so the
+  // tree never mounts under the CLI. Only a non-zero ending is a failed start.
+  const outcome = ready ? 'started' : code === 0 ? 'exited' : 'failed';
   const stderrLines = lines(stderr);
   const diagnosticLines = stderrLines.filter(line => line.trim() !== '' && !line.startsWith('dsh: skipping profile bundle '));
   const message = outcome === 'failed'

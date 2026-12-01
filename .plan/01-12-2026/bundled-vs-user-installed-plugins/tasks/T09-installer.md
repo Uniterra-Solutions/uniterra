@@ -20,7 +20,7 @@
 
 ## Construction
 
-- **Purpose**：在一台**還沒有任何已安裝 profile** 的機器上跑一次，`$DSH_HOME/profiles/uniterra` 與 `uniterra-desktop` 就存在、可被 launcher 解析：兩份 profile manifest 就位、我方 bundle 已連進該 profile 的 `node_modules`、使用者原本自裝的 bundle 與其版本範圍原樣保留。
+- **Purpose**：在一台**還沒有任何已安裝 profile** 的機器上跑一次，`$DSH_HOME/profiles/uniterra` 與 `desktop` 就存在、可被 launcher 解析：兩份 profile manifest 就位、我方 bundle 已連進該 profile 的 `node_modules`、使用者原本自裝的 bundle 與其版本範圍原樣保留。
 - **Seam**：`scripts/install-uniterra.mjs` — 本任務建立的佈署入口，同時提供「安裝」與「已在則同步」兩種情形（第二次跑不得改變任何東西）。
 - **Flow it feeds**：F1（第一次裝起來）。
 - **Files owned**：

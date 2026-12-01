@@ -4,16 +4,15 @@
 | --- | --- |
 | Task | `T01` |
 | Class | `construction` |
-| Requirement | `REQ-F-F5-1` |
+| Requirement | `REQ-F-F5-1`, `REQ-F-F5-2` |
 | Depends on | `T02`, `T09` |
 | Seam | `bin/uniterra` |
 | Owned files | `bin/uniterra`<br>`package.json`<br>`pnpm-lock.yaml` |
 | Status | work contract（2026-12-01 第二版：改為呼叫佈署器，不再直接呼叫同步） |
-| REQs | `REQ-F-F5-1` |
+| REQs | `REQ-F-F5-1`, `REQ-F-F5-2` |
 | Plan | `.plan/01-12-2026/bundled-vs-user-installed-plugins/` |
 | PRD | [`../PRD.md`](../PRD.md) — §4 F5、§5 |
 | DAG and other tasks | [`../TASKS.md`](../TASKS.md) |
-| Status | work contract |
 
 **Self-sufficiency**: reading only this file and PRD §4 F5 is enough to start. Where this file and the PRD disagree, the PRD prevails until the main agent rules.
 
@@ -36,7 +35,7 @@
   5. 在成員清單定案後執行一次根安裝，讓 `pnpm-lock.yaml` 涵蓋全部成員。第三波之後由調度者重跑本任務一次（命令相同、結果冪等）以吸收期間新增的成員。
   6. 明確不做：不檢查是否已建置、不啟動桌面應用、不判斷相容性。
 - **Refusal**：同步失敗時不轉交（拒絕類別沿用 `啟動失敗`）；未建置的機器由被轉交的 profile 拒絕（F4／F6），殼層只把失敗原樣傳回。
-- **Untouched**：`profiles/` 由 `T02` 生成；`packages/` 屬 `T03`–`T06`。若某個既有斷言假設殼層會自行判斷建置狀態，列在報告裡。
+- **Untouched**：`profiles/` 由 `T02` 生成；`packages/` 屬 `T03`、`T04`、`T05`、`T08`。若某個既有斷言假設殼層會自行判斷建置狀態，列在報告裡。
 
 ## Report format
 

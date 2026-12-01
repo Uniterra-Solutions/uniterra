@@ -9,11 +9,18 @@
  * the closing `exit` alike. The rule is about what runs, so this check
  * tokenizes the script and judges the commands that do work:
  *
- *   - one bundled sync: `node <...>/scripts/install-uniterra.mjs`, once;
+ *   - one bundled sync: `node <...>/scripts/install-uniterra.mjs`, once, and it
+ *     must come before the handover on every execution path (a sync placed
+ *     after the handover is never reached);
  *   - the handover: an `exec` of the harness launcher (`dsh`), exactly once per
- *     execution path, naming a profile when it names one at all;
+ *     execution path, selecting a profile with `--profile <name>` or
+ *     `--profile=<name>`; the name must be one that `profiles/*` actually
+ *     carries, literally or through a variable assigned a literal;
  *   - shell state, self-location and refusal commands (`set`, `[`, `readlink`,
  *     `cd`, `pwd`, `echo`, `exit`, ...): not a job, so they are tolerated.
+ *     `command`/`builtin` are plumbing only when they wrap plumbing: their
+ *     inner command is judged as if it stood alone, and `trap`'s action is
+ *     judged as a command, because both run what they name.
  *
  * Anything else is a violation reported with its line number: another program
  * launched before the handover (the application itself) or any other command
@@ -21,10 +28,12 @@
  * the branches of an `if`) each count once, because only one of them runs;
  * sequential statements add up.
  *
- * The shell is read at `<repo>/bin/uniterra`, resolved from this script's own
- * location, never from the working directory, so the check is independent of
- * where the repository sits. Comments, the shebang and heredoc bodies are data,
- * not commands.
+ * The shell is the executable the manifest declares: the path is read from
+ * `package.json`'s `bin.uniterra` and must be `bin/uniterra`, so repointing the
+ * declaration cannot move the check off the script the launcher runs. The path
+ * is resolved from this script's own location, never from the working
+ * directory, so the check is independent of where the repository sits.
+ * Comments, the shebang and heredoc bodies are data, not commands.
  *
  *   node scripts/check-shell-handover.mjs    # exit 0 only when the shell
  *                                            # does exactly the two jobs
@@ -32,15 +41,18 @@
  * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/V09-shell-handover.md.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const launcher = 'dsh';
 const installerName = 'install-uniterra.mjs';
+const declaredBin = 'bin/uniterra';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const shellPath = resolve(repoRoot, 'bin', 'uniterra');
-const displayPath = 'bin/uniterra';
+const packagePath = resolve(repoRoot, 'package.json');
+const profilesPath = resolve(repoRoot, 'profiles');
+const shellPath = resolve(repoRoot, declaredBin);
+const displayPath = declaredBin;
 
 // A command that only manipulates the shell or points at itself. The refusal
 // line and the self-path walk live here; none of these starts anything.
@@ -73,6 +85,7 @@ const commands = [];
 const violations = [];
 const scannedWords = new WeakSet();
 const profileNames = new Map();
+let existingProfiles = new Set();
 const scopeStack = [];
 
 function fail(message) {
@@ -148,10 +161,68 @@ function recordAssignment(value) {
   if (bareProfilePattern.test(match[2])) profileNames.set(match[1], match[2]);
 }
 
-function isProfileName(value) {
+function resolveProfileName(value) {
   const variable = profileVariablePattern.exec(value);
-  if (variable !== null) return profileNames.has(variable[1]);
-  return bareProfilePattern.test(value) && !value.startsWith('-');
+  if (variable === null) return value;
+  return profileNames.get(variable[1]);
+}
+
+function isProfileName(value) {
+  const resolved = resolveProfileName(value);
+  return resolved !== undefined && existingProfiles.has(resolved);
+}
+
+function readExistingProfiles() {
+  if (!existsSync(profilesPath)) return new Set();
+  return new Set(
+    readdirSync(profilesPath, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name),
+  );
+}
+
+function binEntryLine(source) {
+  const lines = source.split('\n');
+  let inBin = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (/"bin"\s*:/.test(lines[index])) inBin = true;
+    if (inBin && /"uniterra"\s*:/.test(lines[index])) return index + 1;
+  }
+  return 0;
+}
+
+// The rule's scope is the executable, so the executable is whatever the
+// manifest declares — and the declaration must name the file this check reads.
+// Repointing `bin.uniterra` at a launching copy was a way to keep the check
+// green while changing what `uniterra` runs.
+function checkDeclaredBin() {
+  let source = '';
+  try {
+    source = readFileSync(packagePath, 'utf8');
+  } catch {
+    fail('package.json is missing at ' + packagePath);
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(source);
+  } catch (error) {
+    fail('package.json is not valid JSON at ' + packagePath + ': ' + error.message);
+  }
+  const bin = manifest !== null && typeof manifest === 'object' ? manifest.bin : undefined;
+  const declared = bin !== null && typeof bin === 'object' ? bin.uniterra : undefined;
+  if (declared !== declaredBin) {
+    const actual = typeof declared === 'string' ? '`' + declared + '`' : 'no `bin.uniterra` entry';
+    const line = binEntryLine(source);
+    const where = line > 0 ? 'package.json:' + line : 'package.json';
+    fail(
+      where +
+        ': the manifest declares ' +
+        actual +
+        ' as the `uniterra` executable, not `' +
+        declaredBin +
+        '`; the shell this check reads is the executable the manifest declares',
+    );
+  }
 }
 
 function statementText(words) {
@@ -384,29 +455,61 @@ function tokenize(text) {
 
 function recordInstaller(line, text) {
   commands.push({ kind: 'installer', line, text });
-  pushEntry({ kind: 'installer', line });
+  pushEntry({ kind: 'installer', line, text });
 }
 
 function recordHandover(line, text) {
   commands.push({ kind: 'handover', line, text });
-  pushEntry({ kind: 'handover', line });
+  pushEntry({ kind: 'handover', line, text });
 }
 
 function recordPlumbing(line, text) {
   commands.push({ kind: 'plumbing', line, text });
 }
 
+// `trap` stores an action that the shell runs later, so the action is judged
+// as a command. A lone operand is a signal to reset, not an action.
+function trapAction(argv) {
+  const operands = [];
+  let endOfOptions = false;
+  for (let index = 1; index < argv.length; index += 1) {
+    const value = argv[index].value;
+    if (!endOfOptions && value === '--') {
+      endOfOptions = true;
+      continue;
+    }
+    if (!endOfOptions && (value === '-' || value === '-l' || value === '-p')) return null;
+    operands.push(argv[index]);
+  }
+  if (operands.length < 2) return null;
+  return operands[0];
+}
+
 function checkHandover(argv, line, text) {
-  const profileIndex = argv.findIndex(word => word.value === '--profile');
-  if (profileIndex >= 0) {
-    const operand = argv[profileIndex + 1];
-    if (operand === undefined || !isProfileName(operand.value)) {
-      const named = operand === undefined ? '' : ' ' + operand.raw;
-      violation(
-        line,
-        'profile-target',
-        '`--profile' + named + '` in `' + text + '` does not name a profile; the handover may only select a profile',
-      );
+  for (let index = 1; index < argv.length; index += 1) {
+    const word = argv[index];
+    if (word.value === '--profile') {
+      const operand = argv[index + 1];
+      if (operand === undefined || !isProfileName(operand.value)) {
+        const shown = '--profile' + (operand === undefined ? '' : ' ' + operand.raw);
+        violation(
+          line,
+          'profile-target',
+          '`' + shown + '` in `' + text + '` does not name a profile; the handover may only select a profile',
+        );
+      }
+      index += 1;
+      continue;
+    }
+    if (word.value.startsWith('--profile=')) {
+      const value = word.value.slice('--profile='.length);
+      if (value === '' || !isProfileName(value)) {
+        violation(
+          line,
+          'profile-target',
+          '`' + word.raw + '` in `' + text + '` does not name a profile; the handover may only select a profile',
+        );
+      }
     }
   }
   recordHandover(line, text);
@@ -510,16 +613,29 @@ function classify(words, line) {
     );
     return;
   }
-  if ((programName === 'command' || programName === 'builtin') && argv.length > index + 1) {
-    const inner = argv[index + 1];
-    if (isLauncher(inner.value)) {
-      violation(
-        line,
-        'handover-not-exec',
-        'the handover `' + text + '` goes through `' + programName + '` instead of `exec`',
-      );
+  if ((programName === 'command' || programName === 'builtin')) {
+    let inner = index + 1;
+    let query = false;
+    while (inner < argv.length && argv[inner].value.startsWith('-')) {
+      if (argv[inner].value === '-v' || argv[inner].value === '-V') query = true;
+      inner += 1;
+    }
+    if (query || inner >= argv.length) {
+      recordPlumbing(line, text);
       return;
     }
+    // `command node …` runs node, so the inner command is judged as if it
+    // stood alone instead of being tolerated with the shell builtin.
+    classify(argv.slice(inner), line);
+    return;
+  }
+  if (programName === 'trap') {
+    const action = trapAction(argv.slice(index));
+    if (action !== null && action.value.trim() !== '') {
+      parseTokens(tokenize(action.value), line);
+    }
+    recordPlumbing(line, text);
+    return;
   }
   if (programName === 'node') {
     const operand = argv.slice(index + 1).find(word => !word.value.startsWith('-'));
@@ -599,6 +715,37 @@ function countHandoversOnOneRun(entries) {
     }
   }
   return count;
+}
+
+// Order, not just count: a sync moved after the handover (for example after
+// `esac`, where an `exec` arm has already left) never runs, yet the count
+// still reads "one bundled sync". Every handover path must have passed a sync.
+function checkSyncBeforeHandover(entries, seen, installerLine) {
+  let synced = seen;
+  for (const entry of entries) {
+    if (entry.kind === 'installer') {
+      synced += 1;
+      continue;
+    }
+    if (entry.kind === 'handover') {
+      if (synced === 0) {
+        const sync = installerLine > 0 ? ' (the sync on line ' + installerLine + ')' : '';
+        violation(
+          entry.line,
+          'installer-order',
+          '`' +
+            entry.text +
+            '` hands over before the bundled sync' +
+            sync +
+            '; every path must run the sync first, so that sync is never reached',
+        );
+      }
+      continue;
+    }
+    if (entry.entries === true) {
+      for (const branch of entry.branches) checkSyncBeforeHandover(branch, synced, installerLine);
+    }
+  }
 }
 
 function stripComment(text) {
@@ -683,6 +830,8 @@ function logicalLines(source) {
 }
 
 function main() {
+  checkDeclaredBin();
+  existingProfiles = readExistingProfiles();
   if (!existsSync(shellPath)) {
     fail(displayPath + ' is missing at ' + shellPath);
   }
@@ -709,6 +858,9 @@ function main() {
   }
   for (const extra of installers.slice(1)) {
     violation(extra.line, 'installer-count', '`' + extra.text + '` is a second bundled sync call; the shell makes exactly one');
+  }
+  if (installers.length > 0) {
+    checkSyncBeforeHandover(root.branches[0], 0, installers.length === 1 ? installers[0].line : 0);
   }
   if (handoversPerRun !== 1) {
     if (handovers.length === 0) {

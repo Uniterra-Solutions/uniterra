@@ -32,6 +32,10 @@ function pluginRow(row) {
     source: row.source,
     enabled: row.enabled,
     ...(row.reason === undefined ? {} : { reason: row.reason }),
+    // A row the record gives controls for keeps them: the manager's view model
+    // decides which rows carry a remove or switch-off control, and a flow that
+    // asserts a bundled row carries none must be able to see the field.
+    ...(row.controls === undefined ? {} : { controls: row.controls }),
   };
 }
 

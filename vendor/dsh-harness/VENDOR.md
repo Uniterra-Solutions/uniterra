@@ -57,7 +57,7 @@ here.
 | ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `package.json`                                        | `"postinstall": "node scripts/install-lefthook.mjs"` | `"postinstall": "node scripts/install-vendored-nopostinstall.mjs"` | Upstream's postinstall configures Git for the repository it runs in: it writes `extensions.worktreeConfig` and worktree-level `core.hooksPath` into that repository's config and installs lefthook hooks. This copy lives INSIDE the uniterra worktree, so the upstream script would reconfigure OUR Git hooks. | **STILL APPLIED.** The 0.2.2-rc.5 installer still writes those keys (`scripts/install-lefthook.mjs` sets `extensions.worktreeConfig` and `core.hooksPath`). |
 | `scripts/install-vendored-nopostinstall.mjs`          | (absent)                                        | added: prints one line and exits                             | The no-op the row above points at. Keeps `pnpm install` in the vendored tree from mutating the parent repository.                                                                                                                                                            | **STILL APPLIED.**                                                                                                             |
-| `packages/*/*/AGENTS.md`, `apps/*/AGENTS.md`          | (absent)                                        | added: a `pdd-study` study block per workspace member        | Branch inventories an agent reads before editing that package. Upstream has no `AGENTS.md` at member level; its 30 files live at group/root paths and are untouched.                                                                                                          | **STILL APPLIED at this pin.** A re-pin invalidates them; see Study output.                                                    |
+| `packages/*/*/AGENTS.md`, `packages/*/*/src/*/AGENTS.md`, `apps/*/AGENTS.md`, `apps/*/*/AGENTS.md`, `apps/*/src/*/AGENTS.md` | (absent)                                        | added: a `pdd-study` study block per workspace member and nested root; 391 files                             | Branch inventories an agent reads before editing that package. Upstream has no `AGENTS.md` at member level; its 30 files live at group/root paths and are untouched.                                                                                                          | **STILL APPLIED at this pin.** A re-pin invalidates them; see Study output.                                                    |
 
 Ours, not upstream (excluded from the audit below): this `VENDOR.md` and the study files
 listed in the row above.
@@ -74,9 +74,10 @@ an npm family that still imports the retired spellings.
 
 ## Study output (pdd-study)
 
-Every `packages/*/*/AGENTS.md` and `apps/*/AGENTS.md` file whose body is wrapped in
-`<!-- study:begin -->` / `<!-- study:end -->` is a `pdd-study` branch inventory of
-that workspace member, generated against this pin. It is ours, not upstream source:
+Every study file whose body is wrapped in `<!-- study:begin -->` /
+`<!-- study:end -->` is a `pdd-study` branch inventory of that workspace member or
+nested root, generated against this pin. The globs in the table above describe all
+391 of them; they are ours, not upstream source:
 
 - It describes upstream code **at this pin**. Its provenance block names the commit
   the study read (`generated:`) plus `by: pdd-study round 1`; a `delta` refresh
@@ -87,7 +88,10 @@ that workspace member, generated against this pin. It is ours, not upstream sour
 - The files are the only upstream-absent members of this tree, so the audit below
   excludes every `AGENTS.md` plus this ledger — nothing else. The 30 upstream-owned
   `AGENTS.md` files are covered by a second read: `git diff --stat <import-commit>
-  HEAD -- <the 30 paths>` must be empty.
+  HEAD -- <the 30 paths>` must be empty. The check also measures the study class
+  itself: every `AGENTS.md` in the tree must be one of those 30 or match one of the
+  five globs above, and the tree must carry exactly 391 study files. An added
+  `AGENTS.md` at another path fails by name.
 
 ## Audit (audited, not assumed)
 
@@ -99,8 +103,14 @@ rsync -rlcn --delete --exclude node_modules --exclude .dsh-build --exclude '/VEN
   <extract>/deepseek-harness-dsh-v0.2.2-rc.5/ vendor/dsh-harness/
 ```
 
-`-c` compares file contents and `-l` compares symlink targets, so the dry run
-reports every byte that differs. At this pin it reports exactly two entries:
+`-c` compares regular file contents (byte-level) and `--delete` makes an added or
+removed file visible, so the dry run reports every regular-file content difference
+outside its excludes. It does **not** compare the target of a symlink that already
+exists in the destination (this platform's `openrsync`), file modes, or anything
+under an excluded directory, and it skips every `AGENTS.md`. The check measures
+those classes itself; read 1 is the only byte-level rsync comparison, read 1b is
+byte-level `package.json`, and read 1c is JSON-level `package.json`. At this pin
+the dry run reports exactly two entries:
 
 ```
 *deleting scripts/install-vendored-nopostinstall.mjs
@@ -111,6 +121,28 @@ The deletion is our added no-op script; `package.json` differs by the single
 `postinstall` line shown above. `diff -rq` reports the same two differences
 (its `Directory loop detected` lines are the `.claude/skills -> ../.agents/skills`
 symlink, present on both sides, not a difference).
+
+The check prints each read separately:
+
+- read 0 refuses `node_modules/` or `.dsh-build/`. They are install and build
+  state, never committed source, and the ledger records no exception for them, so
+  their presence is a difference and the failure names the file inside. Run the
+  check on a checkout that has not been installed or built.
+- read 1 is the recorded rsync dry run: byte-level regular-file contents.
+- read 1b is byte-level `package.json`: the one-line recorded substitution and
+  nothing else. A reformat or a duplicate key fails here even though it parses to
+  the same JSON.
+- read 1c is JSON-level `package.json`: every leaf except `scripts.postinstall`
+  equals upstream.
+- read 2 is `git diff --stat <import-commit> HEAD -- <the 30 paths>` and against
+  the working tree.
+- read 3 compares all 13 symlink targets with `readlink` on both sides.
+- read 4 compares the executable bit of every regular file; 10 are executable.
+- read 5 binds the study class to the five globs above and the measured count of
+  391; any other `AGENTS.md` fails by name.
+- read 6 counts the divergence table: exactly three rows, whose literal paths are
+  the two fenced exceptions and whose `AGENTS.md` row is the five globs. Adding a
+  fourth exception row fails.
 
 ## Updating the pin
 

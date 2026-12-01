@@ -117,11 +117,11 @@ An edge `A --> B` means **B depends on A**. Gate nodes have no owner and no file
 
 | Task | Class | Title | Depends on | Files owned | REQs | Seam / flow | File |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `T01` | construction | 殼層把兩個動詞交給 profile | `T02`, `T09` | `bin/uniterra`, `package.json`, `pnpm-lock.yaml` | `REQ-F-F5-1` | `bin/uniterra` | [`tasks/T01-shell.md`](tasks/T01-shell.md) |
-| `T02` | construction | 打包清單是唯一權威，並生成兩個 profile | — | `manifests/bundled.json`, `scripts/build-bundled.mjs`, `scripts/build-vendored-dsh.mjs`, `profiles/uniterra/package.json`, `profiles/uniterra-desktop/package.json`（並刪除上一版的兩份 `cordis.patch.yml`） | `REQ-F-F1-1`, `REQ-F-F2-2`, `REQ-F-F3-1`, `REQ-F-F3-2`, `REQ-A-J-1` | `scripts/build-bundled.mjs` | [`tasks/T02-manifest.md`](tasks/T02-manifest.md) |
-| `T03` | construction | 啟動校驗：齊備、相容、停用與恢復 | `T02` | `packages/uniterra-startup-check/**` | `REQ-F-F3-3`, `REQ-F-F3-5`, `REQ-F-F4-1`, `REQ-F-F4-2`, `REQ-A-J-2` | `packages/uniterra-startup-check/src/index.ts` | [`tasks/T03-startup-check.md`](tasks/T03-startup-check.md) |
-| `T04` | construction | 插件管理器：分區、無入口、彈窗與去留 | `T02`, `T03` | `packages/uniterra-plugin-manager/**` | `REQ-F-F1-2`, `REQ-F-F3-4`, `REQ-F-F7-1`, `REQ-F-F7-2`, `REQ-F-F7-3` | `packages/uniterra-plugin-manager/src/index.ts` | [`tasks/T04-manager.md`](tasks/T04-manager.md) |
-| `T05` | construction | `desktop` 動詞：建置與啟動 | `T01`, `T02` | `packages/uniterra-cli/**` | `REQ-F-F6-1`, `REQ-F-F6-2` | `packages/uniterra-cli/src/index.ts` | [`tasks/T05-desktop-verb.md`](tasks/T05-desktop-verb.md) |
+| `T01` | construction | 殼層把兩個動詞交給 profile | `T02`, `T09` | `bin/uniterra`, `package.json`, `pnpm-lock.yaml` | `REQ-F-F5-1`, `REQ-F-F5-2` | `bin/uniterra` | [`tasks/T01-shell.md`](tasks/T01-shell.md) |
+| `T02` | construction | 打包清單是唯一權威，並生成兩個 profile | — | `manifests/bundled.json`, `scripts/build-bundled.mjs`, `scripts/build-vendored-dsh.mjs`, `profiles/uniterra/package.json`, `profiles/desktop/package.json`（並刪除上一版的兩份 `cordis.patch.yml`） | `REQ-F-F1-1`, `REQ-F-F2-2`, `REQ-F-F3-1`, `REQ-F-F3-2`, `REQ-A-J-1` | `scripts/build-bundled.mjs` | [`tasks/T02-manifest.md`](tasks/T02-manifest.md) |
+| `T03` | construction | 啟動校驗：齊備、相容、停用與恢復 | `T02` | `packages/uniterra-startup-check/**` | `REQ-F-F3-3`, `REQ-F-F3-5`, `REQ-F-F4-1`, `REQ-F-F4-2`, `REQ-A-J-2` | `packages/uniterra-startup-check/src/index.js` | [`tasks/T03-startup-check.md`](tasks/T03-startup-check.md) |
+| `T04` | construction | 插件管理器：分區、無入口、彈窗與去留 | `T02`, `T03` | `packages/uniterra-plugin-manager/**` | `REQ-F-F1-2`, `REQ-F-F3-4`, `REQ-F-F7-1`, `REQ-F-F7-2`, `REQ-F-F7-3` | `packages/uniterra-plugin-manager/src/index.js` | [`tasks/T04-manager.md`](tasks/T04-manager.md) |
+| `T05` | construction | `desktop` 動詞：建置與啟動 | `T01`, `T02` | `packages/uniterra-cli/**` | `REQ-F-F6-1`, `REQ-F-F6-2` | `packages/uniterra-cli/src/index.js` | [`tasks/T05-desktop-verb.md`](tasks/T05-desktop-verb.md) |
 | `T07` | verification | 共用測試台（稽核後改類） | `T01`, `T02` | `testing/bench/**` | `REQ-A-C-3` | `testing/bench/index.mjs` | [`tasks/T07-bench.md`](tasks/T07-bench.md) |
 | `T08` | construction | 兩個純技能 bundle | `T02` | `packages/uniterra-skill-pdd-software-development/**`, `packages/uniterra-skill-tidy-up-your-thoughts/**` | `REQ-F-F1-1` | `packages/uniterra-skill-pdd-software-development/package.json` | [`tasks/T08-skill-bundles.md`](tasks/T08-skill-bundles.md) |
 | `T09` | construction | 首次佈署：把 profile 裝進 home | `T02` | `scripts/install-uniterra.mjs` | `REQ-F-F1-1`, `REQ-F-F3-2` | `scripts/install-uniterra.mjs` | [`tasks/T09-installer.md`](tasks/T09-installer.md) |
@@ -129,7 +129,7 @@ An edge `A --> B` means **B depends on A**. Gate nodes have no owner and no file
 | `V02` | verification | F2 模型 | `G1` | `testing/flows/F2.md`, `testing/flows/F2.harness.mjs` | `REQ-F-F2-1`, `REQ-F-F2-2` | F2 | [`tasks/V02-f2-model.md`](tasks/V02-f2-model.md) |
 | `V03` | verification | F3 模型 | `G1` | `testing/flows/F3.md`, `testing/flows/F3.harness.mjs` | `REQ-F-F3-1`, `REQ-F-F3-2`, `REQ-F-F3-3`, `REQ-F-F3-4`, `REQ-F-F3-5` | F3 | [`tasks/V03-f3-model.md`](tasks/V03-f3-model.md) |
 | `V04` | verification | F4 模型 | `G1` | `testing/flows/F4.md`, `testing/flows/F4.harness.mjs` | `REQ-F-F4-1`, `REQ-F-F4-2` | F4 | [`tasks/V04-f4-model.md`](tasks/V04-f4-model.md) |
-| `V05` | verification | F5 模型 | `G1` | `testing/flows/F5.md`, `testing/flows/F5.harness.mjs` | `REQ-F-F5-1` | F5 | [`tasks/V05-f5-model.md`](tasks/V05-f5-model.md) |
+| `V05` | verification | F5 模型 | `G1` | `testing/flows/F5.md`, `testing/flows/F5.harness.mjs` | `REQ-F-F5-1`, `REQ-F-F5-2` | F5 | [`tasks/V05-f5-model.md`](tasks/V05-f5-model.md) |
 | `V06` | verification | F6 模型 | `G1` | `testing/flows/F6.md`, `testing/flows/F6.harness.mjs` | `REQ-F-F6-1`, `REQ-F-F6-2` | F6 | [`tasks/V06-f6-model.md`](tasks/V06-f6-model.md) |
 | `V07` | verification | F7 模型 | `G1` | `testing/flows/F7.md`, `testing/flows/F7.harness.mjs` | `REQ-F-F7-1`, `REQ-F-F7-2`, `REQ-F-F7-3` | F7 | [`tasks/V07-f7-model.md`](tasks/V07-f7-model.md) |
 | `V08` | verification | C 檢查：上游樹只有帳本記的差異 | `G2` | `scripts/check-vendor-audit.mjs` | `REQ-A-C-1` | `vendor/dsh-harness/` | [`tasks/V08-vendor-audit.md`](tasks/V08-vendor-audit.md) |
@@ -145,39 +145,52 @@ One file per task. `T` construction, `V` verification. Each file is self-suffici
 | REQ | Kind | Construction task | Seam | Verification task | Migration / removal |
 | --- | --- | --- | --- | --- | --- |
 | `REQ-F-F1-1` | functional | `T02`, `T08`, `T09` | `scripts/build-bundled.mjs` | `V01` | `—` |
-| `REQ-F-F1-2` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.ts` | `V01` | `—` |
+| `REQ-F-F1-2` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.js` | `V01` | `—` |
 | `REQ-F-F2-1` | functional | `— (A5: 市場不提供排除入口；此條改由市場的「已安裝、無動作」行為承接，沒有我方程式碼) | `dshmarket` 的 Discover 呈現 | `V02` | `—` |
 | `REQ-F-F2-2` | functional | `T02` | `scripts/build-bundled.mjs` | `V02` | `—` |
 | `REQ-F-F3-1` | functional | `T02` | `scripts/build-bundled.mjs` | `V03` | `—` |
 | `REQ-F-F3-2` | functional | `T02` | `scripts/build-bundled.mjs` | `V03` | `—` |
-| `REQ-F-F3-3` | functional | `T03` | `packages/uniterra-startup-check/src/index.ts` | `V03` | `—` |
-| `REQ-F-F3-4` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.ts` | `V03` | `—` |
-| `REQ-F-F3-5` | functional | `T03` | `packages/uniterra-startup-check/src/index.ts` | `V03` | `—` |
-| `REQ-F-F4-1` | functional | `T03` | `packages/uniterra-startup-check/src/index.ts` | `V04` | `—` |
-| `REQ-F-F4-2` | functional | `T03` | `packages/uniterra-startup-check/src/index.ts` | `V04` | `—` |
+| `REQ-F-F3-3` | functional | `T03` | `packages/uniterra-startup-check/src/index.js` | `V03` | `—` |
+| `REQ-F-F3-4` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.js` | `V03` | `—` |
+| `REQ-F-F3-5` | functional | `T03` | `packages/uniterra-startup-check/src/index.js` | `V03` | `—` |
+| `REQ-F-F4-1` | functional | `T03` | `packages/uniterra-startup-check/src/index.js` | `V04` | `—` |
+| `REQ-F-F4-2` | functional | `T03` | `packages/uniterra-startup-check/src/index.js` | `V04` | `—` |
 | `REQ-F-F5-1` | functional | `T01` | `bin/uniterra` | `V05` | `—` |
-| `REQ-F-F6-1` | functional | `T05` | `packages/uniterra-cli/src/index.ts` | `V06` | `—` |
-| `REQ-F-F6-2` | functional | `T05` | `packages/uniterra-cli/src/index.ts` | `V06` | `—` |
-| `REQ-F-F7-1` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.ts` | `V07` | `—` |
-| `REQ-F-F7-2` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.ts` | `V07` | `—` |
-| `REQ-F-F7-3` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.ts` | `V07` | `—` |
+| `REQ-F-F5-2` | functional | `T01` | `bin/uniterra` | `V05` | `—` |
+| `REQ-F-F6-1` | functional | `T05` | `packages/uniterra-cli/src/index.js` | `V06` | `—` |
+| `REQ-F-F6-2` | functional | `T05` | `packages/uniterra-cli/src/index.js` | `V06` | `—` |
+| `REQ-F-F7-1` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.js` | `V07` | `—` |
+| `REQ-F-F7-2` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.js` | `V07` | `—` |
+| `REQ-F-F7-3` | functional | `T04` | `packages/uniterra-plugin-manager/src/index.js` | `V07` | `—` |
 | `REQ-A-C-1` | architectural | `— (rule holds today; nothing is built to satisfy it)` | `vendor/dsh-harness/` | `V08` | `—` |
 | `REQ-A-C-2` | architectural | `T01` (the shell is the structure the rule quantifies) | `bin/uniterra` | `V09` | `—` |
 | `REQ-A-C-3` | architectural | `— (verification infrastructure, not new production behaviour)` | `testing/bench/index.mjs` | `T07` builds the harness, `V10` decides the rule | `—` |
 | `REQ-A-J-1` | architectural | `T02` — accepted by the walk in `T02`'s report | `manifests/bundled.json` | `— (a J has no C task)` | `—` |
-| `REQ-A-J-2` | architectural | `T03` — accepted by the walk in `T03`'s report | `packages/uniterra-startup-check/src/index.ts` | `— (a J has no C task)` | `—` |
+| `REQ-A-J-2` | architectural | `T03` — accepted by the walk in `T03`'s report | `packages/uniterra-startup-check/src/index.js` | `— (a J has no C task)` | `—` |
 
 ## 6. Gates and dispatch
 
 **model gate (`G1`) — PASSED 2026-12-01**: every construction task was accepted by the main agent before `V01`–`V07` were dispatched. Construction accepted: `T01`, `T02`, `T03`, `T04`, `T05`, `T08`, `T09` (and `T07`'s bench, which the models sample).
 
-**guard gate (`G2`)**: this plan has no migration and no removal, so there is no behavioural baseline to freeze. `G2` releases the three C checks against the finished tree instead. Each C check must record one **deliberate red**: the check is run once against an injected violation and must fail, before it is accepted as green.
+**guard gate (`G2`)**: this plan has no migration and no removal, so there is no behavioural baseline to freeze. `G2` releases the three C checks against the finished tree instead. Each C check must record a **deliberate red for every shape its own 違規樣貌 names** — one red per check is not enough: the check is run against an injected violation of each shape and must fail before it is accepted as green.
 
 **Dispatch order**: wave 1 → wave 2 → wave 3 → `G1`/`G2` → wave 5 → wave 6.
 
 **guard gate (`G2`) — PASSED 2026-12-01**: no migration and no removal exist, so the gate released the three C checks against the finished tree. Each recorded its deliberate red: `V08` five ways, `V09` eight injected branches, `V10` an injected `mkdir`. All three are green on `main`.
 
+**A 類模型的反向控制（本輪補上）**：`pdd-decompose` 的方法要求每個流程模型記下「讓套件變紅的那個改動」，但本計劃從未把它寫進 `V01`–`V07` 的契約，`testing/flows/F*.md` 也沒有任何一份記下反向控制。因此這一輪的覆核自己為七個模型各造了一個控制：改一個字面值、重跑、確認變紅。七個都咬住，但那是覆核的產物，不是計劃的證據。自此 `V01`–`V07` 的報告第 5 項必須寫出它改了哪一個字面值，以及隨後那次紅的輸出。
+
+**C 檢查的形狀覆蓋**：`V08`–`V10` 的第 4 步要求逐一探測每一種〈違規樣貌〉列出的形狀，每一種都要各自 fail 一次；已記錄的 `V08` 五種、`V09` 八條分支、`V10` 一個 `mkdir` 是事後補做的，不構成當時的契約。
+
 **`REQ-A-J` acceptance** travels in the report of the construction task it names (`T02`, `T03`): the walk quotes the files read and the arrangement that would make the rule false.
+
+### `REQ-A-J` walks (judged, not checked)
+
+`RC1` walked both rules on the delivered tree; no report file was kept (`P6`), and no C check decides either. They are recorded here as **judged, not checked**.
+
+- **`REQ-A-J-1` — holds.** `manifests/bundled.json` is the only membership and version input: `scripts/build-bundled.mjs` generates both profiles from it; `packages/uniterra-startup-check/src/startup-check.js` judges presence and version from it; `scripts/install-uniterra.mjs` reads it for the profile names and members; `testing/bench/lib/bundled-manifest.mjs` derives the sampled bundled set from it; and the manager reads the generated profile manifest's `uniterra.bundled` and `dependencies`, which are written from that manifest and not from a second name list. Adding a member edits the manifest and the generator consumes it; no other list is edited.
+- **`REQ-A-J-2` — holds.** Both `profiles/uniterra/package.json` and `profiles/desktop/package.json` load `uniterra-startup-check` second, immediately after `@deepseek-ai/dsh-base`. Its imports are `node:*` built-ins and its own modules (`startup-check`, `compatibility`, `semver`, `manifest`, `packages`, `profile-manifest`); it imports no plugin it judges. An absent member is refused by name — the `member-missing` failure names the member id and package — not by a module-load error.
+- **Carve-out**: `@deepseek-ai/dsh-base` loads before the check. `REQ-A-J-2`'s "before every other plugin" holds for the members the check judges; the base layer must load first for the profile to boot at all.
 
 ## 7. Coupling exceptions
 
@@ -202,7 +215,7 @@ No numeric quota was used as a splitting criterion; `T02` is the one unit exceed
 ## 9. Review checklist
 
 - [x] every PRD requirement is covered, and every task traces to `REQ-F` or `REQ-A`;
-- [x] every `REQ-A-C` has a C-class verification task and records a deliberate red; every `REQ-A-J` names the walk that accepts it;
+- [x] every `REQ-A-C` has a C-class verification task and records a deliberate red for each shape its 違規樣貌 names; every `REQ-A-J` names the walk that accepts it;
 - [x] every task's class matches its file contents (construction has no checks, verification has no production files);
 - [x] every file has exactly one writer; shared files are serialised by a declared dependency;
 - [x] no migration or removal exists, and the plan says why (greenfield);
@@ -213,3 +226,7 @@ No numeric quota was used as a splitting criterion; `T02` is the one unit exceed
 - [x] no numeric quota was used as a splitting criterion;
 - [x] every seam boundary was read from both sides, the sampled construction tasks are named, and every finding has a disposition;
 - [x] reading one task file alone is enough to start work.
+
+## 10. Review record (2026-12-01)
+
+[`REVIEW.md`](REVIEW.md) judged the delivered tree functional **`fail`** and architectural **`pass with findings`**: two `REQ-F` counterexamples, three hand-passable C checks, while the architecture itself held. Twelve fix units were dispatched against it — `B` (the bench and the desktop build), `C1`–`C3` (the three C checks), `D` (the docs), `M1`, `M3`, `M4`, `M5`, `M7`, `M8` (the flow models) and `P` (this plan text). This section records the outcome, not a second table of findings.

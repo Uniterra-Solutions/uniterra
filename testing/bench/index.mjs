@@ -16,7 +16,7 @@
  *
  * A sample is a **single flat description**, never one of two fixed variants:
  *
- *   { id, note?, profile?,
+ *   { id, note?, profile?, launch?,
  *     args?:        [string],      // inner arguments handed to the booted application
  *     set?:         { absent?, version?, files?, declares?, notComposed?, user? },
  *     advance?:     { install?: true, set?: { … } },
@@ -34,10 +34,12 @@
  * `userAction` is what the user does after the last boot. `checkout` is the
  * checkout the machine carries — the build entry the `desktop` verb would run,
  * how that entry ends, the launch artifacts already there, and a build record —
- * which is what a machine without one cannot express.
+ * which is what a machine without one cannot express. `launch` says how the
+ * application is started: `profile` (the launcher with a profile flag, the
+ * default) or `shell` (the terminal entry, `bin/uniterra`, as a user runs it).
  *
- * The result is the boot result per boot (started, or failed with the message),
- * the installed profile's declaration after each boot (`dsh.profile.bundles`,
+ * The result is the boot result per boot (started, exited, or failed with the
+ * message), the installed profile's declaration after each boot (`dsh.profile.bundles`,
  * `dependencies`, `uniterra.ownVersions`), the manager's answer file, the two
  * classes the manager shows with each plugin's disabled marking, and what the
  * application named to the user. Nothing in the result is a default: an
@@ -130,6 +132,7 @@ export async function takeSample(sample, options = {}) {
     sample: plan.id,
     ...(plan.note === null ? {} : { note: plan.note }),
     profile: plan.profile,
+    launch: plan.launch,
     args: [...plan.args],
     // The declaration the machine was built against: the same authority the
     // generator and the check read, handed over so no flow parses the manifest a
@@ -177,6 +180,10 @@ export async function takeSample(sample, options = {}) {
       scratchRoot: machine.root,
       phase,
       windowMs: Math.min(budget.bootWindowMs, remaining),
+      // The sample's own deadline: the boot's compose pre-flight and its
+      // observation window are bounded by it, so no second budget exists.
+      deadline,
+      launch: plan.launch,
       limits: budget,
       args: plan.args,
     });
