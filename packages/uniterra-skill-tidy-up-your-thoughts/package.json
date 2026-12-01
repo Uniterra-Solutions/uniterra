@@ -1,0 +1,25 @@
+{
+  "name": "uniterra-skill-tidy-up-your-thoughts",
+  "version": "0.10.0",
+  "description": "The tidy-up-your-thoughts skill set as an Uniterra bundle: six skills registered on the harness skill registry as tidy-up-your-thoughts-<name>, carried by the dsh installation instead of installed per profile.",
+  "private": true,
+  "type": "module",
+  "main": "./dsh/index.js",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./dsh/cordis.patch.yml": "./dsh/cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dsh/",
+    "dsh-skills/",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "author": "Uniterra Solutions Ltd."
+}
