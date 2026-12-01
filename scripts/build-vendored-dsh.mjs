@@ -93,8 +93,9 @@ if (version.status === 0 && typeof version.stdout === 'string') {
   console.log('[vendor-dsh] cli --version did not run; inspect the build output above.');
 }
 
-// The bundled plugin lists are derived from manifests/bundled.json, so every
-// build walks the manifest before it can be called complete.
+// The two profile manifests under profiles/ are derived from
+// manifests/bundled.json, so every build walks the manifest before it can be
+// called complete; a manifest that names no bundle for a profile fails here.
 console.log('\n[vendor-dsh] node scripts/build-bundled.mjs');
 const bundled = spawnSync(process.execPath, [join(repoRoot, 'scripts', 'build-bundled.mjs')], {
   cwd: repoRoot,

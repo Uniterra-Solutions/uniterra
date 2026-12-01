@@ -1,20 +1,33 @@
 #!/usr/bin/env node
 /**
- * Generate the bundled profiles from the bundled manifest.
+ * Generate both bundled profiles from the bundled manifest.
  *
- * `manifests/bundled.json` is the single authority for which plugins are
- * bundled, at which version, for which profile and in which load order. This
- * script is the only writer of the derived plugin lists:
+ * `manifests/bundled.json` is the single authority for which bundles are
+ * bundled, at which version, for which profile and in which load order. A
+ * profile is composed by app-boot from its `package.json` alone: `dsh.profile`
+ * names the ordered bundle packages, and each bundle package supplies its own
+ * `dsh.bundle.patch` plugin rows. This script writes those manifests:
  *
- *   profiles/uniterra/cordis.patch.yml          # the terminal entry
- *   profiles/uniterra-desktop/cordis.patch.yml  # the desktop entry
+ *   profiles/uniterra/package.json          # the terminal entry
+ *   profiles/uniterra-desktop/package.json  # the desktop entry
  *
  *   node scripts/build-bundled.mjs                    # regenerate both profiles
  *   node scripts/build-bundled.mjs --sync --home DIR  # also update an installed home
  *
- * `--sync` reads the profiles already installed under DIR and removes the
- * bundled rows the manifest no longer owns. Nothing outside the managed block
- * is touched, so plugins the user installed keep their rows.
+ * Only third-party bundles appear under `dependencies`: those are the
+ * out-of-tree packages pnpm installs into the profile, at the pinned version.
+ * Our own bundles and `@deepseek-ai/dsh-base` are carried by the dsh
+ * installation itself (the member `origin` says which), so a profile names
+ * them in `dsh.profile.bundles` without declaring them as dependencies — the
+ * same division the shipped profile templates use.
+ *
+ * `--sync` reads the profiles already installed under DIR and rewrites their
+ * bundle lists from the manifest: a bundle the manifest no longer carries is
+ * removed, a bundle the user installed stays. What the previous run owned is
+ * recorded in the profile manifest itself, under `uniterra.bundled` — a field
+ * app-boot does not read — so a bundle of ours and a bundle of the user's
+ * cannot be confused after an update. A rerun on an unchanged tree writes
+ * nothing.
  *
  * Installing, starting and judging compatibility are not part of this script:
  * the build writes the list, the startup check judges it.
@@ -22,24 +35,35 @@
  * See .plan/01-12-2026/bundled-vs-user-installed-plugins/tasks/T02-manifest.md.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** How this generator names itself in the profiles it writes. */
+const generatorEntry = 'scripts/build-bundled.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
 const profileRoot = join(repoRoot, 'profiles');
-const patchFilename = 'cordis.patch.yml';
+const profileManifestFilename = 'package.json';
 
-/** The sentinel for a workspace member: its own package.json carries the real version. */
+/** The manifest format this script reads; a different number is a different schema. */
+const schemaVersion = 2;
+
+/** The version a workspace member pins: its own package.json carries the real one. */
 const workspaceVersion = '0.0.0-workspace';
 
-/** The pinned-version shape the manifest accepts; ranges and tags are rejected. */
+/** The pinned-version shape the manifest accepts; ranges, tags and protocols are rejected. */
 const pinnedVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
-/** Delimiters of the region this script owns inside a profile patch file. */
-const blockBegin = '# bundled:begin';
-const blockEnd = '# bundled:end';
+/** The base layer every profile starts from, carried by the installation, never by the profile. */
+const baseBundle = '@deepseek-ai/dsh-base';
+
+/** Fields a member may carry; anything else is a typo the manifest must not swallow. */
+const memberFields = ['id', 'bundle', 'version', 'origin', 'source', 'order', 'profiles'];
+
+/** Where a profile manifest records the bundle list this generator owns. */
+const recordField = 'uniterra';
 
 function fail(message) {
   console.error('[bundled] ' + message);
@@ -58,10 +82,47 @@ function requireString(value, where, field) {
 }
 
 /**
- * Read and validate the manifest, or stop on the first entry that is not
- * usable. No field has a default: a missing field is a broken manifest, not a
- * manifest to guess at.
- * @returns {{ profileNames: string[], startupCheck: string, members: object[] }}
+ * Read one list of bundle package names, rejecting a value no profile could hold.
+ * @param value - the parsed JSON value at `where`.
+ * @param where - the file and field the value came from, for the failure message.
+ * @param field - the field name, for the failure message.
+ * @returns {string[]} the names, in file order.
+ */
+function requireBundleList(value, where, field) {
+  if (!Array.isArray(value)) {
+    fail(where + ': "' + field + '" must be a list of bundle package names, got ' + JSON.stringify(value));
+  }
+  const names = [];
+  for (const [index, name] of value.entries()) {
+    if (typeof name !== 'string' || name.trim() === '') {
+      fail(where + ': "' + field + '[' + String(index) + ']" must be a non-empty string, got ' + JSON.stringify(name));
+    }
+    if (names.includes(name)) {
+      fail(where + ': "' + field + '" names ' + JSON.stringify(name) + ' twice');
+    }
+    names.push(name);
+  }
+  return names;
+}
+
+/**
+ * The members of one profile in load order, base layer first.
+ * @param members - validated manifest members.
+ * @param profileName - the profile whose members are selected.
+ * @returns {object[]} the selected members, ascending by `order`.
+ */
+function membersOf(members, profileName) {
+  return members
+    .filter(member => member.profiles.includes(profileName))
+    .sort((left, right) => left.order - right.order);
+}
+
+/**
+ * Read and validate the manifest. Every failure names the entry that caused it
+ * and happens before the first file is written, so a broken manifest leaves the
+ * previous profiles in place. No field has a default: a missing field is a
+ * broken manifest, not a manifest to guess at.
+ * @returns {{ profiles: string[], startupCheck: string, members: object[] }}
  */
 function readManifest() {
   if (!existsSync(manifestPath)) {
@@ -76,14 +137,21 @@ function readManifest() {
   if (!isPlainObject(parsed)) {
     fail('manifest must be a JSON object: ' + manifestPath);
   }
+  if (parsed.schemaVersion !== schemaVersion) {
+    fail(
+      'manifest "schemaVersion" must be ' + String(schemaVersion) +
+        ', got ' + JSON.stringify(parsed.schemaVersion) +
+        ' — this generator reads the bundle-list format only',
+    );
+  }
 
-  const profileNames = parsed.profiles;
-  if (!Array.isArray(profileNames) || profileNames.length === 0) {
+  const profiles = parsed.profiles;
+  if (!Array.isArray(profiles) || profiles.length === 0) {
     fail('manifest "profiles" must be a non-empty list of profile names');
   }
-  for (const [index, name] of profileNames.entries()) {
+  for (const [index, name] of profiles.entries()) {
     requireString(name, 'manifest profiles[' + String(index) + ']', 'name');
-    if (profileNames.indexOf(name) !== index) {
+    if (profiles.indexOf(name) !== index) {
       fail('manifest profiles: duplicate profile name ' + JSON.stringify(name));
     }
   }
@@ -95,67 +163,89 @@ function readManifest() {
   }
 
   const seenIds = new Set();
-  const seenNames = new Set();
-  const seenOrders = new Set();
+  const seenBundles = new Map();
+  const seenOrders = new Map();
   const members = [];
 
   for (const [index, entry] of parsed.members.entries()) {
+    const at = 'manifest members[' + String(index) + ']';
     if (!isPlainObject(entry)) {
-      fail('manifest members[' + String(index) + '] must be an object');
+      fail(at + ' must be an object');
     }
-    const id = requireString(entry.id, 'manifest members[' + String(index) + ']', 'id');
+    const id = requireString(entry.id, at, 'id');
     const where = 'manifest member ' + JSON.stringify(id);
 
-    for (const field of ['id', 'name', 'version', 'origin', 'order', 'profiles']) {
+    for (const field of Object.keys(entry)) {
+      if (!memberFields.includes(field)) {
+        fail(
+          where + ': unknown field ' + JSON.stringify(field) +
+            ' (accepted: ' + memberFields.join(', ') + ')',
+        );
+      }
+    }
+    for (const field of ['bundle', 'version', 'origin', 'order', 'profiles']) {
       if (!(field in entry)) {
         fail(where + ': missing field "' + field + '"');
       }
     }
 
-    const name = requireString(entry.name, where, 'name');
+    const bundle = requireString(entry.bundle, where, 'bundle');
+    if (bundle !== bundle.trim()) {
+      fail(where + ': "bundle" is a package name; leading or trailing whitespace cannot resolve, got ' + JSON.stringify(bundle));
+    }
     const version = requireString(entry.version, where, 'version');
-    if (version !== workspaceVersion && !pinnedVersion.test(version)) {
+    const origin = requireString(entry.origin, where, 'origin');
+
+    if (origin === 'own') {
+      if (version !== workspaceVersion) {
+        fail(
+          where + ': an own member pins "' + workspaceVersion + '" (its own package.json carries the real version), got ' +
+            JSON.stringify(version),
+        );
+      }
+    } else if (origin === 'third-party' || origin === 'installation') {
+      if (version === workspaceVersion) {
+        fail(
+          where + ': a ' + origin + ' member pins the published version it is installed at, not "' +
+            workspaceVersion + '"',
+        );
+      }
+      if (!pinnedVersion.test(version)) {
+        fail(
+          where + ': "version" must be one pinned version, got ' + JSON.stringify(version),
+        );
+      }
+    } else {
       fail(
-        where +
-          ': "version" must be a pinned version or "' +
-          workspaceVersion +
-          '", got ' +
-          JSON.stringify(version),
+        where + ': "origin" must be "own", "third-party" or "installation", got ' + JSON.stringify(origin),
       );
     }
 
-    const origin = requireString(entry.origin, where, 'origin');
-    if (origin !== 'own' && origin !== 'third-party') {
-      fail(where + ': "origin" must be "own" or "third-party", got ' + JSON.stringify(origin));
-    }
     if (origin === 'third-party') {
-      if (version === workspaceVersion) {
-        fail(where + ': a third-party member must pin a published version, not "' + workspaceVersion + '"');
-      }
       const source = requireString(entry.source, where, 'source');
-      if (!/^https:\/\//.test(source)) {
-        fail(where + ': "source" must be the https URL the pinned version came from');
+      if (!/^https:\/\/\S+$/.test(source)) {
+        fail(where + ': "source" must be the https URL the pinned version is published from, got ' + JSON.stringify(source));
       }
+    } else if ('source' in entry) {
+      fail(
+        where + ': "source" belongs to a third-party member; a member of origin "' + origin +
+          '" is carried by the installation, not fetched',
+      );
     }
 
     if (!Number.isInteger(entry.order)) {
       fail(where + ': "order" must be an integer, got ' + JSON.stringify(entry.order));
     }
-    const order = entry.order;
 
     if (!Array.isArray(entry.profiles) || entry.profiles.length === 0) {
       fail(where + ': "profiles" must be a non-empty list of profile names');
     }
     const memberProfiles = [];
     for (const profileName of entry.profiles) {
-      if (typeof profileName !== 'string' || !profileNames.includes(profileName)) {
+      if (typeof profileName !== 'string' || !profiles.includes(profileName)) {
         fail(
-          where +
-            ': profile ' +
-            JSON.stringify(profileName) +
-            ' is not declared in "profiles" (' +
-            profileNames.join(', ') +
-            ')',
+          where + ': profile ' + JSON.stringify(profileName) +
+            ' is not declared in "profiles" (' + profiles.join(', ') + ')',
         );
       }
       if (memberProfiles.includes(profileName)) {
@@ -167,172 +257,194 @@ function readManifest() {
     if (seenIds.has(id)) {
       fail('manifest: duplicate member id ' + JSON.stringify(id));
     }
-    if (seenNames.has(name)) {
-      fail('manifest: duplicate member name ' + JSON.stringify(name));
+    if (seenBundles.has(bundle)) {
+      fail(
+        'manifest: duplicate bundle ' + JSON.stringify(bundle) +
+          ' (members ' + JSON.stringify(seenBundles.get(bundle)) + ' and ' + JSON.stringify(id) + ')',
+      );
     }
-    if (seenOrders.has(order)) {
-      fail('manifest: duplicate load order ' + String(order) + ' (member ' + JSON.stringify(id) + ')');
+    if (seenOrders.has(entry.order)) {
+      fail(
+        'manifest: duplicate load order ' + String(entry.order) +
+          ' (members ' + JSON.stringify(seenOrders.get(entry.order)) + ' and ' + JSON.stringify(id) + ')',
+      );
     }
     seenIds.add(id);
-    seenNames.add(name);
-    seenOrders.add(order);
+    seenBundles.set(bundle, id);
+    seenOrders.set(entry.order, id);
 
-    members.push({ id, name, version, origin, order, profiles: memberProfiles });
+    members.push({ id, bundle, version, origin, order: entry.order, profiles: memberProfiles });
+  }
+
+  const baseMembers = members.filter(member => member.origin === 'installation');
+  if (baseMembers.length !== 1) {
+    fail(
+      'manifest: exactly one member must carry the installation base layer (origin "installation"), got ' +
+        String(baseMembers.length) +
+        (baseMembers.length === 0 ? '' : ' (' + baseMembers.map(member => member.id).join(', ') + ')'),
+    );
+  }
+  const base = baseMembers[0];
+  if (base.bundle !== baseBundle) {
+    fail(
+      'manifest member ' + JSON.stringify(base.id) + ': the installation member must be ' + JSON.stringify(baseBundle) +
+        ', got ' + JSON.stringify(base.bundle),
+    );
   }
 
   const startup = members.find(member => member.id === startupCheck);
   if (startup === undefined) {
     fail('manifest: startupCheck ' + JSON.stringify(startupCheck) + ' names no member');
   }
-  const lowest = members.reduce(
-    (low, member) => (member.order < low.order ? member : low),
-    members[0],
-  );
-  if (lowest.id !== startupCheck) {
-    fail(
-      'manifest: the startup check must carry the lowest load order, but ' +
-        JSON.stringify(lowest.id) +
-        ' does',
-    );
-  }
 
-  return { profileNames, startupCheck, members };
-}
-
-/** One YAML scalar holding a package name; single-quoted, quote-escaped. */
-function yamlString(value) {
-  return "'" + value.replaceAll("'", "''") + "'";
-}
-
-/**
- * Render the managed block for one profile: one `insert` list whose rows are
- * the profile's bundled members, ordered by the manifest's load order.
- * @param {object[]} rows
- */
-function renderBlock(rows) {
-  const lines = [blockBegin, '- insert:'];
-  for (const row of rows) {
-    lines.push('    - id: ' + row.id);
-    lines.push('      name: ' + yamlString(row.name));
-  }
-  lines.push(blockEnd);
-  return lines.join('\n') + '\n';
-}
-
-/** The file header of a freshly generated profile patch. */
-function renderHeader(profileName) {
-  return (
-    '# Generated by scripts/build-bundled.mjs — do not edit this file.\n' +
-    '#\n' +
-    '# The bundled plugin list of the ' +
-    profileName +
-    ' profile, in the load order\n' +
-    '# manifests/bundled.json declares. That manifest is the single authority for\n' +
-    '# which plugins are bundled and at which version; this file is derived from it.\n' +
-    '# Add or remove a bundled plugin there, then run `node scripts/build-bundled.mjs`.\n' +
-    '#\n' +
-    '# The block between the markers belongs to the generator. Rebuilding this file\n' +
-    '# replaces it whole; when an installed copy is updated with --sync, every row\n' +
-    '# outside the block is kept as it is.\n'
-  );
-}
-
-/**
- * Find the managed block in an existing patch file.
- * @param {string} text
- * @returns {{ head: string, tail: string, names: string[] } | null} null when the
- *   file carries no managed block yet.
- */
-function readBlock(text) {
-  const lines = text.split('\n');
-  const beginIndex = lines.findIndex(line => line.trim() === blockBegin);
-  const endIndex = lines.findIndex(line => line.trim() === blockEnd);
-  if (beginIndex === -1 && endIndex === -1) {
-    return null;
-  }
-  if (beginIndex === -1 || endIndex === -1 || endIndex < beginIndex) {
-    fail('a profile patch carries half a managed block (' + blockBegin + ' / ' + blockEnd + ')');
-  }
-  const names = [];
-  for (const line of lines.slice(beginIndex + 1, endIndex)) {
-    const match = /^\s+name:\s*'(.*)'\s*$/.exec(line);
-    if (match !== null) {
-      names.push(match[1].replaceAll("''", "'"));
+  for (const profileName of profiles) {
+    const ordered = membersOf(members, profileName);
+    const where = 'profile ' + JSON.stringify(profileName);
+    if (ordered.length === 0) {
+      fail(where + ' has no bundled member — every declared profile needs at least one');
+    }
+    if (!base.profiles.includes(profileName)) {
+      fail(where + ' does not list the base layer ' + JSON.stringify(base.id) + '; every profile starts from it');
+    }
+    if (ordered[0].id !== base.id) {
+      fail(
+        where + ': the base layer ' + JSON.stringify(base.id) + ' must be the first bundle, but ' +
+          JSON.stringify(ordered[0].id) + ' is',
+      );
+    }
+    if (!startup.profiles.includes(profileName)) {
+      fail(
+        where + ' does not list the startup check ' + JSON.stringify(startupCheck) +
+          '; the check has to load before the bundles it judges',
+      );
+    }
+    if (ordered[1].id !== startup.id) {
+      fail(
+        where + ': the startup check ' + JSON.stringify(startupCheck) +
+          ' must be the first bundle after the base layer, but ' + JSON.stringify(ordered[1].id) + ' is',
+      );
     }
   }
+
+  return { profiles, startupCheck, members };
+}
+
+/**
+ * The derived bundle list of one profile.
+ * @param profileName - the profile to plan.
+ * @param members - validated manifest members.
+ * @returns {{ name: string, bundles: string[], pinned: { bundle: string, version: string }[] }}
+ *   the ordered bundle names and the third-party subset that becomes a dependency.
+ */
+function planProfile(profileName, members) {
+  const ordered = membersOf(members, profileName);
   return {
-    head: lines.slice(0, beginIndex).join('\n') + (beginIndex === 0 ? '' : '\n'),
-    tail: lines.slice(endIndex + 1).join('\n'),
-    names,
+    name: profileName,
+    bundles: ordered.map(member => member.bundle),
+    pinned: ordered
+      .filter(member => member.origin === 'third-party')
+      .map(member => ({ bundle: member.bundle, version: member.version })),
   };
 }
 
-/** Write a file so a reader never sees a half-written patch. */
+/**
+ * Render one profile manifest: the bundle list app-boot composes from, the
+ * third-party dependency pins, and the record of which bundles this generator owns.
+ * @param plan - the derived plan of one profile.
+ * @returns {string} the file text, 2-space JSON with a trailing newline.
+ */
+function renderProfile(plan) {
+  const dependencies = {};
+  for (const { bundle, version } of plan.pinned) {
+    dependencies[bundle] = version;
+  }
+  const manifest = {
+    name: 'dsh-profile-' + plan.name,
+    private: true,
+    dependencies,
+    dsh: { profile: { bundles: [...plan.bundles] } },
+    [recordField]: { generatedBy: generatorEntry, bundled: [...plan.bundles] },
+  };
+  return JSON.stringify(manifest, undefined, 2) + '\n';
+}
+
+/** Write a file so a reader never sees a half-written manifest. */
 function writeAtomic(path, text) {
   mkdirSync(dirname(path), { recursive: true });
+  // Keep the mode of the file being replaced: dsh writes profile manifests 0600.
+  const mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined;
   const temporary = path + '.tmp';
-  writeFileSync(temporary, text);
+  if (mode === undefined) {
+    writeFileSync(temporary, text);
+  } else {
+    writeFileSync(temporary, text, { mode });
+  }
   renameSync(temporary, path);
 }
 
 /**
- * Write one profile's plugin list, or update an installed copy in place.
- * @param {string} profileName
- * @param {object[]} rows
- * @param {string | null} installedHome
+ * Plan the update of one installed profile, reading it and computing the next
+ * text without writing anything.
+ * @param plan - the derived plan of the same profile name.
+ * @param installedPath - the installed profile manifest to read.
+ * @returns {{ absent: true, path: string } | {
+ *   absent: false, path: string, text: string, changed: boolean,
+ *   bundled: number, added: string[], removed: string[], keptUser: number,
+ * }} the pending write, or the fact that no profile is installed there.
  */
-function writeProfile(profileName, rows, installedHome) {
-  const block = renderBlock(rows);
-  const header = renderHeader(profileName);
-  const repoPath = join(profileRoot, profileName, patchFilename);
-  const written = header + block;
-  writeAtomic(repoPath, written);
-  console.log(
-    '[bundled] profiles/' + profileName + '/' + patchFilename + ': ' + String(rows.length) + ' rows',
-  );
-
-  if (installedHome === null) {
-    return;
-  }
-
-  const installedPath = join(installedHome, 'profiles', profileName, patchFilename);
+function planInstalled(plan, installedPath) {
   if (!existsSync(installedPath)) {
-    console.log('[bundled] installed ' + installedPath + ': absent, nothing to update');
-    return;
+    return { absent: true, path: installedPath };
+  }
+  const text = readFileSync(installedPath, 'utf8');
+  let installed;
+  try {
+    installed = JSON.parse(text);
+  } catch (error) {
+    fail('installed profile manifest is not valid JSON: ' + installedPath + ' (' + error.message + ')');
+  }
+  if (!isPlainObject(installed)) {
+    fail('installed profile manifest must be a JSON object: ' + installedPath);
   }
 
-  const existing = readFileSync(installedPath, 'utf8');
-  const previous = readBlock(existing);
-  const currentNames = new Set(rows.map(row => row.name));
-  const removed = [];
-  const kept = [];
-  for (const name of previous === null ? [] : previous.names) {
-    if (currentNames.has(name)) {
-      kept.push(name);
-    } else {
-      removed.push(name);
-    }
+  const previous = installed.dsh?.profile?.bundles === undefined
+    ? []
+    : requireBundleList(installed.dsh.profile.bundles, installedPath, 'dsh.profile.bundles');
+  const recorded = installed[recordField]?.bundled === undefined
+    ? []
+    : requireBundleList(installed[recordField].bundled, installedPath, recordField + '.bundled');
+  if (installed.dependencies !== undefined && !isPlainObject(installed.dependencies)) {
+    fail('installed profile manifest "dependencies" must be an object: ' + installedPath);
   }
 
-  const next =
-    previous === null
-      ? written + (existing.startsWith('\n') || existing === '' ? '' : '\n') + existing
-      : previous.head + block + previous.tail;
-  writeAtomic(installedPath, next);
-
-  console.log(
-    '[bundled] installed ' +
-      installedPath +
-      ': kept ' +
-      String(kept.length) +
-      ' bundled row(s), removed ' +
-      String(removed.length) +
-      ' stale bundled row(s)' +
-      (removed.length === 0 ? '' : ' [' + removed.join(', ') + ']') +
-      (previous === null
-        ? ', every existing row kept (the file carried no managed block)'
-        : ', rows outside the managed block untouched'),
-  );
+  const current = plan.bundles;
+  const added = current.filter(name => !previous.includes(name));
+  const removed = recorded.filter(name => !current.includes(name));
+  const keptUser = previous.filter(name => !recorded.includes(name) && !current.includes(name));
+  const dependencies = { ...installed.dependencies };
+  for (const name of removed) {
+    delete dependencies[name];
+  }
+  for (const { bundle, version } of plan.pinned) {
+    dependencies[bundle] = version;
+  }
+  const next = {
+    ...installed,
+    dependencies,
+    dsh: { ...installed.dsh, profile: { ...installed.dsh?.profile, bundles: [...current, ...keptUser] } },
+    [recordField]: { ...installed[recordField], generatedBy: generatorEntry, bundled: [...current] },
+  };
+  const nextText = JSON.stringify(next, undefined, 2) + '\n';
+  return {
+    absent: false,
+    path: installedPath,
+    text: nextText,
+    changed: nextText !== text,
+    bundled: current.length,
+    added,
+    removed,
+    keptUser: keptUser.length,
+  };
 }
 
 const argv = process.argv.slice(2);
@@ -360,35 +472,57 @@ if (installedHome !== null && !existsSync(installedHome)) {
   fail('--home directory does not exist: ' + installedHome);
 }
 
-const { profileNames, members } = readManifest();
+const { profiles, members } = readManifest();
+const plans = profiles.map(profileName => planProfile(profileName, members));
+const installs = installedHome === null
+  ? []
+  : plans.map(plan => planInstalled(plan, join(installedHome, 'profiles', plan.name, profileManifestFilename)));
+
 console.log(
-  '[bundled] ' +
-    'manifests/bundled.json: ' +
+  '[bundled] manifests/bundled.json: ' +
     String(members.length) +
     ' members, ' +
-    String(profileNames.length) +
-    ' profiles (' +
-    profileNames.join(', ') +
-    ')',
+    String(profiles.length) +
+    ' profiles (' + profiles.join(', ') + ')',
 );
 
-const planned = profileNames.map(profileName => ({
-  profileName,
-  rows: members
-    .filter(member => member.profiles.includes(profileName))
-    .sort((left, right) => left.order - right.order),
-}));
-// Every profile is checked before the first file is written, so a broken
-// manifest leaves the previous plugin lists in place rather than half replaced.
-for (const { profileName, rows } of planned) {
-  if (rows.length === 0) {
-    fail(
-      'profile ' +
-        JSON.stringify(profileName) +
-        ' has no bundled member — every declared profile needs at least one',
-    );
+// Every profile and every installed copy is validated before the first write, so
+// a broken input leaves the previous manifests in place rather than half replaced.
+for (const plan of plans) {
+  const path = join(profileRoot, plan.name, profileManifestFilename);
+  const text = renderProfile(plan);
+  const changed = !existsSync(path) || readFileSync(path, 'utf8') !== text;
+  if (changed) {
+    writeAtomic(path, text);
   }
+  console.log(
+    '[bundled] ' + path.slice(repoRoot.length + 1) + ': ' +
+      (changed ? 'wrote' : 'unchanged,') + ' ' +
+      String(plan.bundles.length) + ' bundles' +
+      (plan.pinned.length === 0
+        ? ''
+        : ', ' + String(plan.pinned.length) + ' pinned third-party dependencies'),
+  );
 }
-for (const { profileName, rows } of planned) {
-  writeProfile(profileName, rows, installedHome);
+
+for (const install of installs) {
+  if (install.absent) {
+    console.log('[bundled] installed ' + install.path + ': absent, nothing to update');
+    continue;
+  }
+  if (!install.changed) {
+    console.log(
+      '[bundled] installed ' + install.path + ': unchanged (' +
+        String(install.bundled) + ' bundled, ' + String(install.keptUser) + ' user-installed kept)',
+    );
+    continue;
+  }
+  writeAtomic(install.path, install.text);
+  console.log(
+    '[bundled] installed ' + install.path + ': ' +
+      String(install.bundled) + ' bundled' +
+      (install.added.length === 0 ? '' : ', added [' + install.added.join(', ') + ']') +
+      (install.removed.length === 0 ? '' : ', removed [' + install.removed.join(', ') + ']') +
+      ', ' + String(install.keptUser) + ' user-installed kept',
+  );
 }

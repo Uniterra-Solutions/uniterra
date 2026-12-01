@@ -1,0 +1,49 @@
+{
+  "name": "dsh-profile-uniterra",
+  "private": true,
+  "dependencies": {
+    "dshmarket": "1.85.1",
+    "@deepseek-harness-tui/dsh-tui": "0.20.2",
+    "ds-bot": "0.4.3",
+    "dsh-context": "0.90.0",
+    "dsh-pet": "0.4.9",
+    "@xmanrui/dsh-im": "5.10.0"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "uniterra-startup-check",
+        "uniterra-plugin-manager",
+        "uniterra-market-bridge",
+        "uniterra-cli",
+        "dshmarket",
+        "@deepseek-harness-tui/dsh-tui",
+        "ds-bot",
+        "dsh-context",
+        "dsh-pet",
+        "@xmanrui/dsh-im",
+        "uniterra-skill-pdd-software-development",
+        "uniterra-skill-tidy-up-your-thoughts"
+      ]
+    }
+  },
+  "uniterra": {
+    "generatedBy": "scripts/build-bundled.mjs",
+    "bundled": [
+      "@deepseek-ai/dsh-base",
+      "uniterra-startup-check",
+      "uniterra-plugin-manager",
+      "uniterra-market-bridge",
+      "uniterra-cli",
+      "dshmarket",
+      "@deepseek-harness-tui/dsh-tui",
+      "ds-bot",
+      "dsh-context",
+      "dsh-pet",
+      "@xmanrui/dsh-im",
+      "uniterra-skill-pdd-software-development",
+      "uniterra-skill-tidy-up-your-thoughts"
+    ]
+  }
+}
