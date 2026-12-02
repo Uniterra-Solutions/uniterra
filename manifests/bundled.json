@@ -54,7 +54,7 @@
     {
       "id": "cli",
       "bundle": "@uniterra-solutions/uniterra",
-      "version": "0.20.0",
+      "version": "0.21.0",
       "origin": "own",
       "order": 50,
       "profiles": ["uniterra"]
@@ -116,10 +116,10 @@
     {
       "id": "skill-pdd-software-development",
       "bundle": "pdd-software-development",
-      "version": "1.18.2",
+      "version": "3.1.0",
       "origin": "third-party",
       "source": "https://github.com/Uniterra-Solutions/pdd-software-development",
-      "spec": "github:Uniterra-Solutions/pdd-software-development#d780ca57f4430689952ac29ad76240fbcd885a44",
+      "spec": "github:Uniterra-Solutions/pdd-software-development#a42bad94c23c615654e36e96d413645af4d92513",
       "order": 120,
       "profiles": ["uniterra", "desktop"]
     },

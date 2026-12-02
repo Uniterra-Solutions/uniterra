@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-03
+
+### Changed
+
+- **The bundled PDD skill set is pinned at 3.1.0.** `manifests/bundled.json` moves
+  `pdd-software-development` from `1.18.2` to `3.1.0`, and its `spec` from commit `d780ca57` to
+  `a42bad94` — the commit whose `package.json` and `plugin.yaml` declare `3.1.0`, and the head of the
+  set's public repository at this release. Both generated profiles carry the new pin, so a start
+  installs the new set and the startup check compares the installed package against `3.1.0`. The set
+  now ships `pdd:verify` as its own skill, gives `pdd:annotate` a full description, and reorganises
+  the per-skill references; the plugin's `dsh` entry is unchanged.
+
 ## [0.20.0] — 2026-12-02
 
 ### Added
