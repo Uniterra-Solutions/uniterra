@@ -48,7 +48,7 @@
     "ownVersions": {
       "uniterra-startup-check": "0.0.0",
       "uniterra-plugin-manager": "0.0.0",
-      "@uniterra-solutions/uniterra": "0.19.0"
+      "@uniterra-solutions/uniterra": "0.19.1"
     }
   }
 }
