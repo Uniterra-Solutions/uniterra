@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-02
+
 ### Added
 
 - **The app runs on an environment the product installs into its own home.** `packages/uniterra-runtime` is a
