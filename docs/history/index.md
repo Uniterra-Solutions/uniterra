@@ -43,8 +43,8 @@ give one history two subjects. They remain readable at `1b1217ca^` — `git show
 | plan | format | first_commit | last_commit | decisions | status | deleted_in | note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `234ebc20` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
-| `.plan/02-12-2026/isolated-dependency-environment` | `current-pdd` | `d1f60347` | `d1f60347` | D027–D037 | deleted | `—` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted |
-| `.plan/02-12-2026/app-icon-plugin` | `current-pdd` | `8981edd9` | `8981edd9` | D038–D047 | deleted | `—` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted |
+| `.plan/02-12-2026/isolated-dependency-environment` | `current-pdd` | `d1f60347` | `d1f60347` | D027–D037 | deleted | `5ec1f5d9` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted |
+| `.plan/02-12-2026/app-icon-plugin` | `current-pdd` | `8981edd9` | `8981edd9` | D038–D047 | deleted | `ae5b0d0c` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted |
 
 `status` is one of:
 
@@ -120,5 +120,5 @@ supersedes them. Renumbering is never allowed — every task, commit message and
 silently start pointing at something else.
 
 Every path in `decisions.md` resolves at the commit in its row and nowhere on disk, which is the state the archive
-intends. The three plans were deleted in `234ebc20`, `—`, and `—`; six live comments that pointed into the first
+intends. The three plans were deleted in `234ebc20`, `5ec1f5d9` and `ae5b0d0c`; six live comments that pointed into the first
 plan's task files were repointed to the register in `60230e92`, before the deletion.
