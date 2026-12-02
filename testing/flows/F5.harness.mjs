@@ -427,6 +427,12 @@ export const untestedCells = Object.freeze([
     surface: 'data',
     why: 'the bench observes a boot result, never the process argv: the shell rows judge the handover by its effects (which profile\'s startup check wrote its record, which word reached the tree, which launcher option answered). So a shell that prepends `--profile uniterra` before a launcher flag the user typed would look the same as a shell that passed the flag alone. What is observed is "the word reached the launcher and the shell did not turn it into the desktop verb or a profile boot", not the exact argv.',
   },
+  {
+    id: 'U9',
+    cell: '有環境時，殼層把 kernel 交到環境的 node（`REQ-F-F2-1` 的殼層那一半）：第二次經殼層的啟動，`process.execPath` 在 home 的環境裡',
+    surface: 'data',
+    why: 'this model\'s invocation classes are the product `launch` × `word`: the state needs a home that already carries a provisioned environment and a *second* shell start on it, which would duplicate the existing `shell × none` class — and `generateArrays` refuses a class list that is not the factor product (`F5.harness.mjs`, the product check). The reading is not unverified: F6\'s environment cell `E1` samples exactly it (`launch: \'shell\'`, boot B, the runtime bundle\'s line `this start\'s kernel runs on node v<pin> (<home>/runtime/node/<pin>/bin/node)`), so it is recorded here as not this model\'s cell rather than as a pass of this model.',
+  },
 ]);
 
 /**

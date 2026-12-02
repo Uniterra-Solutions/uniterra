@@ -1,0 +1,28 @@
+{
+  "name": "uniterra-app-icon",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The app-icon bundle: owns the product's mark as an asset and stages it into the desktop application the desktop verb is about to launch, so the built application carries it from its first run",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./icon": "./assets/icon.png",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "assets",
+    "locale",
+    "scripts",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

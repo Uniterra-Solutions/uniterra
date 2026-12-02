@@ -1,0 +1,22 @@
+{
+  "name": "uniterra-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The environment bundle: provisions the pinned Node runtime and package manager into the product home and provides the uniterraRuntime service every bundle's child processes take their environment from",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

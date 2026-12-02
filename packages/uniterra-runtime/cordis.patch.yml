@@ -1,0 +1,13 @@
+# The environment bundle is the third layer of both profiles: it is applied
+# right after @deepseek-ai/dsh-base and uniterra-startup-check and before every
+# other bundled layer, so the environment is configured before any member that
+# can use it is applied, and a build requested by the same start waits for it.
+#
+# The row mounts only in a profile launched by dsh: without a profileContext
+# there is no product home to configure, and the row is not mounted. The same
+# guard is what @deepseek-ai/dsh-base and uniterra-startup-check use for their
+# own launcher-only rows.
+- insert:
+    - id: uniterra-runtime
+      name: uniterra-runtime
+      disabled: !!js "!ctx.get('profileContext')"

@@ -1,0 +1,17 @@
+{
+  "id": "desktop-verb-environment-not-configured",
+  "note": "The environment gate's not-configured case (F6 cell E2): the profile still selects the environment bundle — the startup check must pass, or the refusal would be the check's — but the placed bundle has no entry file, so the loader skips it and the host supplies no `uniterraRuntime` service, which is the state a host with no environment to offer presents. The `desktop` verb must refuse by name (`environment-not-configured`, pointing at flow F1) and must run no build: the machine carries a checkout whose stand-in build would exit 0 and leave the artifacts, and the completion record has to stay absent.",
+  "args": ["desktop"],
+  "set": {
+    "files": {
+      "uniterra-runtime": ["src/index.js"]
+    }
+  },
+  "checkout": {
+    "artifacts": "absent",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    }
+  }
+}

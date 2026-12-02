@@ -15,6 +15,8 @@
       "bundles": [
         "@deepseek-ai/dsh-base",
         "uniterra-startup-check",
+        "uniterra-runtime",
+        "uniterra-app-icon",
         "uniterra-plugin-manager",
         "@deepseek-ai/dsh-web-app",
         "dshmarket",
@@ -32,6 +34,8 @@
     "bundled": [
       "@deepseek-ai/dsh-base",
       "uniterra-startup-check",
+      "uniterra-runtime",
+      "uniterra-app-icon",
       "uniterra-plugin-manager",
       "@deepseek-ai/dsh-web-app",
       "dshmarket",
@@ -44,6 +48,8 @@
     ],
     "ownVersions": {
       "uniterra-startup-check": "0.0.0",
+      "uniterra-runtime": "0.0.0",
+      "uniterra-app-icon": "0.0.0",
       "uniterra-plugin-manager": "0.0.0"
     }
   }

@@ -1,0 +1,16 @@
+{
+  "id": "desktop-verb-environment-configured",
+  "note": "The environment gate's configured case (F6 cell E1): the machine's home carries no environment, so its first run provisions the pinned Node and pnpm into <home>/runtime/ (the product's own lines say so), then the `desktop` verb builds and launches through the environment's service. The run goes through `bin/uniterra` (`launch: shell`) because the shell's PATH prefix is what makes the second run's kernel the environment's node; the app's own install phase between the two boots is what the next start of the same home does. The build entry and the launched application are stand-ins the bench places; the verb's branches are the product's.",
+  "launch": "shell",
+  "args": ["desktop"],
+  "checkout": {
+    "artifacts": "absent",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    }
+  },
+  "advance": {
+    "install": true
+  }
+}

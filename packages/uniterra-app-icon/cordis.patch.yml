@@ -1,0 +1,10 @@
+# The app-icon bundle is a product-owned member of both profiles: it owns the
+# product's mark as an asset and stages it into the desktop application the
+# desktop verb is about to launch. It has no launcher-only facts of its own, so
+# its row mounts whenever a profile is booted by dsh — the same guard the other
+# product bundles use. Nothing runs when the row mounts: a consumer asks for the
+# service at the point it needs the icon, which is the launch, not the boot.
+- insert:
+    - id: uniterra-app-icon
+      name: uniterra-app-icon
+      disabled: !!js "!ctx.get('profileContext')"

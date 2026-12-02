@@ -53,6 +53,37 @@
  * members for `desktop`, read through the bench's own manifest reader rather
  * than parsed a seventh time.
  *
+ * The environment bundle (`uniterra-runtime`, manifest order 25) adds a gate in
+ * front of the verb's three questions: the start must have an environment the
+ * verb can take a node, a package manager and a child's variables from. So the
+ * model also carries the environment's own cells (`environmentCells`, `E1`–`E4`)
+ * and two machines for the two the bench can place: a start whose home has no
+ * environment (the first run provisions it, the product's own lines say so, and
+ * the build and the launch run in it — `E1`), and a start that is handed no
+ * environment service at all, where the verb refuses by name and no build runs
+ * (`E2`). The broken environment (`E3`) and the missing machine-only tool (`E4`)
+ * are declined cells with their reasons: no sample field removes an environment
+ * piece, and none removes a tool from the machine's PATH. `E1` launches through
+ * `bin/uniterra` (`launch: 'shell'`), so its second run is also the one place the
+ * shell's PATH prefix is sampled: the kernel's own line says its execPath is the
+ * environment's node.
+ *
+ * The app-icon bundle (`uniterra-app-icon`, manifest order 27) adds one call
+ * inside the launch path: before the verb takes the environment's package
+ * manager it asks the profile's `uniterraAppIcon` service to stage the product's
+ * icon, prints the service's own line and launches whatever the answer was — a
+ * staging failure is named and never blocks the launch (`REQ-F-F1-3`; the plan
+ * that stated it is archived — text in `docs/history/eras/12-the-mark-rides-the-bundle.md`, resolving at `8981edd9`). The bench's stand-in checkout carries no
+ * vendored desktop (no `apps/desktop/package.json`, no installed `electron`), so
+ * the staging always refuses in this flow: every boot that
+ * reaches the launch carries the verb's `app-icon-unavailable:` line and still
+ * launches. That is the model's `E5` cell — a fifth member of `environmentCells`
+ * read on the already-built machine's own two boots (no new machine, no raised
+ * budget), because it is a second claim on a sample the grid already takes, not
+ * another machine. The staging's success path is not reachable with a stand-in
+ * checkout and is recorded as an untested branch (`U17`); the no-service variant
+ * of the same refusal is `U18`.
+ *
  *   node testing/flows/F6.harness.mjs               # generate, sample, judge
  *   node testing/flows/F6.harness.mjs --generate-only
  *
@@ -76,6 +107,20 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(here, '..', '..');
 const generatedRoot = join(repositoryRoot, 'testing', 'generated');
 
+/**
+ * The versions the environment bundle pins, read from the repository's own pins
+ * (`.nvmrc` and `package.json`'s `packageManager`) so the model does not carry a
+ * second copy of a version that can move. The runtime bundle's `pin.js` is the
+ * authority; this is the same value the repository builds with, and the
+ * environment's own provisioning lines are judged against it.
+ */
+const nodePin = readFileSync(join(repositoryRoot, '.nvmrc'), 'utf8').trim().replace(/^v/, '');
+const packageManagerSpec = String(JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')).packageManager ?? '');
+const packageManagerPin = packageManagerSpec.slice(packageManagerSpec.lastIndexOf('@') + 1);
+if (nodePin === '' || packageManagerPin === '') {
+  throw new Error('F6 reads the environment pins from .nvmrc and package.json; one of them names no version, so the environment cells cannot be judged against the product\'s pin');
+}
+
 /** The strength of the covering array; the longest conjunction in this model is a pair. */
 export const k = 2;
 
@@ -88,23 +133,28 @@ if (k < 2) throw new Error('F6 models a conjunction of two classes (build state 
  * The harness budget, written here at the entry point and nowhere else.
  *
  * - `maxSamples` bounds how many machines this flow takes: the model needs one
- *   per machine class, ten in all (six cells; the `not-built` state is carried
- *   by four machines, one per judgement answer, so cell D2 is decided four ways,
- *   and by the second build-failure machine, so D3 is decided twice). It is a
- *   ceiling above the model's size, not an equality with it: a model that grows
- *   must be seen as a budget to raise, never as cells that quietly go untested.
+ *   per machine class, twelve in all (six cells; the `not-built` state is
+ *   carried by four machines, one per judgement answer, so cell D2 is decided
+ *   four ways, and by the second build-failure machine, so D3 is decided twice;
+ *   plus the two environment machines E1 and E2). The icon cell E5 adds no
+ *   machine: it is read on the already-built machine's sample, so the model's
+ *   size — and this ceiling — stay what they were. It is a ceiling above the
+ *   model's size, not an equality with it: a model that grows must be seen as a
+ *   budget to raise, never as cells that quietly go untested.
  * - `modelMachines` is the number the model itself needs, so a run that takes
  *   fewer is visible as a shortfall rather than as a smaller budget.
  * - `perSampleMs` is the bench's own per-sample budget, restated so a run of
  *   this flow cannot quietly exceed it.
- * - `flowBudgetMs` bounds the whole run of this flow. The ten machines take a
- *   few seconds each (two boots, a stand-in build and a stand-in launch); the cap
- *   is the guard, and a machine it leaves untaken is reported as skipped, never
- *   counted as a pass.
+ * - `flowBudgetMs` bounds the whole run of this flow. A machine whose home has
+ *   no environment downloads and unpacks the pinned Node and package manager on
+ *   its first run (~56 MB, ~20 s measured), so the cap has room for twelve
+ *   machines rather than the ten that took seconds each before the environment
+ *   existed; a machine it leaves untaken is reported as skipped, never counted
+ *   as a pass.
  */
 export const budget = Object.freeze({
-  maxSamples: 12,
-  modelMachines: 10,
+  maxSamples: 14,
+  modelMachines: 12,
   perSampleMs: limits.sampleBudgetMs,
   flowBudgetMs: 10 * 60 * 1000,
 });
@@ -117,7 +167,7 @@ if (budget.maxSamples <= budget.modelMachines) {
 
 /** Where the model's surfaces stop (A13). */
 export const surfaces = Object.freeze({
-  data: 'the boot result and the verb\'s own lines: whether the launcher exited before ready, with what code, what the verb printed to stdout (build / record / launch) and stderr (its refusals), and what the checkout left behind (`desktopBuild`: the completion record as it is on disk, and each launch artifact\'s presence)',
+  data: 'the boot result and the verb\'s own lines: whether the launcher exited before ready, with what code, what the verb printed to stdout (build / record / launch / the app-icon success line) and stderr (its refusals, including the `app-icon-unavailable:` line an unstageable icon is named with), and what the checkout left behind (`desktopBuild`: the completion record as it is on disk, and each launch artifact\'s presence)',
   structural: 'the generated profile the Electron application boots (`profiles/desktop/package.json`) against the bundled manifest, read through the bench\'s own manifest reader',
   presentation: 'the desktop window itself: whether one opened, and what it drew; the bench renders no window, and the launched application is a stand-in that prints one line (A13 row 1)',
 });
@@ -279,6 +329,102 @@ export const terms = Object.freeze([
     assertedOn: { machine: 'not-built/artifacts-gone/build-failed', boot: 'B' },
     clause: '§4 F6 必須永不發生「建置失敗後留下一個可被誤認為成功啟動的視窗」；REQ-F-F6-2「建置失敗時不啟動」；`src/desktop.js:164–171`（失敗分支先作廢既有紀錄）、`src/build-state.js:148–159`',
   },
+  // The environment cells' terms. They are asserted on the two environment
+  // machines and judge only what the boot's own lines say: the product's
+  // provisioning/configured lines, its preflight line, the kernel's own line,
+  // the launch line and the verb's output. The build child's interpreter is not
+  // reported by the stand-in the bench places, so it stays an untested branch
+  // (U14), not a claim this model makes from a reading it does not have.
+  {
+    id: 'environment-provisioned-with-the-pins',
+    claim: '在一個 home 尚未帶環境的機器上，啟動會先 provision：stderr 的產品行說它把釘住的 node 與 pnpm 裝進 home（`uniterra-runtime: provisioned node <pin> at <home>/runtime/node/<pin> and pnpm <pin> at <home>/runtime/pnpm/bin/pnpm`），兩個路徑都在這個 home 裡。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'A' },
+    clause: 'PRD §3「provision the environment」列；§4 F1 正常路徑；`packages/uniterra-runtime/src/provision.js`（record 是最後一步，失敗時不留）',
+  },
+  {
+    id: 'environment-preflight-reports-the-environment-node',
+    claim: '建置前的 preflight 報告的是環境的 node：stderr 有 `uniterra-runtime: checked node <pin> and pnpm <pin> both run`，而同一 boot 的 kernel 行說它跑在機器自己的 node 上（版本與 pin 不同），所以 preflight 報的不是 kernel 的那個 node。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'A' },
+    clause: 'PRD §4 F3 正常路徑的前置＋F2「the kernel runs on whatever node the machine gives」；`provision.js` 的 `checkPieces`；`environment.js` 的 `SCRUBBED`',
+    precondition: boot => {
+      const kernel = stderrLine(boot, 'uniterra-runtime: this start runs on node v');
+      if (kernel === undefined) return 'the boot reports no kernel node version, so "the environment\'s node rather than the machine\'s" cannot be read';
+      const version = /this start runs on node v([^\s;]+)/.exec(kernel)?.[1];
+      if (version === undefined) return 'the kernel line names no version: ' + JSON.stringify(kernel);
+      if (version === nodePin) return 'the machine\'s node is the pinned version (' + nodePin + '), so "the environment\'s node rather than the machine\'s" is not distinguishable on this machine';
+      return undefined;
+    },
+  },
+  {
+    id: 'build-runs-after-the-environment-is-ready',
+    claim: '環境的 provision 與建置在同一次啟動發生：boot A 的 stderr 有 provision 的行，stdout 有 `building it from this checkout first`、`running <entry>` 與替身建置行，完成紀錄指這個 checkout、兩個產物在、退出碼 0。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'A' },
+    clause: 'REQ-F-F3-1「the build runs on the environment\'s node and package manager」；`packages/uniterra/src/desktop.js` 的 `await runtime.ready` 之後才建置',
+  },
+  {
+    id: 'launch-runs-through-the-environment-package-manager',
+    claim: '啟動命令是環境的 pnpm shim：boot A 的 `launching the desktop application (<home>/runtime/pnpm/bin/pnpm run start:desktop, …)` 行點名 home 裡的 pnpm，而不是機器 PATH 上的那一個。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'A' },
+    clause: 'REQ-F-F2-2「every child … receives the environment\'s path and variables」；`packages/uniterra/src/desktop.js` 的 `runtime.packageManager`',
+  },
+  {
+    id: 'machine-node-and-electron-switch-do-not-stop-the-build',
+    claim: '機器自己的 node 不是 pin 的版本，而 harness 的環境帶著 `ELECTRON_RUN_AS_NODE=1`：在這種機器上 boot A 仍然建置（`running <entry>`、替身建置行）並啟動（啟動行、退出碼 0），完成紀錄寫下。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'A' },
+    clause: 'PRD §4 F3 邊界行為「machine settings that make a process believe it is Electron … are removed」；`environment.js` 的 `SCRUBBED`；PRD §3「a child never inherits a machine setting …」',
+    precondition: () => process.env.ELECTRON_RUN_AS_NODE === '1' ? undefined : 'the harness process does not carry ELECTRON_RUN_AS_NODE=1, so the machine did not carry the Electron switch this cell is about',
+  },
+  {
+    id: 'configured-environment-is-read-by-the-next-start',
+    claim: 'boot B 讀到同一個環境並說它是 configured（`uniterra-runtime: environment configured: node <pin> at <home>/runtime/node/<pin>, pnpm <pin> at <home>/runtime/pnpm/bin/pnpm`），這一 boot 沒有任何 fetch／provision 行；動詞說紀錄的建置在場、不建置就啟動，退出碼 0。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'B' },
+    clause: 'PRD §4 F2 正常路徑「the start reports which environment it is running」；`provision.js` 的 `ensure`（configured 的 start 完全沒有網路）',
+  },
+  {
+    id: 'shell-hands-the-kernel-to-the-environment-node',
+    claim: '第二次開機經殼層：kernel 行說它的 execPath 在 home 的環境裡（`uniterra-runtime: this start\'s kernel runs on node v<pin> (<home>/runtime/node/<pin>/bin/node)`），所以殼層的 PATH 前綴把 kernel 交到環境的 node。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/configured', boot: 'B' },
+    clause: 'REQ-F-F2-1「in every start after the provisioning one, the kernel itself runs on the environment\'s node」；`bin/uniterra` 的 PATH 前綴；`packages/uniterra-runtime/src/index.js` 的 kernel 行',
+  },
+  {
+    id: 'environment-not-configured-refuses-by-name',
+    claim: 'host 沒有交下環境服務時，動詞以 `environment-not-configured:` 開頭拒絕、說出下一個方向（flow F1）、並說沒有開視窗；這一 boot 的校驗紀錄在（所以拒絕不是校驗的）。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/not-configured', boot: 'A' },
+    clause: 'PRD §4 F3 拒絕路徑「The environment is not configured → the build never starts and the refusal names that（`environment-not-configured`, heading to F1）」；`packages/uniterra/src/desktop.js` 的 `runtime === undefined` 分支',
+  },
+  {
+    id: 'no-build-without-an-environment',
+    claim: '同一個 boot 上動詞完全沒有建置：stdout 沒有 `building it from this checkout first`、沒有 `running <entry>`、沒有替身建置行、沒有啟動行；完成紀錄 absent。',
+    surface: 'data',
+    assertedOn: { machine: 'environment/not-configured', boot: 'A' },
+    clause: 'REQ-F-F3-1「no build runs in any other state」；`packages/uniterra/src/desktop.js`（環境檢查在建置判定之前）',
+  },
+  // The icon gate's terms: the verb asks the profile's `uniterraAppIcon` service
+  // for the icon just before it launches. The bench's stand-in checkout has no
+  // vendored desktop, so the service always refuses here; what these terms read is
+  // the verb's own line for that refusal and the launch that still follows it.
+  {
+    id: 'app-icon-refusal-is-named',
+    claim: '在已建置的機器上，動詞啟動前向 profile 的圖示服務要 stage；它的 checkout 沒有 vendored desktop，所以服務拒絕，動詞把服務的句子印成自己的一行：stderr 的 `uniterra: app-icon-unavailable: the checkout carries no vendored desktop at <checkout>/vendor/dsh-harness/apps/desktop/package.json; launching with the built-in icon`。所以圖示的失敗被**點名**（不是靜靜地用預設圖示冒充產品的），句子也說出它將用內建圖示啟動。',
+    surface: 'data',
+    assertedOn: { machine: 'built/not-run', boot: 'A' },
+    clause: '`docs/history/eras/12-the-mark-rides-the-bundle.md` 的 `REQ-F-F1-3`「A staging failure never blocks the launch, and is named」；§8 的拒絕行「refusal — one line to the standard error: `uniterra: app-icon-unavailable: <sentence>; launching with the built-in icon`」；`packages/uniterra/src/desktop.js:114–125`（`stageAppIcon` 的兩個出口）；`packages/uniterra-app-icon/src/stage.js:98–118`（替身 checkout 沒有 vendored desktop 的那個拒絕）',
+  },
+  {
+    id: 'icon-failure-still-launches',
+    claim: '同一次開機上，圖示的拒絕沒有改變啟動決定：stdout 有 `launching the desktop application`，boot 是 `exited`、退出碼 0、沒有 failure 訊息——一個裝飾性的失敗沒有被當成啟動失敗（`REQ-F-F1-3` 的後半）。',
+    surface: 'data',
+    assertedOn: { machine: 'built/not-run', boot: 'A' },
+    clause: '`docs/history/eras/12-the-mark-rides-the-bundle.md` §3「stage, some step cannot be done → `refuse:app-icon-unavailable` … one named line and the application launches anyway」；§4 F1 不變式「An icon failure never changes the verb\'s launch decision」；`REQ-F-F1-3`；`packages/uniterra/src/desktop.js:253`（`await stageAppIcon(…)`，其後才是 `const launcher`）',
+  },
 ]);
 
 /** The build-state classes: what the verb's two questions can answer before it builds. */
@@ -365,7 +511,10 @@ export const machines = Object.freeze([
     checkout: 'already-built',
     answer: null,
     boots: 2,
-    terms: { A: ['built-launches-without-a-build'], B: ['built-launches-without-a-build'] },
+    terms: {
+      A: ['built-launches-without-a-build', 'app-icon-refusal-is-named', 'icon-failure-still-launches'],
+      B: ['built-launches-without-a-build'],
+    },
     sample: {
       id: 'f6-already-built',
       note:
@@ -532,6 +681,121 @@ export const machines = Object.freeze([
         'F6: the desktop verb on a machine that carries no checkout (`desktop-verb-without-checkout`). No sample field places one, so the verb refuses at locateRepository before it reads any build state. This is the flow\'s first gate, kept as a cell of its own.',
       args: ['desktop'],
     },
+  },
+  {
+    id: 'environment/configured',
+    decision: null,
+    environmentCell: 'E1',
+    checkout: 'no-record',
+    answer: null,
+    boots: 2,
+    terms: {
+      A: [
+        'environment-provisioned-with-the-pins',
+        'environment-preflight-reports-the-environment-node',
+        'build-runs-after-the-environment-is-ready',
+        'launch-runs-through-the-environment-package-manager',
+        'machine-node-and-electron-switch-do-not-stop-the-build',
+      ],
+      B: ['configured-environment-is-read-by-the-next-start', 'shell-hands-the-kernel-to-the-environment-node'],
+    },
+    sample: {
+      id: 'f6-environment-configured',
+      note:
+        'F6: the environment gate\'s configured case. The machine\'s home carries no environment, so the first run provisions the pinned Node and pnpm (the bench\'s machine is fresh, and the environment bundle writes nothing outside `<home>/runtime/`), then the desktop verb builds and launches through the service. The run goes through `bin/uniterra` (`launch: shell`) because the shell\'s PATH prefix is what makes the second run\'s kernel be the environment\'s node, which the runtime bundle\'s own kernel line reports with its execPath. Both boots carry the app\'s own install phase so boot B is the home the next start finds.',
+      launch: 'shell',
+      args: ['desktop'],
+      checkout: checkouts['no-record'],
+      advance: { install: true },
+    },
+  },
+  {
+    id: 'environment/not-configured',
+    decision: null,
+    environmentCell: 'E2',
+    checkout: 'no-record',
+    answer: null,
+    boots: 1,
+    terms: {
+      A: ['environment-not-configured-refuses-by-name', 'no-build-without-an-environment'],
+      B: [],
+    },
+    sample: {
+      id: 'f6-environment-not-configured',
+      note:
+        'F6: the environment gate\'s not-configured case. The profile still selects the environment bundle (the startup check must pass, or the refusal would be the check\'s), but the placed bundle has no entry file, so the loader skips it and the host supplies no `uniterraRuntime` service — the shape a host with no environment to offer presents. The desktop verb must refuse by name (`environment-not-configured`, pointing at flow F1) and must not run the build it could have run: this machine carries a checkout whose stand-in build would exit 0 and leave the artifacts, and the record must stay absent.',
+      args: ['desktop'],
+      set: { files: { 'uniterra-runtime': ['src/index.js'] } },
+      checkout: checkouts['no-record'],
+    },
+  },
+]);
+
+/**
+ * The environment gate's cells: the precondition in front of the verb's three
+ * questions, from the same PRD flow (F3) the build half of this model judges.
+ *
+ * The verb's order is: locate the checkout (D5's question), then take the
+ * environment service and await its readiness, then judge the build state and
+ * build or launch. So an environment result decides the start on its own: it is
+ * not combined with the build state the way `state × result` is (the cell is
+ * singular, not a third coverage dimension), which is why `k = 2` still holds
+ * and why these cells are a family beside the grid rather than rows of it.
+ *
+ * `E5` is the same family and a different gate: the icon step between the build
+ * decision and the launch (archived text: `docs/history/eras/12-the-mark-rides-the-bundle.md`). It is not an
+ * environment class and does not get a machine of its own — it is judged on the
+ * already-built machine's two boots, a second claim on a sample the grid already
+ * takes, because a staging failure cannot change the launch at all (it is named
+ * and the launch follows). `E1` and `E2` are placed by a machine each. `E3` and
+ * `E4` are cells the bench cannot place and carry their reasons instead of a
+ * machine: a cell the bench cannot sample honestly is `untested` with the reason,
+ * never `pass`.
+ */
+export const environmentCells = Object.freeze([
+  {
+    id: 'E1',
+    environment: 'configured',
+    machine: 'environment/configured',
+    boots: 2,
+    expect: { kind: 'launch', withBuild: true, exitCode: 0, nextRun: 'launch-without-build' },
+    clause: 'PRD §4 F3 正常路徑「the desktop verb asks the environment bundle for the node, the package manager and the variables to run with」；§3「run the build」列；REQ-F-F3-1；`packages/uniterra/src/desktop.js` 的 `await runtime.ready`',
+  },
+  {
+    id: 'E2',
+    environment: 'not-configured',
+    machine: 'environment/not-configured',
+    boots: 1,
+    expect: { kind: 'refuse', ending: 'environment-not-configured', exitCode: 1, record: 'absent', nextRun: null },
+    clause: 'PRD §4 F3 拒絕路徑「The environment is not configured → the build never starts and the refusal names that（`environment-not-configured`, heading to F1）」；`packages/uniterra/src/desktop.js` 的 `runtime === undefined` 分支',
+  },
+  {
+    id: 'E3',
+    environment: 'broken',
+    machine: null,
+    boots: 0,
+    expect: { kind: 'refuse', ending: 'environment-broken', exitCode: 1, record: 'none', nextRun: null },
+    clause: 'PRD §3「start the app, environment present but broken」列；REQ-F-F2-3；`scripts/install-uniterra.mjs` 的 `judgeEnvironment`',
+    why:
+      'no sample field removes a piece of the environment between the boot that provisioned it and the next start: the record and the pieces are written by the boot itself into `<home>/runtime/`, and the bench\'s `set`/`advance`/`checkout` fields place packages and files only. The refusal is the install step\'s, so it is only reachable on a second start through `bin/uniterra` — a `launch: shell` machine with a mutated home the grammar cannot place. Recorded as untested (the plan\'s end-to-end run reads it by hand); not a pass.',
+  },
+  {
+    id: 'E4',
+    environment: 'machine-tool-missing',
+    machine: null,
+    boots: 0,
+    expect: { kind: 'refuse', ending: 'machine-tool-missing', exitCode: 1, record: 'none', nextRun: null },
+    clause: 'REQ-F-F3-3「a missing machine-only tool fails the build as `machine-tool-missing`, naming the tool and what it is used for」；`packages/uniterra/src/desktop.js` 的 `missingMachineTool`',
+    why:
+      'the probe runs `git --version` and `cc --version` with the environment\'s PATH, whose ownerless tail is the bench process\'s own PATH; no sample field removes a tool from it. The only channel is the harness process\'s environment, which every machine in the run shares — a run without `git` would turn the build cells D2–D6 into `machine-tool-missing` machines instead of sampling this one. Recorded as untested; not a pass.',
+  },
+  {
+    id: 'E5',
+    environment: 'app-icon',
+    machine: 'built/not-run',
+    boots: 2,
+    expect: { kind: 'launch', withBuild: false, exitCode: 0, nextRun: 'launch-without-build' },
+    clause: '`docs/history/eras/12-the-mark-rides-the-bundle.md` 的 `REQ-F-F1-3`「A staging failure never blocks the launch, and is named」；§3「stage, some step cannot be done」列；§4 F1 拒絕路徑；§8 的拒絕行；`packages/uniterra/src/desktop.js:253`（`await stageAppIcon(…)` 在 `const launcher` 之前）與 `:114–125`；`packages/uniterra-app-icon/src/stage.js:98–118`',
   },
 ]);
 
@@ -766,9 +1030,9 @@ export const untestedBranches = Object.freeze([
   },
   {
     id: 'U10',
-    branch: '啟動命令起不來：`pnpm` 不在 PATH，或啟動器交來的套件管理器失敗的那一支',
+    branch: '啟動命令起不來：環境的 pnpm shim 不存在或無法執行，或啟動器交來的套件管理器失敗的那一支',
     surface: 'data',
-    why: 'the launched command is `pnpm` from the machine\'s PATH (`launchCommand`, `src/desktop.js:128–132`), and a benched machine inherits the bench\'s PATH; no sample field removes it or supplies a failing package manager. The branch is `src/desktop.js:183–186`.',
+    why: 'the launch command is the environment\'s package manager (`runtime.packageManager`, the `<home>/runtime/pnpm/bin/pnpm` shim the provisioning wrote), and no sample field removes it from `<home>/runtime/` or makes it unexecutable; the packaged application\'s own package-manager environment is a launcher fact the bench does not carry. The branch is the launch\'s `outcome.error` arm in `src/desktop.js`.',
   },
   {
     id: 'U11',
@@ -787,6 +1051,36 @@ export const untestedBranches = Object.freeze([
     branch: '同一個 not-built 判定的其他寫法：紀錄 JSON 合法但 schema／欄位不可用，或只有兩個產物中的一個不在',
     surface: 'data',
     why: '`readBuildRecord` returns `unreadable` for a wrong schema or missing field as well as for torn JSON (`src/build-state.js:100–116`), and the artifacts-missing answer names the missing files (`src/build-state.js:155–158`). The samples take one representative of each: a torn record, and both artifacts gone. The branch is the same; only the input differs.',
+  },
+  {
+    id: 'U14',
+    branch: '建置子程序的直譯器身分：build entry 真的由環境的 `<home>/runtime/node/<pin>/bin/node` 執行',
+    surface: 'data',
+    why: 'the build entry the bench places is a stand-in that reports that it ran, its working directory and its artifacts — it does not report `process.execPath` or `process.version`, and `testing/bench/lib/` is not this model\'s to change. So the environment cells judge the chain the boot does report (the provisioning/configured/preflight lines name the pinned node and package manager inside the home, the launch line names the environment\'s pnpm, and the build ran on the same boot) and record the build child\'s own interpreter as untested. The verb code is `src/desktop.js` (`runOnTerminal(runtime.node, …)`).',
+  },
+  {
+    id: 'U15',
+    branch: '建置子程序拿到的變數真的不含機器的 Electron／loader／套件管理器設定',
+    surface: 'data',
+    why: 'the machine does carry `ELECTRON_RUN_AS_NODE=1` in this run (the harness process exports it and the bench inherits it into the boot), and `environment-preflight-reports-the-environment-node` / `machine-node-and-electron-switch-do-not-stop-the-build` read that the build still ran — but the stand-in build entry does not print its environment, so "the variable is absent from the build child" is not a reading this model has. It is the runtime bundle\'s `SCRUBBED` list (`packages/uniterra-runtime/src/environment.js`) that owns the claim; A13 row 6 and the `machine-tool-missing` cell keep the reading at the level the boot shows.',
+  },
+  {
+    id: 'U16',
+    branch: 'provision 失敗的 start：下載／驗證／解包任一步失敗 → `provision-failed`，動詞以 `environment-not-configured: … is not ready (…)` 拒絕',
+    surface: 'data',
+    why: 'the provisioning fetch is in-process (`globalThis.fetch`), and `ensure` accepts a `fetcher` override but the launcher does not supply one; no sample field makes nodejs.org or registry.npmjs.org fail, and the bench samples one machine at a time on an online machine. The two refusal classes are F1\'s (`provision-failed`) and this model\'s E2 is the "no service" half; the "service rejected" half (`src/desktop.js`\'s `await runtime.ready` catch) is read but no machine places it.',
+  },
+  {
+    id: 'U17',
+    branch: '圖示 stage 的成功路徑：`uniterra: app-icon: <detail>`，以及被啟動的應用真的帶著產品的圖示（`REQ-F-F1-1`／`-2`）',
+    surface: 'data',
+    why: 'the bench places a stand-in checkout whose `vendor/dsh-harness` has a stand-in package.json, a stand-in launch script and whatever launch artifacts the sample places, but no `apps/desktop/package.json` and no installed `electron` package, so `stage()` refuses on every boot of this flow and its success line is unreachable. No sample field places a vendored desktop, an Electron template or a development application bundle. The success path (and the staged icon the first launch would carry) is measured on this machine by running the real verb (`V04`), not sampled here; the Dock / Finder icon is a presentation fact (§10 of that archived plan, quoted in `docs/history/eras/12-the-mark-rides-the-bundle.md`), which the bench cannot observe either.',
+  },
+  {
+    id: 'U18',
+    branch: '圖示服務不存在的同一個拒絕：profile 沒有 `uniterra-app-icon` 時，動詞印 `app-icon-unavailable: the profile supplies no app-icon bundle; launching with the built-in icon`',
+    surface: 'data',
+    why: 'the bench can express it (`set.files` names the placed package\'s `src/index.js`, the move the environment\'s E2 machine makes), but this flow places no such machine: the machine list is fixed at twelve and the icon cell E5 is read on an existing sample, which is the point of this increment — no new machine, no raised budget. So the "no service" arm of `packages/uniterra/src/desktop.js`\'s `stageAppIcon` (`icon === undefined`) is read in code and by E5\'s line shape, but no cell in this model takes it; the named refusal is the same one E5 reads, with the bundle-absent sentence.',
   },
 ]);
 
@@ -860,6 +1154,39 @@ function decisionOfId(id) {
 }
 
 /**
+ * The environment cell with one id.
+ * @param id - the cell's id, `E1`–`E5`.
+ * @returns the environment cell.
+ */
+function environmentCellOf(id) {
+  const cell = environmentCells.find(candidate => candidate.id === id);
+  if (cell === undefined) throw new Error('the model has no environment cell ' + JSON.stringify(id));
+  return cell;
+}
+
+/**
+ * The decision-like object a machine's generated rows carry: a grid decision
+ * when the machine walks one, or the environment cell it decides.
+ * @param machine - one machine.
+ * @returns the decision or environment cell, with `id`, `expect` and `clause`.
+ */
+function decisionLikeOfMachine(machine) {
+  if (machine.decision !== null) return decisionOfMachine(machine);
+  const cell = environmentCellOf(machine.environmentCell);
+  return { id: cell.id, environment: cell.environment, expect: cell.expect, clause: cell.clause };
+}
+
+/**
+ * The `cell` field of a generated row for a decision-like object: the grid cell
+ * `state/result`, or `environment/<class>` for an environment cell.
+ * @param decision - a decision or environment cell.
+ * @returns the cell id.
+ */
+function cellIdOf(decision) {
+  return decision.state === undefined ? 'environment/' + decision.environment : machineIdOf(decision);
+}
+
+/**
  * The term ids the model says hold on one machine's boot.
  * @param machineId - the machine class id.
  * @param boot - `A` or `B`.
@@ -876,7 +1203,16 @@ function termsOn(machineId, boot) {
  */
 export function sampleOf(machineId) {
   const machine = machineOf(machineId);
-  return { id: machine.sample.id, note: machine.sample.note, profile: 'uniterra', args: [...machine.sample.args], ...(machine.sample.checkout === undefined ? {} : { checkout: machine.sample.checkout }), ...(machine.sample.advance === undefined ? {} : { advance: machine.sample.advance }) };
+  return {
+    id: machine.sample.id,
+    note: machine.sample.note,
+    profile: 'uniterra',
+    args: [...machine.sample.args],
+    ...(machine.sample.launch === undefined ? {} : { launch: machine.sample.launch }),
+    ...(machine.sample.set === undefined ? {} : { set: machine.sample.set }),
+    ...(machine.sample.checkout === undefined ? {} : { checkout: machine.sample.checkout }),
+    ...(machine.sample.advance === undefined ? {} : { advance: machine.sample.advance }),
+  };
 }
 
 /**
@@ -907,7 +1243,12 @@ function assertModelConsistent() {
     }
   }
   for (const machine of machines) {
-    decisionOfMachine(machine);
+    if (machine.decision === null) {
+      if (machine.environmentCell === undefined) throw new Error('the machine ' + machine.id + ' walks no decision and no environment cell');
+      environmentCellOf(machine.environmentCell);
+    } else {
+      decisionOfMachine(machine);
+    }
     for (const boot of ['A', 'B']) {
       for (const term of termsOn(machine.id, boot)) {
         if (!terms.some(candidate => candidate.id === term)) throw new Error('machine ' + machine.id + ' holds an unknown term ' + term);
@@ -915,6 +1256,25 @@ function assertModelConsistent() {
     }
     if (machine.boots !== 1 && machine.boots !== 2) throw new Error('machine ' + machine.id + ' names ' + String(machine.boots) + ' boots');
     if (machine.checkout === null && machine.boots !== 1) throw new Error('machine ' + machine.id + ' carries no checkout, so it has no second run to place');
+  }
+  for (const cell of environmentCells) {
+    if (cell.machine === null) continue;
+    const machine = machineOf(cell.machine);
+    if (machine.environmentCell === undefined) {
+      // A cell read on a sample the grid already takes (E5): it adds a claim on
+      // that machine's boots, not a machine of its own, so it borrows one. It
+      // cannot borrow more runs than the machine places.
+      if (cell.boots > machine.boots) {
+        throw new Error('the environment cell ' + cell.id + ' names ' + String(cell.boots) + ' boots but the machine it reads places ' + String(machine.boots));
+      }
+      continue;
+    }
+    if (machine.environmentCell !== cell.id) {
+      throw new Error('the environment cell ' + cell.id + ' names ' + cell.machine + ', which the model says decides ' + JSON.stringify(machine.environmentCell));
+    }
+    if (machine.boots !== cell.boots) {
+      throw new Error('the environment cell ' + cell.id + ' names ' + String(cell.boots) + ' boots but its machine places ' + String(machine.boots));
+    }
   }
   for (const term of terms) {
     const { machine, boot } = term.assertedOn;
@@ -994,7 +1354,7 @@ function rowOf({ array, index, term, decision, machine, judgedOn }) {
     row: index,
     ...(term === undefined ? {} : { term }),
     decision: decision.id,
-    cell: machineIdOf(decision),
+    cell: cellIdOf(decision),
     machine,
     judgedOn,
     sample: sampleOf(machine),
@@ -1015,6 +1375,54 @@ function rowOf({ array, index, term, decision, machine, judgedOn }) {
 }
 
 /**
+ * One generated row for an environment cell.
+ *
+ * `E1`/`E2` carry the sample of their machine and the terms the model holds on
+ * its first run (the row's `negated` is the rest, as every generated row of this
+ * model does). `E5` carries the sample of the machine it borrows — the same
+ * already-built machine the grid samples — and is judged on that machine's own
+ * boots. `E3`/`E4` have no machine: the row carries the reason instead, so the
+ * array and the report say `untested` with a named reason rather than silently
+ * leaving the cell out.
+ * @param cell - the environment cell.
+ * @param index - the row's 1-based index within the NTEST array.
+ * @returns the generated row.
+ */
+function environmentRowOf(cell, index) {
+  if (cell.machine === null) {
+    return {
+      array: 'ntest',
+      row: index,
+      environment: cell.environment,
+      decision: cell.id,
+      cell: 'environment/' + cell.environment,
+      machine: null,
+      judgedOn: null,
+      sample: null,
+      expect: cell.expect,
+      negated: [],
+      clause: cell.clause,
+      why: cell.why,
+    };
+  }
+  const machine = machineOf(cell.machine);
+  const held = new Set(termsOn(machine.id, 'A'));
+  return {
+    array: 'ntest',
+    row: index,
+    environment: cell.environment,
+    decision: cell.id,
+    cell: 'environment/' + cell.environment,
+    machine: machine.id,
+    judgedOn: cell.boots === 2 ? 'A+B' : 'A',
+    sample: sampleOf(machine.id),
+    expect: cell.expect,
+    negated: terms.filter(candidate => !held.has(candidate.id)).map(candidate => candidate.id),
+    clause: cell.clause,
+  };
+}
+
+/**
  * Generate both arrays from the model.
  * @returns {{ ptest: object[], ntest: object[], ntestExcluded: object[], answers: object[] }} the
  *   arrays, the cell the negation constraint kept out, and the judgement answers.
@@ -1025,7 +1433,7 @@ export function generateArrays() {
       array: 'ptest',
       index: index + 1,
       term: term.id,
-      decision: decisionOfMachine(machineOf(term.assertedOn.machine)),
+      decision: decisionLikeOfMachine(machineOf(term.assertedOn.machine)),
       machine: term.assertedOn.machine,
       judgedOn: term.assertedOn.boot,
     }),
@@ -1051,6 +1459,10 @@ export function generateArrays() {
     }
     ntest.push({ ...row, row: ntest.length + 1 });
   }
+  // The environment gate's cells: the two the bench places are rows judged on
+  // their own machine; the two it cannot place are rows that carry their reason
+  // and are reported `untested`.
+  for (const cell of environmentCells) ntest.push(environmentRowOf(cell, ntest.length + 1));
   const answers = judgementAnswers.map(answer => ({
     ...answer,
     decision: machineOf(answer.machine).decision,
@@ -1073,6 +1485,16 @@ function stdoutSays(boot, needle) {
   return stdoutIndex(boot, needle) !== -1;
 }
 
+/** The first stderr line carrying a substring, or undefined. */
+function stderrLine(boot, needle) {
+  return boot.stderr.find(line => line.includes(needle));
+}
+
+/** Whether a stderr line carries a substring. */
+function stderrSays(boot, needle) {
+  return stderrLine(boot, needle) !== undefined;
+}
+
 /** The verb's launch line. */
 const launchLine = 'uniterra: launching the desktop application';
 
@@ -1093,6 +1515,21 @@ const buildingLine = 'building it from this checkout first';
  * the event, not only in the verb's self-report (R-F16).
  */
 const buildEntryLine = 'uniterra-desktop-build:';
+
+/**
+ * The verb's app-icon refusal line (`src/desktop.js:114–125`): the icon bundle's
+ * service rejected, or the profile supplied none, and the verb names that as its
+ * own line before it launches with the built-in icon.
+ */
+const appIconRefusalPrefix = 'uniterra: app-icon-unavailable:';
+
+/** The tail every app-icon refusal ends with: the launch is not cancelled. */
+const appIconRefusalTail = '; launching with the built-in icon';
+
+/** The verb's app-icon refusal line on a boot, or undefined when it printed none. */
+function appIconRefusalOf(boot) {
+  return boot.stderr.find(line => line.startsWith(appIconRefusalPrefix));
+}
 
 /** The build's completion record as the bench read it after a boot, or null. */
 function recordOf(boot) {
@@ -1137,6 +1574,9 @@ function refusalIncludes(decision, sample) {
   if (decision.id === 'D5') {
     return ['no checkout carrying scripts/build-vendored-dsh.mjs was found', 'there is nothing to build the desktop from', 'No desktop window was opened.'];
   }
+  if (decision.id === 'E2') {
+    return ['environment-not-configured:', 'this host supplies no environment', '(flow F1)', 'No desktop window was opened.'];
+  }
   return [];
 }
 
@@ -1146,6 +1586,7 @@ const refusalExcludes = Object.freeze({
   D4: ['launching the desktop application', 'the desktop build exited 0', 'the desktop build could not start', 'the desktop application could not start', '(exit '],
   D5: ['the desktop build failed', 'launching the desktop application', 'the desktop build could not start'],
   D6: ['launching the desktop application', 'the desktop build failed', 'the desktop build could not start'],
+  E2: ['the desktop build failed', 'the desktop build exited 0', 'machine-tool-missing', 'launching the desktop application', 'the desktop build could not start'],
 });
 
 /**
@@ -1259,6 +1700,60 @@ export function judgeNextRun(decision, boot, sample) {
   }
   const record = recordOf(boot);
   if (record === null || record.kind !== 'absent') problems.push('the next run finds a completed-build record after a build that did not finish: ' + JSON.stringify(record));
+  return problems;
+}
+
+/**
+ * Judge one environment cell against its machine's sample.
+ *
+ * The cell's expectation is the same shape a grid decision carries, so the
+ * first run and the second run are judged by the same `judgeDecision` /
+ * `judgeNextRun` the grid uses — the environment gate does not get a second,
+ * weaker judge. `E2` adds the one claim the refusal judge does not make for it:
+ * that no build ran on the same boot (`refusalExcludes` reads the message, not
+ * the build's lines). `E5` adds the app-icon claim the launch judge does not
+ * make for it: that the boot carried the verb's `app-icon-unavailable:` line —
+ * the staging refused and was named — and that this is still the launch the cell
+ * expects (`REQ-F-F1-3`, recorded in `docs/history/eras/12-the-mark-rides-the-bundle.md`).
+ * @param cell - the environment cell.
+ * @param sample - the bench result of the cell's machine.
+ * @returns the problems found; empty means the cell held.
+ */
+export function judgeEnvironmentCell(cell, sample) {
+  const problems = [];
+  const decisionLike = { id: cell.id, expect: cell.expect, clause: cell.clause };
+  const bootA = sample.boots[0];
+  if (bootA === undefined) return ['the sample carries no boot A'];
+  problems.push(...judgeDecision(decisionLike, bootA, sample));
+  if (cell.boots === 2) {
+    if (sample.boots.length < 2) {
+      problems.push('the machine places two runs but the sample carries ' + String(sample.boots.length));
+    } else {
+      problems.push(...judgeNextRun(decisionLike, sample.boots[1], sample));
+    }
+  }
+  if (cell.id === 'E2') {
+    for (const [what, marker] of [['the build tail', buildingLine], ['the build entry spawn', runningPrefix], ['the stand-in build entry', buildEntryLine], ['the launch', launchLine]]) {
+      if (stdoutSays(bootA, marker)) {
+        problems.push('the environment refusal still shows ' + what + ': ' + JSON.stringify(bootA.stdout.filter(line => line.startsWith('uniterra'))));
+      }
+    }
+  }
+  if (cell.id === 'E5') {
+    // Every run the cell is judged on must carry the named refusal: the icon is
+    // staged before each launch, and the launch is not cancelled by its answer.
+    const boots = cell.boots === 2 && sample.boots.length > 1 ? [sample.boots[0], sample.boots[1]] : [bootA];
+    for (const boot of boots) {
+      const line = appIconRefusalOf(boot);
+      if (line === undefined) {
+        problems.push('the boot ' + String(boot.phase) + ' carries no `app-icon-unavailable:` line: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra'))));
+        continue;
+      }
+      if (!line.includes(appIconRefusalTail)) {
+        problems.push('the boot ' + String(boot.phase) + ' names an app-icon failure but does not say the application launches with the built-in icon: ' + JSON.stringify(line));
+      }
+    }
+  }
   return problems;
 }
 
@@ -1447,6 +1942,171 @@ const termJudges = Object.freeze({
     if (record === null || record.kind !== 'absent') problems.push('a run after a failed build found a completed-build record to trust: ' + JSON.stringify(record));
     return problems;
   },
+  // The environment cells' terms. Each one reads only lines the boot carries:
+  // the product's own provisioning/configured/preflight/kernel lines, the
+  // verb's output and the record. The build child's interpreter is not reported
+  // by the stand-in, so no term claims to have read it (U14).
+  'environment-provisioned-with-the-pins': (boot, sample) => {
+    const problems = [];
+    const home = sample.machine.home;
+    const line = stderrLine(boot, 'uniterra-runtime: provisioned node ');
+    if (line === undefined) {
+      problems.push('the boot reports no provisioning line: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+      return problems;
+    }
+    const nodeAt = home + '/runtime/node/' + nodePin;
+    const pnpmAt = home + '/runtime/pnpm/bin/pnpm';
+    if (!line.includes('provisioned node ' + nodePin + ' at ' + nodeAt)) {
+      problems.push('the provisioning line does not name the pinned node at this home: ' + JSON.stringify(line));
+    }
+    if (!line.includes('and pnpm ' + packageManagerPin + ' at ' + pnpmAt)) {
+      problems.push('the provisioning line does not name the pinned package manager at this home: ' + JSON.stringify(line));
+    }
+    if (!stderrSays(boot, 'uniterra-runtime: checked node ' + nodePin + ' and pnpm ' + packageManagerPin + ' both run')) {
+      problems.push('the boot reports no preflight line saying the pinned node and pnpm both run: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    }
+    return problems;
+  },
+  'environment-preflight-reports-the-environment-node': boot => {
+    const problems = [];
+    if (!stderrSays(boot, 'uniterra-runtime: checked node ' + nodePin + ' and pnpm ' + packageManagerPin + ' both run')) {
+      problems.push('the preflight line does not report the environment\'s node and package manager: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    }
+    if (stderrLine(boot, 'uniterra-runtime: this start runs on node v') === undefined) {
+      problems.push('the boot reports no line saying which node the start itself runs on: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    }
+    return problems;
+  },
+  'build-runs-after-the-environment-is-ready': (boot, sample) => {
+    const problems = [];
+    if (!stderrSays(boot, 'uniterra-runtime: provisioned node ' + nodePin)) {
+      problems.push('the build ran on a boot that reports no provisioning of the pinned node: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    }
+    const buildAt = stdoutIndex(boot, buildingLine);
+    const runningAt = stdoutIndex(boot, runningPrefix);
+    const launchAt = stdoutIndex(boot, launchLine);
+    if (buildAt === -1) problems.push('the verb did not enter the build: no ' + JSON.stringify(buildingLine) + ' line');
+    if (runningAt === -1) problems.push('the verb did not spawn the build entry: no `running <entry>` line');
+    else if (sample.checkout !== null && !boot.stdout[runningAt].includes(sample.checkout.buildEntry)) {
+      problems.push('the `running` line does not name this machine\'s build entry: ' + JSON.stringify(boot.stdout[runningAt]));
+    }
+    if (launchAt === -1) problems.push('the verb did not reach the launch');
+    if (buildAt !== -1 && launchAt !== -1 && buildAt > launchAt) problems.push('the launch came before the build');
+    if (!stdoutSays(boot, buildEntryLine)) problems.push('the stand-in build entry did not run, so the build step is not what the boot shows');
+    if (!recordNamesThisCheckout(boot)) problems.push('the build left no completed-build record naming this checkout: ' + JSON.stringify(recordOf(boot)));
+    if (!bothArtifactsPresent(boot)) problems.push('the two launch artifacts are not both on disk after the build: ' + JSON.stringify(artifactsOf(boot)));
+    if (boot.exitCode !== 0) problems.push('the start ended with ' + JSON.stringify(boot.exitCode) + ', not 0');
+    return problems;
+  },
+  'launch-runs-through-the-environment-package-manager': (boot, sample) => {
+    const at = stdoutIndex(boot, launchLine);
+    if (at === -1) return ['the verb did not reach the launch: no ' + JSON.stringify(launchLine + ' …') + ' line'];
+    const expected = sample.machine.home + '/runtime/pnpm/bin/pnpm';
+    if (!boot.stdout[at].includes(expected)) {
+      return ['the launch line does not name the environment\'s pnpm (' + expected + '): ' + JSON.stringify(boot.stdout[at])];
+    }
+    return [];
+  },
+  'machine-node-and-electron-switch-do-not-stop-the-build': boot => {
+    const problems = [];
+    const kernel = stderrLine(boot, 'uniterra-runtime: this start runs on node v');
+    if (kernel === undefined) problems.push('the boot reports no line saying which node the start itself runs on: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    if (!stdoutSays(boot, runningPrefix)) problems.push('the machine\'s node was the start\'s node, but the verb never spawned the build entry');
+    if (!stdoutSays(boot, buildEntryLine)) problems.push('the stand-in build entry did not run on this machine');
+    if (!recordNamesThisCheckout(boot)) problems.push('the build left no completed-build record naming this checkout: ' + JSON.stringify(recordOf(boot)));
+    if (!stdoutSays(boot, launchLine)) problems.push('the verb did not reach the launch on this machine');
+    if (boot.exitCode !== 0) problems.push('the start ended with ' + JSON.stringify(boot.exitCode) + ', not 0');
+    return problems;
+  },
+  'configured-environment-is-read-by-the-next-start': (boot, sample) => {
+    const problems = [];
+    const home = sample.machine.home;
+    const configured = stderrLine(boot, 'uniterra-runtime: environment configured: node ');
+    if (configured === undefined) {
+      problems.push('the boot reports no configured-environment line: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    } else {
+      if (!configured.includes('node ' + nodePin + ' at ' + home + '/runtime/node/' + nodePin)) {
+        problems.push('the configured line does not name the pinned node at this home: ' + JSON.stringify(configured));
+      }
+      if (!configured.includes('pnpm ' + packageManagerPin + ' at ' + home + '/runtime/pnpm/bin/pnpm')) {
+        problems.push('the configured line does not name the pinned package manager at this home: ' + JSON.stringify(configured));
+      }
+    }
+    for (const marker of ['uniterra-runtime: fetching ', 'uniterra-runtime: fetched ', 'uniterra-runtime: provisioned ', 'uniterra-runtime: unpacked ']) {
+      if (stderrSays(boot, marker)) problems.push('a configured start still names ' + JSON.stringify(marker) + ', so it did not simply read the environment: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:'))));
+    }
+    if (!stdoutSays(boot, 'is present; launching it without a build')) problems.push('the next run does not say the recorded build is present and is launched without a build: ' + JSON.stringify(boot.stdout));
+    if (stdoutSays(boot, buildingLine) || stdoutSays(boot, runningPrefix)) problems.push('the next run built again instead of using the record');
+    if (!stdoutSays(boot, launchLine)) problems.push('the next run did not reach the launch');
+    if (boot.exitCode !== 0) problems.push('the next run ended with ' + JSON.stringify(boot.exitCode) + ', not 0');
+    return problems;
+  },
+  'shell-hands-the-kernel-to-the-environment-node': boot => {
+    const line = stderrLine(boot, "uniterra-runtime: this start's kernel runs on node ");
+    if (line === undefined) return ['the boot reports no kernel line: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra-runtime:')))];
+    const problems = [];
+    if (!line.includes('node v' + nodePin + ' (')) problems.push('the kernel line does not report the pinned node version: ' + JSON.stringify(line));
+    const exec = /\((\/[^)]+)\)/.exec(line)?.[1];
+    if (exec === undefined) problems.push('the kernel line names no execPath: ' + JSON.stringify(line));
+    else if (!exec.endsWith('/runtime/node/' + nodePin + '/bin/node')) problems.push('the kernel\'s execPath is not the environment\'s node inside the home: ' + JSON.stringify(exec));
+    return problems;
+  },
+  'environment-not-configured-refuses-by-name': boot => {
+    const problems = [];
+    const message = messageOf(boot);
+    if (!message.startsWith('uniterra: environment-not-configured:')) {
+      problems.push('the refusal is not the verb\'s environment-not-configured line: ' + JSON.stringify(message));
+    }
+    for (const marker of ['this host supplies no environment', '(flow F1)', 'No desktop window was opened.']) {
+      if (!message.includes(marker)) problems.push('the refusal does not carry ' + JSON.stringify(marker) + ': ' + JSON.stringify(message));
+    }
+    if (boot.manager.kind !== 'record') {
+      problems.push('the boot left no startup-check record, so the refusal may be the check\'s: ' + JSON.stringify(boot.manager.why ?? boot.manager.kind));
+    }
+    return problems;
+  },
+  'no-build-without-an-environment': boot => {
+    const problems = [];
+    for (const [what, marker] of [['the build tail', buildingLine], ['the build entry spawn', runningPrefix], ['the stand-in build entry', buildEntryLine], ['the launch', launchLine]]) {
+      if (stdoutSays(boot, marker)) {
+        problems.push('a start with no environment still shows ' + what + ': ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra'))));
+      }
+    }
+    const record = recordOf(boot);
+    if (record === null || record.kind !== 'absent') problems.push('a build that never ran left a completed-build record: ' + JSON.stringify(record));
+    return problems;
+  },
+  // The icon gate's terms, read on the boot that carries the launch. Both read
+  // the same boot the D1 cell launches on: the staging's refusal line and the
+  // launch that follows it.
+  'app-icon-refusal-is-named': (boot, sample) => {
+    const problems = [];
+    const line = appIconRefusalOf(boot);
+    if (line === undefined) {
+      problems.push('the boot carries no `app-icon-unavailable:` line: ' + JSON.stringify(boot.stderr.filter(candidate => candidate.startsWith('uniterra'))));
+      return problems;
+    }
+    if (!line.includes(appIconRefusalTail)) {
+      problems.push('the app-icon refusal does not say the application launches with the built-in icon: ' + JSON.stringify(line));
+    }
+    if (sample.checkout !== null) {
+      const desktopManifest = join(sample.checkout.vendoredRoot, 'apps', 'desktop', 'package.json');
+      const expected = 'the checkout carries no vendored desktop at ' + desktopManifest;
+      if (!line.includes(expected)) {
+        problems.push('the app-icon refusal is not the staging\'s sentence for this machine\'s checkout (' + expected + '): ' + JSON.stringify(line));
+      }
+    }
+    return problems;
+  },
+  'icon-failure-still-launches': boot => {
+    const problems = [];
+    if (appIconRefusalOf(boot) === undefined) problems.push('the boot carries no app-icon refusal, so this is not the failed-staging reading');
+    if (!stdoutSays(boot, launchLine)) problems.push('the verb did not launch after the app-icon refusal: stdout ' + JSON.stringify(boot.stdout.filter(line => line.startsWith('uniterra:'))));
+    if (boot.outcome !== 'exited') problems.push('the start reports ' + JSON.stringify(boot.outcome) + ' after an app-icon refusal, not the `exited` a launch-and-exit start is');
+    if (boot.failure !== null) problems.push('the app-icon refusal was reported as a failed start: ' + JSON.stringify(boot.failure.message));
+    if (boot.exitCode !== 0) problems.push('the start ended with ' + JSON.stringify(boot.exitCode) + ', not with the launched application\'s code 0');
+    return problems;
+  },
 });
 
 /**
@@ -1481,6 +2141,7 @@ function evidenceOf(boot) {
     manager,
     failure: boot.failure === null ? null : boot.failure.message,
     verbLines: boot.stdout.filter(line => line.startsWith('uniterra:')),
+    runtimeLines: boot.stderr.filter(line => line.startsWith('uniterra-runtime:')),
     desktopBuild: boot.desktopBuild === null
       ? null
       : {
@@ -1605,23 +2266,36 @@ function skippedWhy(machine, skipped) {
 function judgeRows(rows, samples, skipped) {
   const judged = [];
   for (const row of rows) {
+    if (row.machine === null) {
+      judged.push({ ...row, status: 'untested', why: row.why ?? 'the model places no machine for this cell' });
+      continue;
+    }
     const sample = samples.get(row.machine);
     if (sample === undefined) {
       judged.push({ ...row, status: 'untested', why: skippedWhy(row.machine, skipped) });
       continue;
     }
-    const decision = decisionOfId(row.decision);
     const problems = [];
     const observed = [];
-    if (row.term !== undefined) {
+    if (row.environment !== undefined) {
+      problems.push(...judgeEnvironmentCell(environmentCellOf(row.decision), sample));
+      observed.push(...sample.boots.map(evidenceOf));
+    } else if (row.term !== undefined) {
       const boot = bootOf(sample, row.judgedOn);
       if (boot === undefined) {
         judged.push({ ...row, status: 'untested', why: 'the sample carries no boot ' + row.judgedOn });
         continue;
       }
+      const term = terms.find(candidate => candidate.id === row.term);
+      const precondition = term.precondition === undefined ? undefined : term.precondition(boot, sample);
+      if (precondition !== undefined) {
+        judged.push({ ...row, status: 'untested', why: precondition });
+        continue;
+      }
       problems.push(...judgeTerm(row.term, boot, sample));
       observed.push(evidenceOf(boot));
     } else {
+      const decision = decisionOfId(row.decision);
       problems.push(...judgeDecision(decision, sample.boots[0], sample));
       observed.push(evidenceOf(sample.boots[0]));
       if (row.judgedOn === 'A+B' && sample.boots.length > 1) {
@@ -1698,7 +2372,7 @@ export async function run(options = {}) {
     model: 'testing/flows/F6.md',
     harness: 'testing/flows/F6.harness.mjs',
     k,
-    generated: 'strength-2 covering array over the reachable (build state × build result) cells, under the negation constraint (the fully positive cell is left to PTEST); each row is judged on the cell\'s first run and on its second run',
+    generated: 'strength-2 covering array over the reachable (build state × build result) cells, under the negation constraint (the fully positive cell is left to PTEST); each row is judged on the cell\'s first run and on its second run, then the environment gate\'s and the icon gate\'s rows: E1 and E2 are judged on their machine, E3 and E4 carry their reason and are reported untested, and E5 is judged on the already-built machine\'s own boots (no new sample)',
     size: generated.ntest.length,
     excludedByConstraint: generated.ntestExcluded,
     budget,
@@ -1720,11 +2394,12 @@ export async function run(options = {}) {
       ptest: { size: generated.ptest.length, path: ptestPath },
       ntest: { size: generated.ntest.length, path: ntestPath, excludedByConstraint: generated.ntestExcluded.length },
     },
-    machines: machines.map(machine => ({ id: machine.id, decision: machine.decision, checkout: machine.checkout, answer: machine.answer, boots: machine.boots })),
+    machines: machines.map(machine => ({ id: machine.id, decision: machine.decision, environmentCell: machine.environmentCell ?? null, checkout: machine.checkout, answer: machine.answer, boots: machine.boots })),
     judgementAnswers: generated.answers,
     stateClasses,
     resultClasses,
     decisions,
+    environmentCells,
     unreachableCells,
     closedCells,
     untestedBranches,
@@ -1734,6 +2409,7 @@ export async function run(options = {}) {
     judged: { ptest: [], ntest: [] },
     answers: [],
     cells: [],
+    environmentCellVerdicts: [],
     failingRows: [],
     exitCode: 0,
   };
@@ -1744,7 +2420,7 @@ export async function run(options = {}) {
     return summary;
   }
 
-  const wanted = [...new Set([...generated.ptest, ...generated.ntest].map(row => row.machine))];
+  const wanted = [...new Set([...generated.ptest, ...generated.ntest].map(row => row.machine).filter(machine => machine !== null))];
   const { samples, skipped } = await takeMachines(wanted, deadline);
   summary.unsampledMachines = skipped;
   for (const machine of machines) {
@@ -1753,6 +2429,7 @@ export async function run(options = {}) {
     summary.samples.push({
       machine: machine.id,
       decision: machine.decision,
+      environmentCell: machine.environmentCell ?? null,
       answer: machine.answer,
       sample: sample.sample,
       args: sample.args,
@@ -1791,6 +2468,47 @@ export async function run(options = {}) {
     };
   });
 
+  // The environment gate: each cell decided on its machine, or reported untested
+  // with the reason the model gives for having no machine.
+  summary.environmentCellVerdicts = environmentCells.map(cell => {
+    if (cell.machine === null) {
+      return {
+        decision: cell.id,
+        cell: 'environment/' + cell.environment,
+        expect: cell.expect.kind,
+        status: 'untested',
+        why: cell.why,
+        machine: null,
+        clause: cell.clause,
+      };
+    }
+    const sample = samples.get(cell.machine);
+    if (sample === undefined) {
+      return {
+        decision: cell.id,
+        cell: 'environment/' + cell.environment,
+        expect: cell.expect.kind,
+        status: 'untested',
+        why: skippedWhy(cell.machine, skipped),
+        machine: cell.machine,
+        clause: cell.clause,
+      };
+    }
+    const problems = judgeEnvironmentCell(cell, sample);
+    return {
+      decision: cell.id,
+      cell: 'environment/' + cell.environment,
+      expect: cell.expect.kind,
+      nextRun: cell.expect.nextRun,
+      status: problems.length === 0 ? 'pass' : 'fail',
+      ...(problems.length === 0 ? {} : { problems }),
+      machine: cell.machine,
+      readings: sample.boots.map(evidenceOf),
+      clause: cell.clause,
+    };
+  });
+  summary.environmentCellsReached = summary.environmentCellVerdicts.filter(cell => cell.status === 'pass').length;
+
   // The four not-built answers, each read on its own machine.
   summary.answers = summary.judgementAnswers.map(answer => {
     const row = summary.judged.ptest.find(candidate => candidate.term === answer.term);
@@ -1806,7 +2524,7 @@ export async function run(options = {}) {
   });
 
   summary.cellsReached = summary.cells.filter(cell => cell.status === 'pass').length;
-  const failureRows = [...summary.judged.ptest, ...summary.judged.ntest, ...summary.cells, ...summary.answers, ...summary.structural];
+  const failureRows = [...summary.judged.ptest, ...summary.judged.ntest, ...summary.cells, ...summary.environmentCellVerdicts, ...summary.answers, ...summary.structural];
   summary.failingRows = failureRows.filter(row => row.status === 'fail');
   // The rows the bench could not observe, so the report names them; the untested
   // cells are printed in the cells section and are not repeated here.
@@ -1864,6 +2582,19 @@ if (isEntryPoint) {
     for (const cell of summary.cells) {
       process.stderr.write('  [' + cell.decision + ' ' + cell.cell + ' → ' + cell.expect + (cell.nextRun === null ? '' : ', 下一次 ' + cell.nextRun) + '] ' + cell.status + '\n');
       process.stderr.write(cellReading(cell) + '\n');
+    }
+    heading('環境與圖示的格：' + summary.environmentCellVerdicts.map(cell => cell.decision + ' ' + cell.status).join('；'));
+    for (const cell of summary.environmentCellVerdicts) {
+      process.stderr.write(
+        '  [' + cell.decision + ' ' + cell.cell + ' → ' + cell.expect + (cell.nextRun === undefined || cell.nextRun === null ? '' : ', 下一次 ' + cell.nextRun) + '] ' + cell.status +
+          (cell.status === 'fail' ? ' — ' + cell.problems.join(' | ') : '') +
+          (cell.status === 'untested' ? ' — ' + cell.why : '') + '\n',
+      );
+      for (const reading of cell.readings ?? []) {
+        process.stderr.write(
+          '      boot ' + reading.phase + ': outcome ' + reading.outcome + ', exit ' + String(reading.exitCode) + ', runtime ' + JSON.stringify(reading.runtimeLines) + ', verb ' + JSON.stringify(reading.verbLines) + '\n',
+        );
+      }
     }
     heading('判定答案（judgeBuildState 的四個 not-built 答案）：' + summary.answers.map(answer => answer.answer + ' ' + answer.status).join('；'));
     for (const answer of summary.answers) {

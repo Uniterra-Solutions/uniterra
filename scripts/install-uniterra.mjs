@@ -57,10 +57,11 @@
  * An own bundle whose package this tree does not carry yet is reported as
  * skipped and never faked: a sibling task's package is missing, not the home's
  * problem, so the run still succeeds. The exit status is non-zero only when the
- * home cannot be made usable: an unreadable manifest, an unwritable home, a
- * link path already occupied by something that is not that package, a failed
- * sync, a bundle the first install could not put on disk, or a link that does
- * not resolve afterwards. Every path this run created is removed on failure, in
+ * home cannot be made usable: an unreadable manifest, an unwritable home, an
+ * environment record the home cannot honour, a link path already occupied by
+ * something that is not that package, a failed sync, a bundle the first install
+ * could not put on disk, or a link that does not resolve afterwards. Every path
+ * this run created is removed on failure, in
  * reverse order, so a failed run leaves no half-installed profile and no
  * dangling link — except for a first install the registry could not complete,
  * which is reported as `profile-install-failed` and keeps the seeded profile: a
@@ -84,7 +85,7 @@ import {
   realpathSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Diagnostic prefix; `scripts/build-bundled.mjs` writes its own lines the same way. */
@@ -165,6 +166,23 @@ const modulesDirName = 'node_modules';
 
 /** The directory name of the home this product owns; never `.dsh`, which belongs to a dsh the user installed. */
 const homeDirName = '.uniterra';
+
+/** The directory under the product home that holds the provisioned environment (the plan's contract). */
+const runtimeDirName = 'runtime';
+
+/** The environment's record: written last, deleted first, and the only claim of configured-ness. */
+const environmentRecordFilename = 'record.json';
+
+/**
+ * The environment's PATH entry directory inside `runtime/`. The shell repeats
+ * this one string, because it must find the entry without reading the record;
+ * this step is the second reader, and the record names no path entry because it
+ * is derived from the home.
+ */
+const environmentBinDirName = 'bin';
+
+/** The record schema this installer understands; another number is a different record. */
+const environmentSchemaVersion = 1;
 
 /** Paths this run created, in creation order, so a failed run removes exactly those. */
 const created = { dirs: [], files: [], links: [] };
@@ -620,6 +638,78 @@ function planLink(profileDir, bundle, packageDir) {
 }
 
 /**
+ * Judge the environment a home already claims, before this run is planned.
+ *
+ * The record is the environment bundle's only claim of configured-ness, and this
+ * step has no provisioning and no repair (`REQ-A-J-2`): when the home carries a
+ * record, the pieces it names must be present and answer for themselves, and a
+ * piece that does not is refused as `environment-broken` before the launcher
+ * starts (`REQ-F-F2-3`). This reads and spawns only; it writes and downloads
+ * nothing.
+ * @param home - absolute Harness home.
+ * @returns {string | undefined} the refusal detail, or `undefined` when the home
+ *   carries no record or the environment it describes still answers.
+ */
+function judgeEnvironment(home) {
+  const recordPath = join(home, runtimeDirName, environmentRecordFilename);
+  if (!existsSync(recordPath)) return undefined;
+  let record;
+  try {
+    record = JSON.parse(readFileSync(recordPath, 'utf8'));
+  } catch (error) {
+    return recordPath + ' is not readable JSON (' + error.message + ')';
+  }
+  if (!isPlainObject(record)) return recordPath + ' is not a JSON object';
+  if (record.schemaVersion !== environmentSchemaVersion) {
+    return recordPath + ' has schemaVersion ' + JSON.stringify(record.schemaVersion) +
+      ', this installer understands ' + String(environmentSchemaVersion);
+  }
+  const node = record.node;
+  if (
+    !isPlainObject(node) || typeof node.version !== 'string' || typeof node.root !== 'string' ||
+    !isAbsolute(node.root)
+  ) {
+    return recordPath + ' names no node with an absolute "root" and a "version"';
+  }
+  const nodeBinary = join(node.root, 'bin', 'node');
+  if (!existsSync(nodeBinary)) {
+    return 'the recorded node binary is missing: ' + nodeBinary;
+  }
+  const probe = spawnSync(nodeBinary, ['--version'], { encoding: 'utf8' });
+  if (probe.error !== undefined) {
+    return 'the recorded node binary does not run: ' + nodeBinary + ' (' + probe.error.message + ')';
+  }
+  if (probe.status !== 0) {
+    return 'the recorded node binary failed --version: ' + nodeBinary;
+  }
+  const actual = (probe.stdout ?? '').trim().replace(/^v/, '');
+  const expected = node.version.replace(/^v/, '');
+  if (actual !== expected) {
+    return 'the recorded node binary ' + nodeBinary + ' answers ' + JSON.stringify(actual) +
+      ', not the recorded ' + JSON.stringify(node.version);
+  }
+  const packageManager = record.packageManager;
+  if (
+    !isPlainObject(packageManager) || typeof packageManager.command !== 'string' ||
+    !isAbsolute(packageManager.command)
+  ) {
+    return recordPath + ' names no package manager with an absolute "command"';
+  }
+  if (!existsSync(packageManager.command)) {
+    return 'the recorded package-manager command is missing: ' + packageManager.command;
+  }
+  // The path entry the shell's own test looks for: a record whose environment
+  // still answers but whose entry is gone is a broken environment, and it is
+  // caught here rather than after the launcher has already run on the machine's
+  // node (`REQ-F-F2-3`, `REQ-F-F2-1`).
+  const entry = join(home, runtimeDirName, environmentBinDirName, 'node');
+  if (!existsSync(entry)) {
+    return "the environment's path entry is missing: " + entry;
+  }
+  return undefined;
+}
+
+/**
  * Install both bundled profiles into one home.
  * @param home - absolute Harness home.
  */
@@ -647,6 +737,17 @@ function install(home) {
     if (existsSync(dir) && !statSync(dir).isDirectory()) {
       fail('profile path is not a directory: ' + dir);
     }
+  }
+
+  // A home that carries an environment record is judged before any plan is
+  // made: a broken environment is refused by name and never repaired
+  // (`REQ-F-F2-3`), and this step provisions nothing (`REQ-A-J-2`).
+  const environmentRefusal = judgeEnvironment(home);
+  if (environmentRefusal !== undefined) {
+    fail(
+      'environment-broken: ' + environmentRefusal +
+        ' — the environment has to be provisioned again, and this step does not repair it in place',
+    );
   }
 
   // Every decision is taken before the first write, so a home this run cannot

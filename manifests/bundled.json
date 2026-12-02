@@ -20,6 +20,22 @@
       "profiles": ["uniterra", "desktop"]
     },
     {
+      "id": "runtime",
+      "bundle": "uniterra-runtime",
+      "version": "0.0.0",
+      "origin": "own",
+      "order": 25,
+      "profiles": ["uniterra", "desktop"]
+    },
+    {
+      "id": "app-icon",
+      "bundle": "uniterra-app-icon",
+      "version": "0.0.0",
+      "origin": "own",
+      "order": 27,
+      "profiles": ["uniterra", "desktop"]
+    },
+    {
       "id": "plugin-manager",
       "bundle": "uniterra-plugin-manager",
       "version": "0.0.0",

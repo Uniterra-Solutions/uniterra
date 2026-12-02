@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "App icon",
+    "description": "Gives the desktop application this product builds its own icon. Immediately before the desktop verb launches, the bundle puts the product's mark into the installed Electron template and lets the launcher recreate the application bundle from it, so the very first application a build opens already carries the icon. The mark keeps its white background; the artwork occupies about three quarters of the canvas. When the icon cannot be staged — a checkout with no vendored desktop, a refused write, a platform without an application bundle — the application still opens, and the terminal names the step and the path."
+  }
+}

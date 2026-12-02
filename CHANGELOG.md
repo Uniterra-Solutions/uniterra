@@ -5,6 +5,57 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **The app runs on an environment the product installs into its own home.** `packages/uniterra-runtime` is a
+  fourth bundle, mounted after the base layer and the startup check in both profiles. On a start whose home has no
+  environment, or one made for another version of the product, it fetches the pinned Node `24.21.0` and pnpm
+  `11.28.5`, verifies each download against its published digest, installs both under `<home>/runtime/`, checks
+  that both run, and writes `<home>/runtime/record.json` last — the only claim that the environment is
+  configured. Every start after that verifies the record's pieces and runs the kernel on the environment's node;
+  a record whose pieces are missing or do not run is refused as `environment-broken`, naming the piece, and is
+  never repaired in place. The bundle provides `uniterraRuntime` — the environment's node, its package manager and
+  the scrubbed variables — to every bundle that starts a child process. The shell's whole use of it is one guarded
+  PATH prefix (`bin/uniterra`), and the home's layout is named nowhere else but that one directory and the install
+  step's judgement.
+- **A fourth architecture gate, `scripts/check-runtime-environment.mjs`.** It refuses a read of `process.env` or
+  `process.execPath` outside the environment bundle, a `uniterraRuntime` seam present on one side only, and a
+  second copy of the environment's layout in the shell or in the install step. `scripts/check-shell-handover.mjs`
+  gained the `environment-prefix` rule: one guarded `runtime/bin` PATH entry, after the sync and before the
+  handover.
+- **The desktop application carries the product's own icon from its first launch.** `packages/uniterra-app-icon`
+  is a fifth bundle, mounted after the runtime and before the plugin manager in both profiles, and it owns
+  the product's mark: the supplied 1600×1600 JPEG, the generated `.icns`, and the plugin's own icon.
+  Immediately before the desktop verb launches, the verb asks its `uniterraAppIcon` service to stage the icon:
+  the installed Electron template's icon file — named by the bundle's own `Info.plist`, never assumed — is
+  replaced, and a development application bundle already on disk that carries another icon is removed so the
+  launcher recreates it from the patched template. That is what makes the *first* application after a build
+  carry the icon, not the second; a second run writes nothing when the bytes already match. An icon that
+  cannot be staged — a checkout with no vendored desktop, a refused write, a non-macOS platform, a profile
+  without the bundle — is one named `app-icon-unavailable` line, and the application still launches: the icon
+  is cosmetic and never decides whether a window opens. The artwork keeps its white background; the supplied
+  image's outer box is composed at about three quarters of the square canvas, with one eighth of white on each
+  side, and both generated files are re-derivable from the source with macOS's own `sips` and `iconutil`.
+
+### Fixed
+
+- **The build no longer runs on the machine's node, and the launch no longer inherits the machine's Electron
+  switch.** The desktop verb takes the profile's `uniterraRuntime` service, runs the build entry on the
+  environment's node with the environment's variables, and launches through the environment's package manager; a
+  host that supplies no service is refused as `environment-not-configured` before anything is built. Both children
+  get the environment the bundle builds: every `ELECTRON_*`, `NODE_OPTIONS`, `NODE_PATH`,
+  `npm_config_*`/`pnpm_config_*`, `PNPM_HOME` and `COREPACK_HOME` variable is removed, and the environment's bin
+  directory, package store and cache are set. A terminal that makes a process believe it is Electron, injects a
+  loader option or redirects a package manager's cache, prefix or store can no longer fail or redirect the build.
+- **A machine-only tool is refused by name instead of surfacing as a compiler- or fetch-shaped error.** The two
+  things the product cannot ship — the version-control client the dependency specs are fetched with, and a C
+  compiler for native modules — are checked before the build starts; a missing one ends the build as
+  `machine-tool-missing`, naming the tool and what it is used for.
+- **The install step refuses a home whose environment record cannot be honoured**, as `environment-broken`, before
+  it writes anything; it verifies and never provisions or repairs, so a refusal cannot become a repair.
+
 ## [0.19.1] — 2026-12-02
 
 ### Fixed

@@ -20,6 +20,14 @@
  *     exported ahead of the sync, whose default is not `~/.dsh`. `dsh` resolves
  *     `$DSH_HOME` first, so without it every write of a run lands in the home an
  *     independently installed dsh owns (`home-isolation`);
+ *   - the only environment change: exactly one assignment whose value prefixes
+ *     PATH with the declared home's environment entry
+ *     (`<home-variable>/runtime/bin:$PATH`), after the bundled sync and before
+ *     the handover, under an `[ -x <home-variable>/runtime/bin/node ]` test on
+ *     the same `if` — a prefix on a home with no environment would put a
+ *     missing node first on every start (`environment-prefix`), and a prefix in
+ *     the wrong place either never runs or runs too early
+ *     (`environment-prefix-order`);
  *   - shell state, self-location and refusal commands (`set`, `[`, `readlink`,
  *     `cd`, `pwd`, `echo`, `exit`, ...): not a job, so they are tolerated.
  *     `command`/`builtin` are plumbing only when they wrap plumbing: their
@@ -96,6 +104,19 @@ const homeDefaultPattern = /^\$\{DSH_HOME:-((?:~|\$\{?HOME\}?)(?:\/([^/$]+)))}$/
 const homeDeclarations = [];
 const homeExports = [];
 
+// `REQ-A-C-2`'s other half: the home's environment reaches the launcher through
+// one PATH prefix, and that prefix is the shell's only environment change. The
+// entry directory is the layout the shell repeats (the runtime bundle owns it
+// otherwise), so the value must be derived from the declared home variable —
+// never a second hard-coded home — and it must sit behind the shell's own PATH.
+const environmentBinPath = 'runtime/bin';
+const environmentPrefixPattern = new RegExp(
+  '^\\$(?:\\{)?' + homeVariable + '(?:\\})?/runtime/bin:\\$(?:\\{)?PATH(?:\\})?$',
+);
+const environmentNodePattern = new RegExp('^\\$(?:\\{)?' + homeVariable + '(?:\\})?/runtime/bin/node$');
+const pathAssignments = [];
+let pendingGuard = null;
+
 /**
  * Judge the shell's home declaration against the rule above.
  * @param installers - the bundled sync calls, in source order.
@@ -148,6 +169,90 @@ function judgeHome(installers) {
   }
 }
 
+/**
+ * The `[ -x <home>/runtime/bin/node ]` test that a condition carries, or null.
+ * The test is the whole judgement that a home carries an environment; the shell
+ * must not prefix a home whose node is not executable.
+ * @param words - the words between `if`/`elif`/`while` and the block.
+ * @returns {{ line: number, operand: string } | null} the guard, or null.
+ */
+function guardOfCondition(words) {
+  for (let index = 0; index < words.length - 1; index += 1) {
+    if (words[index].value !== '-x') continue;
+    const operand = words[index + 1].value;
+    if (!environmentNodePattern.test(operand)) continue;
+    return { line: words[0].line, operand };
+  }
+  return null;
+}
+
+/**
+ * Judge the shell's one environment change against the rule above.
+ * @param installers - the bundled sync calls, in source order.
+ * @param handovers - the handover calls, in source order.
+ */
+function judgeEnvironmentPrefix(installers, handovers) {
+  const environmentEntries = pathAssignments.filter(assignment => assignment.value.includes(environmentBinPath));
+  if (environmentEntries.length === 0) {
+    violation(
+      0,
+      'environment-prefix',
+      'the shell never puts the home environment on PATH (`<' + homeVariable +
+        '>/' + environmentBinPath + ':$PATH`), so after the first start every child still runs on the machine\'s node',
+    );
+    return;
+  }
+  for (const extra of environmentEntries.slice(1)) {
+    violation(
+      extra.line,
+      'environment-prefix',
+      '`' + extra.text + '` is a second environment PATH entry; the shell makes the environment change once',
+    );
+  }
+  for (const other of pathAssignments) {
+    if (environmentEntries.includes(other)) continue;
+    violation(
+      other.line,
+      'environment-prefix',
+      '`' + other.text + '` changes PATH to something that is not the home environment\'s bin directory; the environment change is the home\'s prefix alone',
+    );
+  }
+  const entry = environmentEntries[0];
+  if (!environmentPrefixPattern.test(entry.value)) {
+    violation(
+      entry.line,
+      'environment-prefix',
+      '`' + entry.text + '` is not `<home-variable>/' + environmentBinPath + ':$PATH`, so the entry is not derived from the declared home or does not keep the shell\'s own PATH behind it',
+    );
+  }
+  if (entry.guard === null) {
+    violation(
+      entry.line,
+      'environment-prefix',
+      '`' + entry.text + '` is not guarded; it must run only when the environment\'s node is executable (`[ -x <home-variable>/' +
+        environmentBinPath + '/node ]`)',
+    );
+  }
+  if (installers.length > 0 && entry.line < installers[0].line) {
+    violation(
+      entry.line,
+      'environment-prefix-order',
+      '`' + entry.text + '` sits before the bundled sync on line ' + installers[0].line +
+        '; the first start must hand over on the node it began with',
+    );
+  }
+  if (handovers.length > 0) {
+    const firstHandover = Math.min(...handovers.map(handover => handover.line));
+    if (entry.line > firstHandover) {
+      violation(
+        entry.line,
+        'environment-prefix-order',
+        '`' + entry.text + '` sits after the handover on line ' + firstHandover + ', so it never runs on that path',
+      );
+    }
+  }
+}
+
 const commands = [];
 const violations = [];
 const scannedWords = new WeakSet();
@@ -179,6 +284,12 @@ function pushEntry(entry) {
 
 function openBlock(kind, line) {
   const block = { kind, line, branches: [[]], currentIndex: 0, entries: true };
+  if (pendingGuard !== null) {
+    // The condition just read was an `[ -x … ]` test; the block it opens is the
+    // one that may carry the environment's PATH entry.
+    block.guard = pendingGuard;
+    pendingGuard = null;
+  }
   pushEntry(block);
   scopeStack.push(block);
 }
@@ -226,6 +337,10 @@ function recordAssignment(value, line) {
   const match = assignmentPattern.exec(value);
   if (match === null) return;
   if (match[1] === homeVariable) homeDeclarations.push({ value: match[2], text: value, line });
+  if (match[1] === 'PATH') {
+    const scope = topScope();
+    pathAssignments.push({ value: match[2], text: value, line, guard: scope.guard ?? null });
+  }
   if (bareProfilePattern.test(match[2])) profileNames.set(match[1], match[2]);
 }
 
@@ -601,6 +716,7 @@ function classify(words, line) {
     if (controlKeywords.has(head)) {
       switch (head) {
         case 'if':
+          pendingGuard = guardOfCondition(rest.slice(1));
           classify(rest.slice(1), line);
           openBlock('if', line);
           return;
@@ -947,11 +1063,12 @@ function main() {
     }
   }
   judgeHome(installers);
+  judgeEnvironmentPrefix(installers, handovers);
 
   if (violations.length > 0) {
     for (const entry of violations) {
       const where = entry.line > 0 ? displayPath + ':' + entry.line : displayPath;
-      console.error('[shell-handover] ' + where + ': ' + entry.message);
+      console.error('[shell-handover] ' + where + ': ' + entry.kind + ': ' + entry.message);
     }
     console.error('[shell-handover] FAIL ' + violations.length + ' violation' + (violations.length === 1 ? '' : 's') + ' in ' + displayPath);
     process.exit(1);
@@ -963,6 +1080,10 @@ function main() {
   }
   for (const declaration of homeDeclarations) {
     console.log('[shell-handover]   line ' + String(declaration.line).padEnd(4) + ' home          ' + declaration.text);
+  }
+  for (const assignment of pathAssignments) {
+    const guard = assignment.guard === null ? '' : ' (guarded on line ' + assignment.guard.line + ')';
+    console.log('[shell-handover]   line ' + String(assignment.line).padEnd(4) + ' environment   ' + assignment.text + guard);
   }
   for (const handover of handovers) {
     console.log('[shell-handover]   line ' + String(handover.line).padEnd(4) + ' handover      ' + handover.text);

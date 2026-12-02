@@ -24,6 +24,12 @@
 # member the manifest dropped leaves, a user-installed bundle stays. An install
 # that fails refuses the boot.
 #
+# The environment the app runs on is the product's own, installed into the same
+# home. The shell only puts it first on the path: when the home carries a
+# runtime, its `bin` precedes the machine's directories, so every start after
+# the first runs on the environment's node. The first start is the one that
+# provisions it and runs on whatever node the machine gives.
+#
 # The shell does nothing else: it does not look for a build output, judge build
 # state, or decide compatibility — the booted profile reports those.
 #
@@ -63,6 +69,14 @@ node "$root/scripts/install-uniterra.mjs" || status=$?
 if [ "$status" -ne 0 ]; then
   echo "uniterra: installer failed (exit $status); no profile was started" >&2
   exit "$status"
+fi
+
+# Put the product's own environment first on the path when the home carries
+# one. The presence of `runtime/bin/node` is the whole test: the environment
+# bundle owns the claim, and the shell judges nothing.
+if [ -x "$DSH_HOME/runtime/bin/node" ]; then
+  PATH="$DSH_HOME/runtime/bin:$PATH"
+  export PATH
 fi
 
 # Hand over with exec so stdin, signals and the exit code belong directly to

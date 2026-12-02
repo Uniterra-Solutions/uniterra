@@ -37,11 +37,14 @@ function endStart(exit, code) {
  * The desktop verb is deliberately blocking: it owns the terminal while it
  * builds and while the application runs, so the rows the terminal profile
  * contributes afterwards start only once this one is done and the launcher has
- * been asked to end the start.
- * @param ctx - the plugin context; `cmdlineArgs`, `profileContext` and `appExit`
- *   are launcher facts read as optional services.
+ * been asked to end the start. The verb is asynchronous because it first awaits
+ * the profile's environment service; `apply` is awaited by the launcher's setup,
+ * so the block still holds.
+ * @param ctx - the plugin context; `cmdlineArgs`, `profileContext`,
+ *   `uniterraRuntime`, `uniterraAppIcon` and `appExit` are launcher facts read as
+ *   optional services.
  */
-export function apply(ctx) {
+export async function apply(ctx) {
   const cmdline = ctx.get('cmdlineArgs')
   if (cmdline === undefined) return
   const inner = cmdline.get()
@@ -56,5 +59,7 @@ export function apply(ctx) {
     endStart(exit, 1)
     return
   }
-  endStart(exit, runDesktopVerb({ profile }))
+  const runtime = ctx.get('uniterraRuntime')
+  const icon = ctx.get('uniterraAppIcon')
+  endStart(exit, await runDesktopVerb({ profile, runtime, icon }))
 }

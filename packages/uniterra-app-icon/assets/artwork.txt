@@ -1,0 +1,4 @@
+source: 0c2cf22b38e5ad2b0a5e8a057174bf2f4403ef6f95a5b4a2efff4d47e5aa8ead
+canvas: 1521x1521 (artwork box 1141x976, share 0.75)
+uniterra.icns: ab2069cfc8991639d02058e00c4fcf01110ff2a7c16ba28bcffaa18e2de8d814
+icon.png: d27fafee57fbd067ad09d05f08ded180c8f23ee8f4c29041ec34001708baf38f
