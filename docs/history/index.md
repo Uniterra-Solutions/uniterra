@@ -8,13 +8,16 @@ passed through (`timeline.md`), and the plan documents those were derived from �
 
 ## Boundary
 
-- **covers**: every plan artefact that existed on disk at 2026-12-01 — one plan,
-  `.plan/01-12-2026/bundled-vs-user-installed-plugins`, 27 files, written, executed, reviewed and remediated that
-  day.
+- **covers**: every plan artefact that existed on disk at 2026-12-02 — three plans in two rounds:
+  `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files, archived 2026-12-01), and the two
+  `.plan/02-12-2026/` plans, `isolated-dependency-environment` (13 files) and `app-icon-plugin` (6 files),
+  archived 2026-12-02. Both 02-12-2026 plans were **committed for the archive** (`d1f60347`, `8981edd9`) because
+  they were untracked in the working tree; the changes they describe were not committed when the plans were
+  deleted, so the plans are recoverable at those commits and the changes remain in the working tree.
 - **does not cover**: decisions recorded only in chat, review threads or meetings; and the five plan directories
   that a previous round had already deleted before this archive ran (below).
-- **format eras present**: `current-pdd` only — one plan, with `PRD.md`, `TASKS.md`, 19 task files, `AMENDMENTS.md`,
-  `REVIEW.md`, `RUN.md` and `notes/`.
+- **format eras present**: `current-pdd` only — each plan carries `PRD.md` and `TASKS.md`; the first two also
+  carry `AMENDMENTS.md`, and the first a `REVIEW.md`, and every plan a `RUN.md` and `notes/`.
 
 ### The earlier gap
 
@@ -40,6 +43,8 @@ give one history two subjects. They remain readable at `1b1217ca^` — `git show
 | plan | format | first_commit | last_commit | decisions | status | deleted_in | note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `234ebc20` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
+| `.plan/02-12-2026/isolated-dependency-environment` | `current-pdd` | `d1f60347` | `d1f60347` | D027–D037 | deleted | `—` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted |
+| `.plan/02-12-2026/app-icon-plugin` | `current-pdd` | `8981edd9` | `8981edd9` | D038–D047 | deleted | `—` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted |
 
 `status` is one of:
 
@@ -67,11 +72,14 @@ it only decides what the reader should expect inside it.
 | E7 | 2026-12-01 | the install path does its whole job once, and never repairs | D022 D024 |
 | E8 | 2026-12-01 | the shell's two jobs and the word mapping | D018 D023 |
 | E9 | 2026-12-01 | "temporarily disabled" is a bundle-layer state | D026 |
+| E10 | 2026-12-02 | the product provisions the runtime it runs on | D027 D028 D029 D030 D031 D032 D033 D034 D035 D036 |
+| E11 | 2026-12-02 | provisioning moves from mount to first need | D037 |
+| E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 |
 
-## What the plan left open, carried forward
+## What the plans left open, carried forward
 
-The plan was executed and closed, but it never answered these, and the archive must not read as if it had. Each is
-the plan's own open item, not an archive judgement:
+The plans were executed and closed, but they never answered these, and the archive must not read as if they had.
+Each is the plan's own open item, not an archive judgement:
 
 - **After a removal on the market, the six third-party members stay removable.** By the owner's ruling the
   guarantee is restore-and-refuse, and the market's rendering was never observable here. `D025`, `D021`.
@@ -86,6 +94,18 @@ the plan's own open item, not an archive judgement:
   market's rendering, and one on-disk deletion the samples cannot express (`REVIEW.md:719-722`).
 - **`A23` option A** — stripping the six from `dependencies` — was rejected but deliberately left open, with its
   cost recorded. `D025`.
+- **The environment is never repaired or upgraded on request** — no command offers it; a broken environment is
+  refused and provisioning again is the only way back (`D032`, `PRD.md` §9 N1). **Windows, the packaged
+  application's own Electron runtime, and pinning machine-only tools are out of scope** (§9 N2–N4).
+- **The environment's two refusals are not model cells**: `environment-broken` and `machine-tool-missing` were
+  measured by hand and by a synthetic-PATH test, but the bench grammar cannot remove a piece of the environment or
+  a tool from the run's PATH (`E3`/`E4` stay `untested`). `D035`, `D036`.
+- **The icon on the Dock, the application switcher and Finder was not observed**: no window is opened under the
+  agent sandbox, so the archive can say the bundle carries the mark, not that the platform rendered it
+  (`app-icon-plugin/RUN.md` §7). **The Finder icon cache and the packaged app, the About panel, the in-app brand
+  marks, the favicon and the display name are out of scope** (`D047`).
+- **What happens to the staged icon when the app-icon plugin is disabled** — left open by the plan's own notes;
+  no decision row answers it (`D043`).
 
 ## Re-running
 
@@ -99,6 +119,6 @@ A re-run **appends**: new `D` and `E` ids continue the sequence, existing rows a
 supersedes them. Renumbering is never allowed — every task, commit message and review that cites `D007` would
 silently start pointing at something else.
 
-Every path in `decisions.md` now resolves at `869b58ac` and nowhere on disk, which is the state the archive
-intends. The plan was deleted in `234ebc20`; six live comments that pointed into its task files were repointed to
-the register in `60230e92`, before the deletion.
+Every path in `decisions.md` resolves at the commit in its row and nowhere on disk, which is the state the archive
+intends. The three plans were deleted in `234ebc20`, `—`, and `—`; six live comments that pointed into the first
+plan's task files were repointed to the register in `60230e92`, before the deletion.

@@ -1,15 +1,21 @@
 # Decisions
 
-- **decisions**: 26
-- **eras**: 9
-- **register**: `D001`–`D026`, all dated 2026-12-01
-- **source plan**: `.plan/01-12-2026/bundled-vs-user-installed-plugins` — deleted; every row resolves at `869b58ac`
-- **id convention**: `D001`–`D015` mirror the plan's own labels in `PRD.md` §7 (`D1`–`D15`), so the plan's internal
-  cross-references still read correctly here; `D016`–`D026` continue from `AMENDMENTS.md`. Ids are never renumbered.
+- **decisions**: 47
+- **eras**: 12
+- **register**: `D001`–`D047`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02
+- **source plans**: three, one per batch —
+  `.plan/01-12-2026/bundled-vs-user-installed-plugins` (deleted; resolves at `869b58ac`),
+  `.plan/02-12-2026/isolated-dependency-environment` (deleted; `d1f60347`), and
+  `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`)
+- **id convention**: `D001`–`D015` mirror the first plan's own labels in `PRD.md` §7 (`D1`–`D15`), so that plan's
+  internal cross-references still read correctly here; `D016`–`D026` continue from its `AMENDMENTS.md`;
+  `D027`–`D034` mirror the environment plan's `PRD.md` §7 (`D1`–`D8`), `D035`–`D036` come from its
+  `AMENDMENTS.md` (A1–A2), and `D037` from A3; `D038`–`D047` mirror the app-icon plan's `PRD.md` §7
+  (`D1`–`D10`). Ids are never renumbered.
 
-`evidence` is `<file>:<line>` **inside** the plan directory named in `source`. After the deletion the plan is not on
-disk; `git show 869b58ac:.plan/01-12-2026/bundled-vs-user-installed-plugins/PRD.md` still holds every line quoted
-here, which is why one commit serves all 26 rows.
+`evidence` is `<file>:<line>` **inside** the plan directory named in the row's `source`. None of the three plans is
+on disk; each row's `commit` is the commit that still holds every line quoted here, so
+`git show <commit>:<source>/<file>` resolves the evidence. One commit serves a whole plan.
 
 ## Register
 
@@ -41,14 +47,37 @@ here, which is why one commit serves all 26 rows.
 | `D024` | `dependency-install-scope` | 2026-12-01 | accepted | the installer runs the host's dependency install once, on the run that creates the profile, and never on an existing one | install on every handover | "因為佈署器每次轉交前都跑，於是「刪掉一個 bundled 成員 → 下一次啟動」變成「被裝回來 → 啟動成功」。" | `AMENDMENTS.md:275` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E7 |
 | `D025` | `third-party-dependencies` | 2026-12-01 | accepted | keep the six third-party bundled members in `dependencies` and rewrite `REQ-F-F1-2` to describe the delivered tree (option B, owner's ruling) | option A: strip the six and let the installer place them — the first-install path must be redone, and pnpm may later prune unreferenced packages | "使它描述交付樹真正的行為，而不是斷言一個交付樹不具備的「任何表面都沒有移除」。" | `AMENDMENTS.md:283` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E5 |
 | `D026` | `disable-granularity` | 2026-12-01 | accepted | disabling means removing the bundle's name from `dsh.profile.bundles` while keeping it in `dependencies`; row-level `disabled` stays with the profile's patch layer | row-level disable | "`T03` 讀了 host 的兩種表達並選了 bundle 層（名字移出 `dsh.profile.bundles`、留在 `dependencies`），因為產品裡的用戶插件就是 bundle。" | `AMENDMENTS.md:98` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E9 |
+| `D027` | `node-version-pin` | 2026-12-02 | accepted | the environment's Node is the repository's build pin, one version for every platform | the newest stable release | "the version the repository already pins for builds, one version for every platform we ship." | `PRD.md:164` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D028` | `environment-in-home` | 2026-12-02 | accepted | the environment lives only inside the product home | a shared cache beside the user's other tools | "inside the product home, so it is removed with the home and read by nothing else." | `PRD.md:165` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D029` | `environment-delivery` | 2026-12-02 | accepted | the environment is fetched at the start that needs it | shipping it inside the repository or the npm package | "fetched at the start that needs it." | `PRD.md:166` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D030` | `provisioning-start-kernel` | 2026-12-02 | accepted | the provisioning start's kernel runs on the machine's Node; every later start on the environment's | the shell fetches a runtime before the handover | "runs on the machine's node, because the environment does not exist yet." | `PRD.md:167` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D031` | `package-manager-provisioned` | 2026-12-02 | accepted | the environment ships its own pnpm, pinned with the Node runtime | the machine's package manager | "the environment's own, pinned with the Node runtime." | `PRD.md:168` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D032` | `broken-environment-refused` | 2026-12-02 | accepted | a broken environment is refused by name, never repaired in place, and the start does not run | re-provisioning it silently | "「不可以」" — the owner, asked whether the app may still open after a failed provisioning | `notes/qa.md:48` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D033` | `environment-load-position` | 2026-12-02 | accepted | the environment bundle loads third, after base and startup check | loading it literally first, or relaxing the check's position | "「算。但會提示是缺了什麼。」" — the owner, asked whether third position counts as "最前面" | `notes/qa.md:54` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D034` | `machine-path-behind` | 2026-12-02 | accepted | the machine's directories stay on PATH behind the environment's | a fully hermetic path | "hiding them would turn F3's named failure into an unnamed one." | `PRD.md:171` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D035` | `layout-literal-check` | 2026-12-02 | accepted · "exactly one" read as one guarded block by the gate | a masked-code check pins the seam and each repeated home-layout literal on its own side | grepping the source for the word | "a check that greps the file for the word would pass on prose." | `AMENDMENTS.md:9` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D036` | `install-entry-check` | 2026-12-02 | accepted | the install step names the entry directory and refuses `environment-broken` before any plan | judging only the record and the recorded node binary | "a start carrying a record that claims configured-ness ran its kernel on the machine's node" | `AMENDMENTS.md:28-29` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E10 |
+| `D037` | `provisioning-on-first-need` | 2026-12-02 | accepted | `ready` is lazy; provisioning starts on first need or at `appReady`, never at mount of a refused start | starting provisioning as a promise at mount | "the same start spent a 56 MB download" | `AMENDMENTS.md:42-44` | `.plan/02-12-2026/isolated-dependency-environment` | `d1f60347` | E11 |
+| `D038` | `app-icon-bundle` | 2026-12-02 | accepted | the mark and its staging are a new own bundle at manifest order 27 in both profiles | keeping the icon as a constant in the verb or the shell | "the manifest is the single authority for membership and order" | `PRD.md:117` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D039` | `app-icon-staging-seam` | 2026-12-02 | accepted | the staging patches the installed Electron template and removes a stale development bundle | patching the generated development bundle in place | "a bundle we remove is recreated, signed and registered by upstream's own code." | `PRD.md:118` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D040` | `app-icon-file-name` | 2026-12-02 | accepted | the template keeps the file name `electron.icns`; only its bytes change | renaming the icon file | "changing the name would change the `Info.plist` and make the launcher recreate the bundle on every run." | `PRD.md:119` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D041` | `app-icon-idempotence` | 2026-12-02 | accepted | staging compares the icon by content hash and writes nothing when the bytes match | copying the icon on every run | "must not pay a copy or a signature." | `PRD.md:120` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D042` | `app-icon-refusal` | 2026-12-02 | accepted | failures are `app-icon-unavailable`, naming step and path, and the launch happens anyway | blocking the launch, or silently using the default | "「開並顯示報錯。」" — the owner, asked what should happen when the icon cannot be placed | `notes/qa.md:18` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D043` | `app-icon-missing-bundle` | 2026-12-02 | accepted | a profile without the bundle produces the same named line, not silence | silence when no bundle supplies the icon | "A missing plugin is visible in the terminal rather than being presented as the product's own icon." | `PRD.md:122` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D044` | `app-icon-artwork` | 2026-12-02 | accepted | the white background stays; the artwork's outer box is 3/4 of the canvas, 1/8 white per side | the raw image edge to edge, or a tight crop without the white border | "「保留白邊。你可以cut一點，讓中間圖大概佔圖片的3/4」" — the owner, on the artwork | `notes/qa.md:24` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D045` | `app-icon-fixed-asset` | 2026-12-02 | accepted | the icon is a fixed asset of the bundle, not fetched and not user-configurable | fetching it or making it a user preference | "The product's own mark is not a user preference; a fetch would import a network dependency into a launch." | `PRD.md:124` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D046` | `app-icon-platform` | 2026-12-02 | accepted | the staging is macOS-only and refuses by name elsewhere | supporting Windows and Linux development icons | "The development application bundle exists only on macOS" | `PRD.md:125` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D047` | `app-icon-scope` | 2026-12-02 | accepted | the packaged app, About panel, in-app brand, favicon and display name stay out of this change | bringing those surfaces into the change | "Each is a different surface with a different owner" | `PRD.md:126` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 
 No two accepted rows share a subject. `D012` is the one superseded row; `D011` is accepted with its counting clause
-replaced.
+replaced. `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or design sentence)
+recorded in their `conflict:` field — they are not superseded rows, and no second row stands for the older claim.
 
 ## Conflicts, and how each was collapsed
 
-Three places in the plan decide the same subject twice. Each kept one row; this section is the trace of what was
-overwritten, because the register cannot show it.
+Five places across the three plans decide the same subject twice. Each kept one row; this section is the trace of
+what was overwritten, because the register cannot show it. The first three were collapsed when the 2026-12-01 plan
+was archived; 4 and 5 were collapsed when the environment plan was archived.
 
 **1 · Which surfaces does the no-control rule cover — two or three?** `D003` keeps the three-surface reading.
 `D003` and §3's invariant name 管理器、已安裝清單、CLI (`PRD.md:272`, `PRD.md:54`); `REQ-F-F1-2`'s quantifier names
@@ -76,6 +105,22 @@ installer hands a created profile's declared third-party dependencies to the hos
 implements no package fetching itself. `A23`'s parenthetical is a stale description, and `D025`'s option-A cost
 estimate rests on it (`AMENDMENTS.md:295`), so that estimate is priced against a premise `A21`/`A22` replaced.
 Recorded, not repaired: the plan is the evidence and this archive does not rewrite it.
+
+**4 · When does provisioning start — at mount or at first need?** `D037` keeps the first-need reading.
+`tasks/T01-environment-bundle.md:54` said the plugin should "provide the service synchronously, start provisioning
+as a promise" at mount; `AMENDMENTS.md:39-53` (A3, dated 2026-12-02) measured that the eager start spent a 56 MB
+download on starts that refused later, kept printing runtime lines after the refusal, and made the bench's last
+diagnostic line a runtime line rather than the refusal — and made `ready` a lazy getter. A3 records the
+supersession itself ("this supersedes that sentence", `AMENDMENTS.md:51-52`), so the newest claim is `D037`. The
+older claim is an unnumbered design sentence, so no register row collapses; it is cited inside `D037`.
+
+**5 · Which files may repeat a home-layout literal?** `D035` keeps the amendment's reading.
+`TASKS.md:32-33` said "No other file names a version or repeats a layout path, except the shell's `runtime/bin`
+prefix"; A1 (`AMENDMENTS.md:12-19`) allows the install step's `runtime/record.json` literal — because the install
+step is spawned before any bundle is loaded — on condition each copy is checkable, and that is what the delivered
+gate does. The dated amendment is the newest text; the older contract sentence has no `D` id, so no row collapses.
+Separately, `D035`'s "exactly one" is read by the delivered gate as one guarded block (the `-x` test and the PATH
+entry it guards); that reading has no amendment behind it and is reported as a note in `D035`, not collapsed here.
 
 ## Decision graph
 
@@ -110,6 +155,27 @@ flowchart LR
   D024["D024 · dependencies install on creation"]
   D025["D025 · the six stay in dependencies"]
   D026["D026 · disable is bundle-level"]
+  D027["D027 · Node is the build pin"]
+  D028["D028 · environment lives in home"]
+  D029["D029 · fetched at the start"]
+  D030["D030 · provisioning start uses machine node"]
+  D031["D031 · ships its own pnpm"]
+  D032["D032 · broken is refused, not repaired"]
+  D033["D033 · loads third"]
+  D034["D034 · machine PATH stays behind"]
+  D035["D035 · masked-code check pins the seam<br/>replaces an unnumbered contract line"]
+  D036["D036 · install judges the path entry"]
+  D037["D037 · provisioned on first need<br/>replaces an unnumbered design line"]
+  D038["D038 · icon is a bundle at order 27"]
+  D039["D039 · patch the template, not the bundle"]
+  D040["D040 · keep the electron.icns name"]
+  D041["D041 · idempotent by content hash"]
+  D042["D042 · a named failure never blocks"]
+  D043["D043 · a missing bundle is named"]
+  D044["D044 · white border, three quarters"]
+  D045["D045 · fixed asset, never fetched"]
+  D046["D046 · staging is macOS only"]
+  D047["D047 · other icon surfaces stay out"]
   D012 -- "superseded by" --> D015
   D008 --> D011
   D003 --> D010
@@ -117,6 +183,11 @@ flowchart LR
   D021 --> D025
   D007 --> D018
   D007 --> D023
+  D013 --> D038
+  D029 --> D037
+  D033 --> D037
+  D039 --> D040
+  D042 --> D043
   classDef dead fill:#f6f8fa,stroke:#8c959f,color:#57606a
   class D012 dead
 ```
@@ -132,6 +203,15 @@ that later gained a second job (`D018`) and a word mapping (`D023`).
 `D013` also replaced `D012`'s counting clause. It is not drawn as a second edge because `D012`'s subject — the
 bridge itself — was withdrawn by `D015`, and a "superseded by" edge to `D013` would claim the whole record.
 
+The 2026-12-02 round: the delivery rule "fetched at the start that needs it" (`D029`) is the sentence `D037` read
+as "first need", and the environment's third position (`D033`) is why an eager mount could provision for a start
+that then refused — so both point at `D037`. The manifest's authority over membership (`D013`) is why the icon
+became a member at an order (`D038`) rather than a constant in the verb. Letting the launcher recreate the bundle
+(`D039`) is why the file must keep the name `electron.icns` (`D040`). The named refusal (`D042`) is why a profile
+without the bundle is named too (`D043`). `D035` and `D037` each carry a collapsed older claim (an unnumbered
+plan sentence) in the register, not a superseded row — so each has one node, and there is no second node for the
+claim it replaced.
+
 ## Era detail
 
 | era | date | one clause | decisions | file |
@@ -145,6 +225,10 @@ bridge itself — was withdrawn by `D015`, and a "superseded by" edge to `D013` 
 | E7 | 2026-12-01 | the install path does its whole job once, and never repairs | D022 D024 | [`eras/07-install-once.md`](eras/07-install-once.md) |
 | E8 | 2026-12-01 | the shell's two jobs and the word mapping | D018 D023 | [`eras/08-shell-two-jobs.md`](eras/08-shell-two-jobs.md) |
 | E9 | 2026-12-01 | "temporarily disabled" is a bundle-layer state | D026 | [`eras/09-disable-granularity.md`](eras/09-disable-granularity.md) |
+| E10 | 2026-12-02 | the product provisions the runtime it runs on | D027 D028 D029 D030 D031 D032 D033 D034 D035 D036 | [`eras/10-the-environment-is-ours.md`](eras/10-the-environment-is-ours.md) |
+| E11 | 2026-12-02 | provisioning moves from mount to first need | D037 | [`eras/11-provisioning-on-first-need.md`](eras/11-provisioning-on-first-need.md) |
+| E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 | [`eras/12-the-mark-rides-the-bundle.md`](eras/12-the-mark-rides-the-bundle.md) |
 
 The full block for each decision — statement, rejected alternative, quoted reason, source and commit — is in its
-era file. `D012` is filed under E3, where its membership was decided.
+era file. `D012` is filed under E3, where its membership was decided; `D027`–`D036` under E10, `D037` under E11,
+and `D038`–`D047` under E12.

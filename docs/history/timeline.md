@@ -1,12 +1,12 @@
 # Timeline
 
-One plan, one date, nine phase changes. Every era below is dated 2026-12-01 — the plan was written, executed,
-reviewed and remediated inside that day, and `AMENDMENTS.md` records each reversal as it happened. The dates are
-the plan's own; nothing here is rounded or guessed.
+Three plans, two dates, twelve phase changes. E1–E9 are the 2026-12-01 plugin-layer plan; E10–E11 are the
+2026-12-02 environment plan; E12 is the 2026-12-02 app-icon plan. Every date below is the plan's own — nothing here
+is rounded or guessed.
 
 ```mermaid
 timeline
-  title Project evolution, as recorded in the plan
+  title Project evolution, as recorded in the plans
   section 2026-12-01 · the plugin layers
     E1 : the two plugin layers become a product rule
        : D003 D004 D005 D006 D007 D008 D010 D011
@@ -26,11 +26,19 @@ timeline
        : D018 D023
     E9 : temporarily disabled is a bundle-layer state
        : D026
+  section 2026-12-02 · the environment and the mark
+    E10 : the product provisions the runtime it runs on
+       : D027 D028 D029 D030 D031 D032 D033 D034 D035 D036
+    E11 : provisioning moves from mount to first need
+       : D037
+    E12 : the product's mark rides a bundled plugin
+       : D038 D039 D040 D041 D042 D043 D044 D045 D046 D047
 ```
 
-There is no era flowchart. All nine eras share one date and none supersedes another — every era took the earlier
-ones as given — so an edge between two era nodes would be an ordering the records do not state. The timeline above
-carries the order; the table below carries what each era changed and which decisions did it.
+There is no era flowchart. E1–E9 share one date; E10–E12 are dated a day later and take the earlier eras as
+given. No record names an earlier era as replaced, so an edge between two era nodes would be an ordering the
+records do not state. The timeline carries the order; the table below carries what each era changed and which
+decisions did it.
 
 ## What each era changed
 
@@ -45,5 +53,9 @@ carries the order; the table below carries what each era changed and which decis
 | E7 | a fresh install installed no packages, so six third-party layers were missing until a manual command; a dropped member's package directory stayed on disk | the run that creates the profile installs the declared dependencies, an existing profile is never repaired, and a dropped member leaves the list, the loading and the disk | `D022` `D024` | [`eras/07-install-once.md`](eras/07-install-once.md) |
 | E8 | the shell only handed the first word to a profile, and the plan said extra words were interpreted by the launch target | the shell syncs the bundled list and then hands over one profile; `desktop` is the only verb and every other word goes to the launcher unchanged | `D018` `D023` | [`eras/08-shell-two-jobs.md`](eras/08-shell-two-jobs.md) |
 | E9 | the PRD left open whether a user plugin is disabled as a whole bundle or as one row | the check removes the bundle's name from `dsh.profile.bundles` and keeps it in `dependencies`; row-level `disabled` belongs to the profile's patch layer | `D026` | [`eras/09-disable-granularity.md`](eras/09-disable-granularity.md) |
+| E10 | the kernel, the build and every child process ran on whatever Node, package manager and machine configuration the user's machine carried | the product provisions a pinned Node and pnpm into its own home, and every start after the provisioning one — the build always — runs on them; a broken environment is refused by name | `D027` `D028` `D029` `D030` `D031` `D032` `D033` `D034` `D035` `D036` | [`eras/10-the-environment-is-ours.md`](eras/10-the-environment-is-ours.md) |
+| E11 | provisioning began as soon as the runtime bundle's row mounted, so a refused start still paid the download and printed runtime lines after its own refusal | provisioning begins on first need — a consumer awaiting `ready`, or the launcher's `appReady` — so a refused start never provisions | `D037` | [`eras/11-provisioning-on-first-need.md`](eras/11-provisioning-on-first-need.md) |
+| E12 | the built desktop application opened with Electron's default icon, and nothing in the product owned the mark | a bundled plugin owns the mark and stages it into the installed Electron template before each launch; the first application after a build carries it, and a staging failure is named without blocking the launch | `D038` `D039` `D040` `D041` `D042` `D043` `D044` `D045` `D046` `D047` | [`eras/12-the-mark-rides-the-bundle.md`](eras/12-the-mark-rides-the-bundle.md) |
 
-The plan is gone from disk; every era file cites lines that resolve at `869b58ac` — the last commit that carried it.
+The plans are gone from disk; every era file cites lines that resolve at a recorded commit — E1–E9 at
+`869b58ac`, E10–E11 at `d1f60347`, E12 at `8981edd9`.
