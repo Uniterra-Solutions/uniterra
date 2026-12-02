@@ -3,7 +3,7 @@
  * Install the two bundled profiles into a Harness home, or bring a home that
  * already has them back in line with `manifests/bundled.json`.
  *
- *   node scripts/install-uniterra.mjs                # $DSH_HOME, default ~/.dsh
+ *   node scripts/install-uniterra.mjs                # $DSH_HOME, default ~/.uniterra
  *   node scripts/install-uniterra.mjs --home DIR     # an explicit Harness home
  *
  * A fresh machine has no profile at all, so the launcher answers
@@ -163,8 +163,8 @@ autoInstallPeers: false
 /** The directory a profile resolves its declared packages from. */
 const modulesDirName = 'node_modules';
 
-/** The default Harness home directory name (`@deepseek-ai/dsh-home-paths`). */
-const homeDirName = '.dsh';
+/** The directory name of the home this product owns; never `.dsh`, which belongs to a dsh the user installed. */
+const homeDirName = '.uniterra';
 
 /** Paths this run created, in creation order, so a failed run removes exactly those. */
 const created = { dirs: [], files: [], links: [] };
@@ -381,9 +381,9 @@ function expandHomePath(path) {
 }
 
 /**
- * The Harness home to install into, resolved exactly as the launcher resolves
- * `$DSH_HOME`: an explicit `--home` wins, then a non-blank `$DSH_HOME`, then
- * `~/.dsh`, with a leading `~` expanded and the result absolute.
+ * The Harness home to install into: an explicit `--home` wins, then a non-blank
+ * `$DSH_HOME` (what `bin/uniterra` exports), then `~/.uniterra` — this product's
+ * own home, never the `~/.dsh` an independent dsh owns; `~` expands, absolute.
  * @param configured - the `--home` value, or `undefined` when the flag was absent.
  * @returns {string} the absolute home directory (which may not exist yet).
  */

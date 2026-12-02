@@ -10,14 +10,19 @@
 # (`uniterra plugin --profile uniterra add <package>` stays plugin management),
 # because the shell does not interpret what it does not own.
 #
-# Before the handover the installer makes the Harness home usable. The installer
-# resolves $DSH_HOME exactly as the launcher does (an explicit value, else
-# ~/.dsh), so the shell holds no view of where a home is or what it already
-# holds. A home that does not exist yet is a first start, not a broken one: the
-# installer seeds the bundled profiles and links the own bundles this tree
-# carries. A home that already has a profile has its bundle list reconciled
-# with manifests/bundled.json — a member the manifest dropped leaves, a
-# user-installed bundle stays. An install that fails refuses the boot.
+# The home is this product's own, never the one a dsh the user installed owns.
+# `dsh` resolves $DSH_HOME first (~/.dsh only when it is unset), so supplying a
+# home here is what keeps every write — the two profiles, their packages,
+# sessions, credentials, the desktop build record — out of `~/.dsh`. An explicit
+# $DSH_HOME still wins, which is how a caller points the product at a scratch
+# home; the installer reads the same value, so the two never disagree.
+#
+# Before the handover the installer makes that home usable. A home that does not
+# exist yet is a first start, not a broken one: the installer seeds the bundled
+# profiles and links the own bundles this tree carries. A home that already has
+# a profile has its bundle list reconciled with manifests/bundled.json — a
+# member the manifest dropped leaves, a user-installed bundle stays. An install
+# that fails refuses the boot.
 #
 # The shell does nothing else: it does not look for a build output, judge build
 # state, or decide compatibility — the booted profile reports those.
@@ -28,6 +33,11 @@
 set -u
 
 profile=uniterra
+
+# The home every write of this run goes into. Exported, so the installer's child
+# and the launcher's boot resolve the same directory this shell named.
+DSH_HOME=${DSH_HOME:-$HOME/.uniterra}
+export DSH_HOME
 
 # The installation root: the directory above this script, with a symlink chain
 # followed so a `bin` link still finds the repository.

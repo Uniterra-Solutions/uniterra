@@ -13,6 +13,12 @@ they live in their own public repositories and are installed from them at first
 start, exactly like the other third-party bundled plugins. The workspace also vendors the
 DeepSeek Harness source the product is developed against.
 
+The product writes into a home of its own: `bin/uniterra` hands the launcher
+`DSH_HOME=${DSH_HOME:-$HOME/.uniterra}`, so nothing it installs or boots touches
+`~/.dsh`, the home an independently installed dsh owns. Both profiles, their
+packages, sessions, credentials and the desktop build record live under
+`~/.uniterra`; an explicit `DSH_HOME` still wins.
+
 ## Layout
 
 | Path | What it is |
@@ -44,6 +50,7 @@ and building it on an older runtime is unsupported upstream.
 pnpm install                 # the workspace and its three packages
 
 pnpm run build:vendored-dsh  # install (frozen lockfile) + build the vendored dsh
+./bin/uniterra                # first start: seeds ~/.uniterra and boots the profile
 ```
 
 The build is the slow step: it installs the vendored tree's dependency graph and

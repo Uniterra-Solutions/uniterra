@@ -5,6 +5,11 @@
 The pnpm workspace root for the Uniterra product. The delivery is three layers,
 one direction (PRD §5):
 
+- **Home** — `bin/uniterra` hands the launcher a home this product owns,
+  `DSH_HOME=${DSH_HOME:-$HOME/.uniterra}`, and nothing it writes or boots reaches
+  `~/.dsh`, the home an independently installed dsh owns. Both profiles, their
+  packages, sessions, credentials and the desktop build record live there; the
+  shell gate refuses a shell that names the other one.
 - **Shell** — `bin/uniterra` hands over a profile name and does nothing else; it
   does not parse application behaviour, know a plugin, or start an application.
 - **Profile** — `profiles/uniterra/` and `profiles/desktop/` are the two entries,
@@ -158,11 +163,11 @@ editing that member; the vendor study is a different map with a different pin an
 
 | File | What it maps | Entry points it owns | Branches |
 | --- | --- | --- | ---: |
-| `bin/AGENTS.md` | The shell: one sync, one handover, and the word mapping | `uniterra`, `uniterra desktop`, `uniterra <other>` | 7 |
+| `bin/AGENTS.md` | The shell: one home, one sync, one handover, and the word mapping | `uniterra`, `uniterra desktop`, `uniterra <other>` | 8 |
 | `packages/uniterra/AGENTS.md` | The `desktop` verb: rebuild-or-launch, and the build record it trusts | the bundle row; `runDesktopVerb`; `judgeBuildState` | 21 |
 | `packages/uniterra-plugin-manager/AGENTS.md` | The surface that carries the two plugin classes apart | the two HTTP routes; the `uniterraPlugins` service; the bundle mount | 35 |
 | `packages/uniterra-startup-check/AGENTS.md` | The judgement that lets a start happen or refuses it by name | the start; `runStartupCheck`; `judgePlugin`; `evaluateRange` | 74 |
-| `scripts/AGENTS.md` | The five executables: generator, installer, vendored build, three gates | six invocations, one per script and mode | 55 |
+| `scripts/AGENTS.md` | The five executables: generator, installer, vendored build, three gates | six invocations, one per script and mode | 56 |
 | `testing/bench/AGENTS.md` | The instrument every flow model samples through | `takeSample`; the `run.mjs` CLI | 47 |
 | `testing/flows/AGENTS.md` | How a run becomes a verdict: pass, fail, untested, or a bench fault | the seven harnesses | 44 |
 
@@ -184,7 +189,8 @@ membership and versions — adding a member edits it and reruns the generator, n
 
 - generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
 - by: `pdd-study` round `1` — seven units, one writer each, every citation re-resolved by the main agent
-- verified: every row's `site` opens and every quoted trigger sits on a line of a file its cell cites (283 rows,
+- re-check: at the home-isolation change (2026-12-02), `bin/AGENTS.md` and `scripts/AGENTS.md` were re-read and one row was added to each (`B08`, `B56`); every `path:line` in their tables was re-mapped from the diff's hunks.
+- verified: every row's `site` opens and every quoted trigger sits on a line of a file its cell cites (285 rows,
   364 quoted fragments, 0 unresolved); every one of the 22 mermaid blocks rendered with mermaid-cli; every row id
   appears in a graph.
 <!-- study:end -->

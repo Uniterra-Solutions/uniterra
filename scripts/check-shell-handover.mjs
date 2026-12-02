@@ -16,6 +16,10 @@
  *     execution path, selecting a profile with `--profile <name>` or
  *     `--profile=<name>`; the name must be one that `profiles/*` actually
  *     carries, literally or through a variable assigned a literal;
+ *   - the home the product owns: one `DSH_HOME=${DSH_HOME:-<dir>}` declaration,
+ *     exported ahead of the sync, whose default is not `~/.dsh`. `dsh` resolves
+ *     `$DSH_HOME` first, so without it every write of a run lands in the home an
+ *     independently installed dsh owns (`home-isolation`);
  *   - shell state, self-location and refusal commands (`set`, `[`, `readlink`,
  *     `cd`, `pwd`, `echo`, `exit`, ...): not a job, so they are tolerated.
  *     `command`/`builtin` are plumbing only when they wrap plumbing: their
@@ -80,6 +84,69 @@ const controlKeywords = new Set([
 const assignmentPattern = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const bareProfilePattern = /^[A-Za-z0-9][A-Za-z0-9@._/-]*$/;
 const profileVariablePattern = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/;
+
+// The home the product owns is part of the rule, not an incidental command.
+// `dsh` resolves `$DSH_HOME` first, so a shell that supplies none installs into
+// and boots from `~/.dsh` — the home an independently installed dsh owns. The
+// shell therefore states one home, exports it so the installer's child and the
+// launcher read the same value, and leaves a caller free to override it.
+const homeVariable = 'DSH_HOME';
+const harnessHomeDirName = '.dsh';
+const homeDefaultPattern = /^\$\{DSH_HOME:-((?:~|\$\{?HOME\}?)(?:\/([^/$]+)))}$/;
+const homeDeclarations = [];
+const homeExports = [];
+
+/**
+ * Judge the shell's home declaration against the rule above.
+ * @param installers - the bundled sync calls, in source order.
+ */
+function judgeHome(installers) {
+  const declaration = homeDeclarations[0];
+  if (declaration === undefined) {
+    violation(
+      0,
+      'home-isolation',
+      'the shell sets no ' + homeVariable + ', so `dsh` would install into and boot from ~/' + harnessHomeDirName +
+        ' — the home an independently installed dsh owns',
+    );
+    return;
+  }
+  const match = homeDefaultPattern.exec(declaration.value);
+  if (match === null) {
+    violation(
+      declaration.line,
+      'home-isolation',
+      '`' + declaration.text + '` is not `${' + homeVariable + ':-<dir>}`, so a caller could not point the product at another home',
+    );
+  } else if (match[2] === harnessHomeDirName) {
+    violation(
+      declaration.line,
+      'home-isolation',
+      '`' + declaration.text + '` names ~/' + harnessHomeDirName + ' — the home an independently installed dsh owns',
+    );
+  }
+  for (const extra of homeDeclarations.slice(1)) {
+    violation(
+      extra.line,
+      'home-isolation',
+      '`' + extra.text + '` is a second ' + homeVariable + ' declaration; the shell states its home once',
+    );
+  }
+  if (homeExports.length === 0) {
+    violation(
+      declaration.line,
+      'home-isolation',
+      '`' + declaration.text + '` is never exported, so the installer and the launcher would keep the default home',
+    );
+  } else if (installers.length > 0 && homeExports[0].line > installers[0].line) {
+    violation(
+      homeExports[0].line,
+      'home-isolation',
+      '`' + homeExports[0].text + '` is exported after the bundled sync on line ' + installers[0].line +
+        ', so the installer would resolve the home on its own',
+    );
+  }
+}
 
 const commands = [];
 const violations = [];
@@ -155,9 +222,10 @@ function isAssignment(value) {
   return assignmentPattern.test(value);
 }
 
-function recordAssignment(value) {
+function recordAssignment(value, line) {
   const match = assignmentPattern.exec(value);
   if (match === null) return;
+  if (match[1] === homeVariable) homeDeclarations.push({ value: match[2], text: value, line });
   if (bareProfilePattern.test(match[2])) profileNames.set(match[1], match[2]);
 }
 
@@ -576,7 +644,7 @@ function classify(words, line) {
       }
     }
     if (isAssignment(head)) {
-      recordAssignment(head);
+      recordAssignment(head, line);
       rest = rest.slice(1);
       continue;
     }
@@ -657,6 +725,11 @@ function classify(words, line) {
       '`' + text + '` starts the application itself; the shell hands over to the launcher instead',
     );
     return;
+  }
+  if (programName === 'export') {
+    for (const word of argv.slice(index + 1)) {
+      if (word.value.split('=')[0] === homeVariable) homeExports.push({ text, line });
+    }
   }
   if (plumbingCommands.has(program.value)) {
     recordPlumbing(line, text);
@@ -873,6 +946,7 @@ function main() {
       );
     }
   }
+  judgeHome(installers);
 
   if (violations.length > 0) {
     for (const entry of violations) {
@@ -886,6 +960,9 @@ function main() {
   console.log('[shell-handover] read ' + displayPath + ' (' + physicalCount + ' physical lines)');
   for (const installer of installers) {
     console.log('[shell-handover]   line ' + String(installer.line).padEnd(4) + ' bundled sync  ' + installer.text);
+  }
+  for (const declaration of homeDeclarations) {
+    console.log('[shell-handover]   line ' + String(declaration.line).padEnd(4) + ' home          ' + declaration.text);
   }
   for (const handover of handovers) {
     console.log('[shell-handover]   line ' + String(handover.line).padEnd(4) + ' handover      ' + handover.text);

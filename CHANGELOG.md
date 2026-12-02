@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The product keeps its own Harness home.** `bin/uniterra` now hands the launcher
+  `DSH_HOME=${DSH_HOME:-$HOME/.uniterra}` and exports it, and `scripts/install-uniterra.mjs` defaults to the same
+  directory. 0.19.0 defaulted to `~/.dsh`, the home an independently installed dsh owns, so on a machine that
+  already had dsh the installer would seed `~/.dsh/profiles/{uniterra,desktop}`, link our bundles there, run
+  `pnpm install` there, and hand the Electron application a `desktop` profile carrying our startup check and
+  plugin manager — the user's own desktop profile, judged and extended by our product. Measured on a copy of one
+  such profile: `--sync` added seven of our members to `dsh.profile.bundles`, rewrote two `link:` specs to our
+  `github:` pins, and appended a `uniterra` bookkeeping field.
+  Everything now lives under `~/.uniterra`: both profiles, their packages, sessions, credentials and the desktop
+  build record. `~/.dsh` is never read or written. An explicit `$DSH_HOME` still wins, which is how the bench and
+  a caller point the product at a scratch home, and `scripts/check-shell-handover.mjs` refuses a shell that
+  declares no home, declares `~/.dsh`, drops the export, or exports it after the sync.
+  **Upgrading from 0.19.0:** if that release already ran on your machine, it may have written
+  `~/.dsh/profiles/{uniterra,desktop}`. `~/.dsh/profiles/desktop` is your own dsh desktop profile — check its
+  `dsh.profile.bundles` for `uniterra-startup-check`, `uniterra-plugin-manager`, `dshmarket`, `ds-bot`,
+  `dsh-context`, `dsh-pet`, or `@xmanrui/dsh-im` and remove them, and restore any `link:` dependency the sync
+  replaced with a `github:` pin. `~/.dsh/profiles/uniterra` was ours and can be deleted. This tree's own
+  `~/.dsh` was verified untouched: the three profile manifests still carry their pre-0.19.0 checksums and no
+  `profiles/uniterra` appeared.
+
 ## [0.19.0] — 2026-12-02
 
 The product is rebuilt, under the same npm name. The previous layout — an Electron desktop shell, a
