@@ -76,6 +76,19 @@ it only decides what the reader should expect inside it.
 | E11 | 2026-12-02 | provisioning moves from mount to first need | D037 |
 | E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 |
 
+## Archive rounds
+
+A batch is the unit one reader summarised, so a batch boundary never separates a decision from its reversal.
+
+| round | date | plans | batch | records |
+| --- | --- | --- | --- | --- |
+| 1 | 2026-12-01 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files) | one plan, one batch | D001–D026, E1–E9 |
+| 2 | 2026-12-02 | `.plan/02-12-2026/isolated-dependency-environment` (13 files) and `.plan/02-12-2026/app-icon-plugin` (6 files) | one batch — the two plans are the same day and neither supersedes the other, so one reader covered both, environment first | D027–D047, E10–E12 |
+
+Round 2's plans were untracked in the working tree; they were committed (`d1f60347`, `8981edd9`) before this
+archive ran, which is what makes their deletion recoverable. The changes they describe were not committed then,
+so the plans are the only committed record of them.
+
 ## What the plans left open, carried forward
 
 The plans were executed and closed, but they never answered these, and the archive must not read as if they had.
