@@ -5,17 +5,100 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.19.0] — 2026-12-02
+
+The product is rebuilt, under the same npm name. The previous layout — an Electron desktop shell, a
+`setup`/`update` installer CLI, a provider, a bundled skill package and an updater — is gone. What ships now is
+three layers in one direction (PRD §5): `bin/uniterra` hands a profile name over and does nothing else,
+`profiles/uniterra` and `profiles/desktop` are ordered bundle lists generated from one manifest, and the three
+bundles under `packages/` sit on the same layer as the third-party bundled ones, with no privileged channel.
+`0.18.1` was the previous layout's last release; this is the new one's first, and the version line continues on the
+same npm page.
 
 ### Added
 
-- **The release workflow is back, and it is only a release** (`.github/workflows/release.yml`). It was deleted with the previous layout (`1b1217ca`); it returns publishing `packages/uniterra` to npm as `@uniterra-solutions/uniterra` and creating the GitHub Release for the tag with generated notes. npm is authenticated by trusted publishing — the runner's OIDC token is exchanged for a short-lived credential, so no token is stored in the repository, which is why the job carries `id-token: write`. Two guards remain, both about the registry rather than about correctness: the package's declared version must equal the tag's (npm cannot replace a published version), and a version already on the registry is skipped. The gate that used to run before publishing — the CI matrix, the clean-container installer replay and the `windows-latest` install verification — is removed, so nothing has to pass before a tag reaches users; `README.md` names the harnesses and the three checks to run by hand, and the workflow's own header says the same.
+- **The shell** (`bin/uniterra`). It is the whole terminal entry and it does two things: it runs
+  `scripts/install-uniterra.mjs`, and when that succeeded it `exec`s `dsh --profile <name>` with the caller's words.
+  It interprets exactly one word — `desktop`, which selects the profile carrying the desktop verb — and gives every
+  other word to the launcher untouched. `scripts/check-shell-handover.mjs` enforces both the two-job count and the
+  sync-then-handover order, so a third working command fails a gate rather than a review.
+- **One manifest, two generated profiles** (`manifests/bundled.json`, `scripts/build-bundled.mjs`). The manifest is
+  the single authority: 13 members — 2 carried by the installation (`@deepseek-ai/dsh-base` and the web surface), 3
+  ours, 8 third-party. The generator refuses a member the manifest does not describe, pins an own member at the
+  version its package declares (`0.0.0-workspace` is a named not-built state, never a version), and writes the
+  bundle list, the dependency table and the `uniterra.ownVersions` record. Only third-party members become
+  dependencies — that is exactly what the market's Installed tab offers to remove — so a member published nowhere
+  carries a pinned `spec` instead of a bare version: `pdd-software-development` at `d780ca57` and
+  `tidy-up-your-thoughts` at `945e3eaf`, installed from their own public repositories at first start.
+- **The installer** (`scripts/install-uniterra.mjs`). It seeds a Harness home on a first start and reconciles it on
+  every later one: an own bundle is linked from `packages/<name>`, a member the manifest dropped leaves, a bundle
+  the user installed stays. The shell refuses the boot when it fails rather than starting a profile it could not
+  make usable.
+- **Three bundles** (`packages/uniterra`, `packages/uniterra-plugin-manager`, `packages/uniterra-startup-check`):
+  the `desktop` verb (build the vendored desktop when the build is missing, launch it, pass its exit code back), the
+  manager page that presents the bundled and user-installed classes apart and gives a bundled plugin no remove or
+  switch-off control, and the admission gate that refuses a start by name or quietly disables a plugin whose
+  declared requirements nothing on disk meets.
+- **The seven flow models and the shared bench** (`testing/`). `F1`–`F7` carry the decision tables, the `k`-audit
+  arrays and the untested lists; `testing/bench/` builds one machine per sample under a temporary home, boots the
+  real launcher against it, reads back what the boot left, and throws a named fault when it cannot. A model is
+  verified by running its harness, not by reading it.
+- **The product's study** (`bin/`, `packages/*/`, `scripts/`, `testing/*/`): seven `AGENTS.md` files, 283 cited
+  branch rows, one writer per unit, every `site` re-resolved mechanically and every mermaid block rendered.
+- **The vendored Harness and its study** (`vendor/dsh-harness`): the complete upstream monorepo at
+  `dsh-v0.2.2-rc.5`, with `VENDOR.md` recording the pin, the divergences and the audit command; each of its 391
+  workspace members carries a cited `AGENTS.md` (6,261 branch rows), indexed at `docs/study-index.md`.
+- **The project's history** (`docs/history/`). The previous day's plan is gone from disk and its reasoning is not:
+  26 decisions (`D001`–`D026`), a timeline, and one file per era, each with the alternatives it rejected.
+- **The release workflow** (`.github/workflows/release.yml`). It was deleted with the previous layout
+  (`1b1217ca`); it returns publishing `packages/uniterra` to npm as `@uniterra-solutions/uniterra` and creating the
+  GitHub Release for the tag with generated notes. npm is authenticated by trusted publishing — the runner's OIDC
+  token is exchanged for a short-lived credential, so no token is stored in the repository, which is why the job
+  carries `id-token: write`. Two guards remain, both about the registry rather than about correctness: the
+  package's declared version must equal the tag's (npm cannot replace a published version), and a version already
+  on the registry is skipped. The gate that used to run first — the CI matrix, the clean-container installer replay
+  and the `windows-latest` install verification — is removed on request, so nothing has to pass before a tag
+  reaches users; `README.md` names the harnesses and the three checks to run by hand, and the workflow's own header
+  says the same.
 
 ### Changed
 
-- **The `desktop` verb's bundle publishes under the previous line's name** — `@uniterra-solutions/uniterra`, at `0.19.0`, continuing the `0.18.1` the old CLI left on npm. The directory stays `packages/uniterra` and the package declares that scoped name; `manifests/bundled.json` follows (`bundle`, `version`) with the generated profile, its `uniterra.ownVersions` record and the version pin behind it. No directory had to move, because nothing in the tree spells a path from a package name any more: the generator (`treePackages`) and the installer (`ownPackageDirs`) already resolved an own member by the name its `package.json` declares, and the bench's `ownPackageDir` — which spelled `packages/<bundle>` from the name — now does the same. That was a latent bug for any scoped package, not only this one. The plugin's `name` export and the loader row's `id` stay the short `uniterra` (the manager classes a bundled row by `member.bundle`, not by the plugin's name), so the diagnostics prefix stays `uniterra: …`; the row's `name` became the scoped package, because the loader resolves it as a module specifier from the profile directory and a short name there fails to import — the start then proceeds with one entry unactivated, which is how it hid from the models that never assert the verb. The other two bundles stay at `0.0.0` because they are not published.
-- **Upgrading needs the old global CLI gone, and the check says so.** Reusing the name put the bundle in the same resolution slot as the `0.18.1` CLI that the previous product installed globally: a profile bundle is resolved from the installation's require paths first and the profile's second (`vendor/dsh-harness/packages/boot/app-boot/src/profile.ts:654`), and `packages/uniterra-startup-check/src/packages.js` mirrors that order. On a machine that still carries `@uniterra-solutions/uniterra@0.18.1` next to the dsh installation, the start is refused with `bundled member "cli" (@uniterra-solutions/uniterra) at <path> declares no dsh.bundle.patch`, naming the stale copy — the fix is to remove or upgrade that global install, and `npm i -g @uniterra-solutions/uniterra@0.19.0` replaces it with the bundle itself. Verified on this machine: with `0.18.1` present F1 stopped at that refusal on its first boot; after `npm rm -g @uniterra-solutions/uniterra` all seven models pass.
-- **The two skill sets are no longer packages in this tree.** `packages/uniterra-skill-pdd-software-development` and `packages/uniterra-skill-tidy-up-your-thoughts` are deleted; both skill sets are bundled members carried by their own public repositories (`Uniterra-Solutions/pdd-software-development` at `d780ca57`, `Uniterra-Solutions/tidy-up-your-thoughts` at `945e3eaf`) and installed from them at first start, like the other third-party bundled members. `manifests/bundled.json` gains a member field `spec`: the install spec of a third-party member that is published nowhere, pinned to the full commit that carries its `version`. The dependency a generated profile writes for such a member is the spec, not the bare version.
+- **The `desktop` verb's bundle publishes under the previous line's name** — `@uniterra-solutions/uniterra`, at
+  `0.19.0`. The directory stays `packages/uniterra` and the package declares that scoped name; the manifest follows
+  (`bundle`, `version`) with the generated profile, its `uniterra.ownVersions` record and the version pin behind it.
+  No directory had to move, because nothing in the tree spells a path from a package name any more: the generator
+  (`treePackages`) and the installer (`ownPackageDirs`) already resolved an own member by the name its
+  `package.json` declares, and the bench's `ownPackageDir` — which spelled `packages/<bundle>` from the name — now
+  does the same. That was a latent bug for any scoped package, not only this one. The plugin's `name` export and
+  the loader row's `id` stay the short `uniterra`, so the diagnostics prefix stays `uniterra: …`; the row's `name`
+  is the scoped package, because the loader resolves it as a module specifier from the profile directory and a
+  short name there fails to import — the start then proceeds with one entry unactivated, which is how it hid from
+  the models that never assert the verb. The other two bundles stay at `0.0.0` because they are not published.
+- **Upgrading needs the old global CLI gone, and the check says so.** Reusing the name put the bundle in the same
+  resolution slot as the `0.18.1` CLI the previous layout installed globally: a profile bundle is resolved from the
+  installation's require paths first and the profile's second
+  (`vendor/dsh-harness/packages/boot/app-boot/src/profile.ts:654`), and
+  `packages/uniterra-startup-check/src/packages.js` mirrors that order. On a machine that still carries
+  `@uniterra-solutions/uniterra@0.18.1` next to the dsh installation, the start is refused with
+  `bundled member "cli" (@uniterra-solutions/uniterra) at <path> declares no dsh.bundle.patch`, naming the stale
+  copy — remove or upgrade that global install, and `npm i -g @uniterra-solutions/uniterra@0.19.0` replaces it with
+  the bundle itself.
+- **The two skill sets are no longer packages in this tree.** The PDD skill set and the tidy-up-your-thoughts set
+  are bundled members carried by their own public repositories and installed from them at first start, like the
+  other third-party bundled members. `manifests/bundled.json` gains a member field `spec`: the install spec of a
+  third-party member that is published nowhere, pinned to the full commit that carries its `version`. The
+  dependency a generated profile writes for such a member is the spec, not the bare version.
+
+### Removed
+
+- **The previous layout's packages** — `packages/uniterra-desktop` (the Electron shell), `packages/uniterra-cli`
+  (the `setup`/`update` installer), `packages/uniterra-provider`, `packages/uniterra-skills` and
+  `packages/uniterra-updater`, together with the tree that carried them (`1b1217ca`). The desktop application did
+  not leave the product: it is the vendored Harness's, and the `desktop` verb builds and launches that one.
+- **The rest of the previous layout's furniture**: `.plan/` (archived into `docs/history/`), `patches/`,
+  `scripts/verify-cli-container/`, `scripts/verify-windows-install/`, the ESLint/Prettier/TypeScript toolchain, the
+  husky hook and the `vendor/dsh-plugins/` tree. There is no `pnpm test` and no `pnpm lint`; a change is verified by
+  running the flow models and the three checks.
 
 ## [0.18.1] — 2026-09-13
 
