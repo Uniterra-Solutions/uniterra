@@ -4,7 +4,11 @@
 ## Scope
 
 Seven verification models and the harnesses that execute them. `F1.md` … `F7.md` are the decision
-tables transcribed from PRD §3/§4 for flows F1–F7; each harness file carries the same tables as
+tables transcribed for flows F1–F7 — the transcription of record, with the plans that stated the
+requirements archived and named with their recovery commits in `docs/history/index.md`, and the
+requirement text of the environment and app-icon increments in
+`docs/history/eras/10-the-environment-is-ours.md` and
+`docs/history/eras/12-the-mark-rides-the-bundle.md`; each harness file carries the same tables as
 data (`terms`, `decisions`, class lists, `untestedCells`) and does exactly two things: it generates,
 under `testing/generated/`, one `ptest` and one `ntest` array per flow from that data, and it takes one sample per
 machine class through `testing/bench` (`takeSample`) and judges every generated row against the
@@ -24,8 +28,8 @@ named untested list instead of being counted green. The product branches a model
 | F2 harness | `node testing/flows/F2.harness.mjs` (no flags; see notes) | `testing/flows/F2.harness.mjs:849` |
 | F3 harness | `node testing/flows/F3.harness.mjs [--generate-only]` | `testing/flows/F3.harness.mjs:1227` |
 | F4 harness | `node testing/flows/F4.harness.mjs [--generate-only]` | `testing/flows/F4.harness.mjs:1249` |
-| F5 harness | `node testing/flows/F5.harness.mjs [--generate-only]` | `testing/flows/F5.harness.mjs:1158` |
-| F6 harness | `node testing/flows/F6.harness.mjs [--generate-only]` | `testing/flows/F6.harness.mjs:1843` |
+| F5 harness | `node testing/flows/F5.harness.mjs [--generate-only]` | `testing/flows/F5.harness.mjs:1164` |
+| F6 harness | `node testing/flows/F6.harness.mjs [--generate-only]` | `testing/flows/F6.harness.mjs:2561` |
 | F7 harness | `node testing/flows/F7.harness.mjs [--generate-only]` | `testing/flows/F7.harness.mjs:1320` |
 | exported `run(options)` | `import { run } from './F1.harness.mjs'; await run({ generateOnly: true })` | `testing/flows/F1.harness.mjs:1066` |
 | exported `generateArrays()` | `import { generateArrays } from './F1.harness.mjs'` | `testing/flows/F1.harness.mjs:718` |
@@ -34,7 +38,7 @@ Six harnesses guard their CLI on the entry-point check (`process.argv[1]` equals
 importing them is inert. **F2 is the exception**: its module calls `process.exitCode = await main()`
 at top level (`testing/flows/F2.harness.mjs:849`), has no `--generate-only` and reads no `argv`, so
 importing it starts the flow and the flag is silently ignored. `run()` and `generateArrays()` are
-exported by F1, F3, F4, F5, F6 and F7 (`F3:1071`, `F4:1114`, `F5:1051`, `F6:1682`, `F7:1168`);
+exported by F1, F3, F4, F5, F6 and F7 (`F3:1071`, `F4:1114`, `F5:1057`, `F6:2356`, `F7:1168`);
 F2 exports only `budget` and `classPartition` and keeps `buildArrays` private (`F2:439`).
 
 ## Branches
@@ -46,10 +50,10 @@ each flow's model file and are not repeated here.
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `B01` | F1 · generate only | both arrays are written, the summary carries `generatedOnly: true`, no machine is sampled, exit 0 | `if (options.generateOnly === true)` | `testing/flows/F1.harness.mjs:1114` | `node testing/flows/F1.harness.mjs --generate-only` | six harnesses have this flag (`F3:1116`, `F4:1160`, `F5:1102`, `F6:1741`, `F7:1215`); F2 has neither the flag nor an entry-point guard |
-| `B02` | F1 · `k` out of the model's range | throw before any array exists; the process ends with a harness error, no sample, no `generated/` write | `if (k < 2) throw new Error('F1 models a conjunction of two terms, so the covering array cannot be weaker than k = 2');` | `testing/flows/F1.harness.mjs:53` | `k = 4` on F1's three dimensions | the upper bound is F1-only; F4/F6/F7 keep the lower bound alone (`F4:57`, `F6:85`, `F7:71`) |
+| `B01` | F1 · generate only | both arrays are written, the summary carries `generatedOnly: true`, no machine is sampled, exit 0 | `if (options.generateOnly === true)` | `testing/flows/F1.harness.mjs:1114` | `node testing/flows/F1.harness.mjs --generate-only` | six harnesses have this flag (`F3:1116`, `F4:1160`, `F5:1108`, `F6:2417`, `F7:1215`); F2 has neither the flag nor an entry-point guard |
+| `B02` | F1 · `k` out of the model's range | throw before any array exists; the process ends with a harness error, no sample, no `generated/` write | `if (k < 2) throw new Error('F1 models a conjunction of two terms, so the covering array cannot be weaker than k = 2');` | `testing/flows/F1.harness.mjs:53` | `k = 4` on F1's three dimensions | the upper bound is F1-only; F4/F6/F7 keep the lower bound alone (`F4:57`, `F6:130`, `F7:71`) |
 | `B03` | F1 · covering array misses a required tuple | throw naming the uncovered tuple(s); the run never reaches `takeSample` | `if (missing.length > 0)` | `testing/flows/F1.harness.mjs:664` | a greedy array that stops before covering every `k`-tuple | the check runs after the build (`F1:662`), so the claim in the JSON header `verified: true` is computed, not asserted |
-| `B04` | F1 · fully positive cell kept out of NTEST | the cell appears in `excludedByConstraint`, not in `F1.ntest.json`; PTEST still carries it | `return set !== 'complete' \|\| selection !== 'all-selected' \|\| decisionOf(machine, operation).expect.kind === 'refuse';` | `testing/flows/F1.harness.mjs:577` | `complete/all-selected × start` (`D1`) | the same negation constraint is F5's `isNegativeRow` (`F5:856`), F6's `isFullyPositive` (`F6:974`) and F7's `isNegative` (`F7:523`) |
+| `B04` | F1 · fully positive cell kept out of NTEST | the cell appears in `excludedByConstraint`, not in `F1.ntest.json`; PTEST still carries it | `return set !== 'complete' \|\| selection !== 'all-selected' \|\| decisionOf(machine, operation).expect.kind === 'refuse';` | `testing/flows/F1.harness.mjs:577` | `complete/all-selected × start` (`D1`) | the same negation constraint is F5's `isNegativeRow` (`F5:862`), F6's `isFullyPositive` (`F6:1334`) and F7's `isNegative` (`F7:523`) |
 | `B05` | F1 · row's terms checked against the sample | the row fails and names the term when an asserted term is not observed, or a negated term is observed | `if (!termObserved(termId, { boot, sample, operation: row.operation, machine: row.machine }))` | `testing/flows/F1.harness.mjs:899` | any `D13` PTEST row whose refusal does not name `(@uniterra-solutions/uniterra)` | negated loop at `F1:904`; the partition guard that makes `held`/`negated` exhaustive is `F1:892` (see Invariants) |
 | `B06` | F1 · `apply` expectation judged | pass only if the boot reached `started`, the bundled class equals the manifest's set, every row is `enabled`, every pin holds, the user and disabled classes are empty, and no row carries `controls` | `if (decision.expect.kind === 'apply')` | `testing/flows/F1.harness.mjs:921` | `D1` `complete/all-selected × start` | the record and the view model are both read for `bundled-row-carries-no-control` (`F1:846`–`858`) |
 | `B07` | F1 · `refuse` expectation judged | pass only if the outcome is `failed`, no manager record was left, every `expect.includes` marker is in the message and every `expect.excludes` marker is not | `const markers = refusalMarkers(decision);` | `testing/flows/F1.harness.mjs:947` | `D5` `member-absent/all-selected × start` | excludes loop at `F1:954`; F3/F4/F6 keep the same two-sided shape at their own sites |
@@ -60,8 +64,8 @@ each flow's model file and are not repeated here.
 | `B12` | F2 · bundled member not selected | expected as a named refusal (`kind: 'refused'`), not as a market cell | `if (cell.selection === 'unselected')` | `testing/flows/F2.harness.mjs:316` | `M4` `in-box-bundled × unselected` | every expectation is computed from the cell by `expectedMarket` / `expectedSurvival` / `expectedDurability` (`F2:295`, `351`, `382`), never written per row |
 | `B13` | F2 · arrays or samples differ from the budget | the mismatch is printed and the run exits 2 before any sample | `if (arrays.ptest.length !== budget.ptestRows \|\| arrays.ntest.length !== budget.ntestRows)` | `testing/flows/F2.harness.mjs:788` | a term added without raising `ptestRows` | the distinct-sample count is checked the same way (`F2:796`); F4 refuses an unequal machine count at `F4:1170` |
 | `B14` | F2 · flow budget used up between rows | exit 2, "no result is claimed"; rows already judged are not reported as a pass | `if (Date.now() - startedAt > budget.flowBudgetMs)` | `testing/flows/F2.harness.mjs:818` | `flowBudgetMs: 900000` exhausted before a row | the clock is read before each row's sample, not between boots |
-| `B15` | F2 · `takeSample` throws a bench fault | the fault's `code`, `message` and `detail` are printed and the run exits 2 | `if (error instanceof BenchFault)` | `testing/flows/F2.harness.mjs:826` | `impossible-placement` on a member the installation carries | F1/F3/F4/F5/F6/F7 print the same JSON and exit 1 (`F1:1240`, `F3:1234`, `F4:1297`, `F5:1194`, `F6:1888`, `F7:1356`); F2 alone uses 2 |
-| `B16` | F2 · untested rows only | exit 0 although rows are untested | `return failed === 0 ? 0 : 1;` | `testing/flows/F2.harness.mjs:846` | F2's 16-row model with `M1`/`M8` untested | F3–F7 share this shape (`F3:1192`, `F4:1237`, `F5:1146`, `F6:1814`, `F7:1308`); the untested count is printed, not acted on |
+| `B15` | F2 · `takeSample` throws a bench fault | the fault's `code`, `message` and `detail` are printed and the run exits 2 | `if (error instanceof BenchFault)` | `testing/flows/F2.harness.mjs:826` | `impossible-placement` on a member the installation carries | F1/F3/F4/F5/F6/F7 print the same JSON and exit 1 (`F1:1240`, `F3:1234`, `F4:1297`, `F5:1200`, `F6:2619`, `F7:1356`); F2 alone uses 2 |
+| `B16` | F2 · untested rows only | exit 0 although rows are untested | `return failed === 0 ? 0 : 1;` | `testing/flows/F2.harness.mjs:846` | F2's 16-row model with `M1`/`M8` untested | F3–F7 share this shape (`F3:1192`, `F4:1237`, `F5:1152`, `F6:2532`, `F7:1308`); the untested count is printed, not acted on |
 | `B17` | F3 · NTEST cell excluded by the negation constraint | the cell is recorded in `excludedByConstraint` with its reason and is not generated | `if (candidate.shape === 'flipped-requirements' && candidate.plugin === 'compatible')` | `testing/flows/F3.harness.mjs:508` | `flipped-requirements × compatible` (impossible by the shape's definition) | second exclusion at `F3:511` (the fully positive cell belongs to PTEST); F3's `k = 3` array is the full product minus these (`F3:1090`) |
 | `B18` | F3 · sample ceiling reached mid-run | the remaining machines are skipped, their rows become `untested`, and the exit stays 0 because only `fail` rows count | `if (samples.size >= budget.maxSamples)` | `testing/flows/F3.harness.mjs:1129` | `maxSamples: 30` with more machines than that | exit at `F3:1192`; the skip reason reaches the row and `unsampledMachines` (`F3:1147`) |
 | `B19` | F3 · sample lacks a boot the model names | the row fails with "no boot A/B/C" instead of being recorded untested | `if (bootA === undefined)` | `testing/flows/F3.harness.mjs:904` | a sample that stopped before the update boot | boot B at `F3:931`, boot C at `F3:951`; a missing boot is a broken sample, not a missing instrument |
@@ -75,16 +79,16 @@ each flow's model file and are not repeated here.
 | `B27` | F4 · sample ceiling reached | the remaining machines are skipped, their rows become `untested`, exit stays 0 | `if (samples.size >= budget.maxSamples)` | `testing/flows/F4.harness.mjs:994` | `maxSamples: 11` with more machines | exit `F4:1237`; `budget.modelMachines` guards the model side instead (`F4:1170`) |
 | `B28` | F4 · witness for an untested cell | the machine is taken and reported `sampled-not-judged`; its reading is a quotation, never a pass | `status: 'sampled-not-judged'` | `testing/flows/F4.harness.mjs:1090` | the `judge-absent` witness behind `U2` | register `F4:572`, taker `F4:1079`; witnesses are counted against `budget.witnessSamples` (`F4:1173`) |
 | `B29` | F4 · refused boot's whole surface | pass only if `outcome` is `failed`, `ready` is `false`, the exit is non-zero, no record was left, and the profile manifest is unchanged | `if (boot.outcome !== 'failed')` | `testing/flows/F4.harness.mjs:946` | `D5` no-checkout refusal | `ready` at `F4:947`, exit at `F4:948`, record at `F4:949`, manifest at `F4:950`, `includes`/`includesAny`/`excludes` at `F4:954`–`968` |
-| `B30` | F5 · class list is not the factor product | throw; `k` is a claim about the class list, not a label | `if (missing.length > 0 \|\| duplicates.length > 0 \|\| undeclared.length > 0)` | `testing/flows/F5.harness.mjs:880` | a `word` class added without its invocation class | `k` is derived, `Object.keys(factors).length` (`F5:69`), so it moves with the factors |
-| `B31` | F5 · declared expectation differs from what the checks judge | throw before the row is generated | `if (judged !== decision.expect.kind)` | `testing/flows/F5.harness.mjs:918` | a decision declaring `verb` while its terms run `started` | also every term held by exactly one decision (`F5:907`) and its `cell` must be that decision's machine (`F5:911`) |
-| `B32` | F5 · launcher-answer row in NTEST | excluded: the shell passed the word and the launcher answered it, which is a fully positive pass-through | `return decision.expect.kind === 'verb' \|\| machineCarriesDeviation;` | `testing/flows/F5.harness.mjs:856` | `shell/--version` launcher row | the exclusion is recorded in `excludedByConstraint` (`F5:935`) |
-| `B33` | F5 · row judged on the wrong launch layer | fail: a `profile` row must have been launched as `profile`, a `shell` row as `shell` | `result.launch === 'profile'` | `testing/flows/F5.harness.mjs:571` | a shell-mapped row judged on a direct-profile sample | the `shell` rows assert the mirror at `F5:619`, `643`, `662` |
-| `B34` | F5 · which profile a shell sample booted | proven from the check's record (TUI member and CLI present, web-app absent), because the sample's `profile` is the description, not an observation | `manager !== undefined && manager.kind === 'record'` | `testing/flows/F5.harness.mjs:541` | a bare-shell sample that mounted some other profile | member assertions at `F5:546`–`552` |
-| `B35` | F6 · sample ceiling not above the model's machines | throw at import; a growing model cannot become silently untested cells with a green exit | `if (budget.maxSamples <= budget.modelMachines)` | `testing/flows/F6.harness.mjs:114` | `maxSamples: 10` with `modelMachines: 10` | rationale at `F6:112`; F6 also refuses an unequal machine count at run time (`F6:1170`) |
-| `B36` | F6 · branches no machine can take | every run prints `U6`–`U13` with the seam that owns each, so a green run is not read as covering them | `for (const branch of summary.untestedBranches)` | `testing/flows/F6.harness.mjs:1877` | the real Electron build, the real `pnpm run start:desktop`, the window | declaration `F6:742`; this list is what `F6.md` §7.2 relies on |
-| `B37` | F6 · structural claim about the desktop profile | judged without a machine: an unreadable file or a list that differs from the manifest (including order) is a `fail` row | `export function judgeStructural()` | `testing/flows/F6.harness.mjs:1501` | `profiles/desktop/package.json` whose `dsh.profile.bundles` differs from the manifest's `desktop` list | read failure at `F6:1510`–`1527`; claims `S1`/`S2` at `F6:798`; in `failingRows` (`F6:1809`) |
-| `B38` | F6 · refusal message markers | the expected markers are derived from the machine's build ending, and the other branches' markers are `excludes` | `function refusalIncludes(decision, sample)` | `testing/flows/F6.harness.mjs:1126` | `D3` expects `(exit 1)`, `D4` expects `(signal SIGKILL)`, `D6` expects `exited 0` | `refusalExcludes` at `F6:1144`; applied at `F6:1210`–`1215` |
-| `B39` | F6 · cell status aggregated over its machines | `fail` if any machine fails, else `untested` if any is untested, else `pass` | `status: failed.length > 0 ? 'fail' : untested.length > 0 ? 'untested' : 'pass'` | `testing/flows/F6.harness.mjs:1787` | `D2` walked by four not-built answers | per-machine verdicts at `F6:1650`; the cell carries each machine's readings |
+| `B30` | F5 · class list is not the factor product | throw; `k` is a claim about the class list, not a label | `if (missing.length > 0 \|\| duplicates.length > 0 \|\| undeclared.length > 0)` | `testing/flows/F5.harness.mjs:886` | a `word` class added without its invocation class | `k` is derived, `Object.keys(factors).length` (`F5:69`), so it moves with the factors |
+| `B31` | F5 · declared expectation differs from what the checks judge | throw before the row is generated | `if (judged !== decision.expect.kind)` | `testing/flows/F5.harness.mjs:924` | a decision declaring `verb` while its terms run `started` | also every term held by exactly one decision (`F5:913`) and its `cell` must be that decision's machine (`F5:917`) |
+| `B32` | F5 · launcher-answer row in NTEST | excluded: the shell passed the word and the launcher answered it, which is a fully positive pass-through | `return decision.expect.kind === 'verb' \|\| machineCarriesDeviation;` | `testing/flows/F5.harness.mjs:862` | `shell/--version` launcher row | the exclusion is recorded in `excludedByConstraint` (`F5:941`) |
+| `B33` | F5 · row judged on the wrong launch layer | fail: a `profile` row must have been launched as `profile`, a `shell` row as `shell` | `result.launch === 'profile'` | `testing/flows/F5.harness.mjs:577` | a shell-mapped row judged on a direct-profile sample | the `shell` rows assert the mirror at `F5:625`, `649`, `668` |
+| `B34` | F5 · which profile a shell sample booted | proven from the check's record (TUI member and CLI present, web-app absent), because the sample's `profile` is the description, not an observation | `manager !== undefined && manager.kind === 'record'` | `testing/flows/F5.harness.mjs:547` | a bare-shell sample that mounted some other profile | member assertions at `F5:552`–`558` |
+| `B35` | F6 · sample ceiling not above the model's machines | throw at import; a growing model cannot become silently untested cells with a green exit | `if (budget.maxSamples <= budget.modelMachines)` | `testing/flows/F6.harness.mjs:164` | `maxSamples: 12` with `modelMachines: 12` | rationale at `F6:162`; the import guard refuses a sample ceiling at or below the model's machine count (`F6:164`), and the run-time ceiling is a skip that marks machines `untested` (`F6:2226`), not a refusal |
+| `B36` | F6 · branches no machine can take | every run prints `U6`–`U18` with the seam that owns each, so a green run is not read as covering them | `for (const branch of summary.untestedBranches)` | `testing/flows/F6.harness.mjs:2608` | the real Electron build, the real `pnpm run start:desktop`, the window | declaration `F6:1006`; this list is what `F6.md` §7.2 relies on |
+| `B37` | F6 · structural claim about the desktop profile | judged without a machine: an unreadable file or a list that differs from the manifest (including order) is a `fail` row | `export function judgeStructural()` | `testing/flows/F6.harness.mjs:2162` | `profiles/desktop/package.json` whose `dsh.profile.bundles` differs from the manifest's `desktop` list | read failure at `F6:2171`–`2188`; claims `S1`/`S2` at `F6:1092`; in `failingRows` (`F6:2527`) |
+| `B38` | F6 · refusal message markers | the expected markers are derived from the machine's build ending, and the other branches' markers are `excludes` | `function refusalIncludes(decision, sample)` | `testing/flows/F6.harness.mjs:1563` | `D3` expects `(exit 1)`, `D4` expects `(signal SIGKILL)`, `D6` expects `exited 0` | `refusalExcludes` at `F6:1584`; applied at `F6:1651`–`1656` |
+| `B39` | F6 · cell status aggregated over its machines | `fail` if any machine fails, else `untested` if any is untested, else `pass` | `status: failed.length > 0 ? 'fail' : untested.length > 0 ? 'untested' : 'pass'` | `testing/flows/F6.harness.mjs:2464` | `D2` walked by four not-built answers | per-machine verdicts at `F6:2324`; the cell carries each machine's readings |
 | `B40` | F7 · cell of the grid does not exist | excluded from the grid and recorded in `impossibleCells`, not reported untested | `const impossible = impossibleCells.find(cell => cell.machine === machine && cell.action === action);` | `testing/flows/F7.harness.mjs:535` | `both × keep-disabled` (nothing is disabled) | declaration `F7:136`, written into `F7.ntest.json` (`F7:1190`) |
 | `B41` | F7 · decided cell whose clause is not F7's own sentence | reported under `expectationSources`, kept out of `untestedCells`, so a decided cell is not counted a coverage hole | `export const expectationSources = Object.freeze([` | `testing/flows/F7.harness.mjs:342` | `D3`'s dialog naming, stated by `REQ-F-F3-4` | untested table `F7:274`; both are in the summary (`F7:1208`–`1209`) and printed |
 | `B42` | F7 · every array row judged | judged by its whole cell — classes, controls, dialog, record — not by its own `term` list; `term`/`held`/`negated` are documentation | `const problems = judgeCell(decisionOf(row.machine, row.action), sample);` | `testing/flows/F7.harness.mjs:1124` | a PTEST row whose term holds but whose cell's controls are wrong | `judgeCell` at `F7:970`; the decision cells are judged by the same function (`F7:1284`) |
@@ -118,7 +122,7 @@ flowchart TD
   B18["B18 skipped machine stays untested, exit 0"]
   B27["B27 skipped machine stays untested, exit 0"]
   B35["B35 headroom guard throws at import"]
-  B36["B36 U6-U13 printed, not claimed"]
+  B36["B36 U6-U18 printed, not claimed"]
   B41["B41 expectationSources, not untested"]
 
   subgraph C1["F1 reference model"]
@@ -158,7 +162,7 @@ flowchart TD
   end
 
   subgraph C5["F5 terminal entry"]
-    P5{"check registry<br/>F5.harness.mjs:698"}
+    P5{"check registry<br/>F5.harness.mjs:704"}
     B30["B30 throw before a sample"]
     B31["B31 throw before a sample"]
     B32["B32 excluded from NTEST"]
@@ -167,7 +171,7 @@ flowchart TD
   end
 
   subgraph C6["F6 desktop verb"]
-    P6{"expect.kind<br/>F6.harness.mjs:1163"}
+    P6{"expect.kind<br/>F6.harness.mjs:1604"}
     B37["B37 structural claim, no machine"]
     B38["B38 markers from the build ending"]
     B39["B39 cell aggregates its machines"]
@@ -248,16 +252,16 @@ flowchart TD
 - **A row must partition the model's terms.** `term` + `held` + `negated` must cover every term once;
   a generated row that does not is a `fail`, not a silent pass (`testing/flows/F1.harness.mjs:892`,
   and every `rowOf` builds `negated` as "not asserted and not held": `F1:688`, `F3:545`, `F4:816`,
-  `F5:794`, `F6:1002`, `F7:587`). F7 goes further: its rows carry the lists but its judge ignores
+  `F5:800`, `F6:1362`, `F7:587`). F7 goes further: its rows carry the lists but its judge ignores
   them (`B42`).
 - **`k` is a generation parameter, not a label.** F1 and F4 build a greedy array and then verify it
   (`F1:638`–`671`, `F4:773`–`798`); F3's `k = 3` is the full three-by-three-by-three product minus
   the negation exclusions (`F3:51`, `F3:1090`); F5 derives `k` from `factors` (`F5:69`) and refuses a
-  class list that is not the product (`F5:880`); F2, F6 and F7 derive their arrays from the class
+  class list that is not the product (`F5:886`); F2, F6 and F7 derive their arrays from the class
   product / a covering array over it. A model that lowers `k` is a different model — F1, F4, F6 and
-  F7 throw at import when a lower bound is violated (`F1:53`, `F4:57`, `F6:85`, `F7:71`).
+  F7 throw at import when a lower bound is violated (`F1:53`, `F4:57`, `F6:130`, `F7:71`).
 - **A generated row's `expect` must be the thing its judge checks.** F5 refuses a mismatch before
-  generating (`testing/flows/F5.harness.mjs:918`); F4 asserts at import that each decision's terms
+  generating (`testing/flows/F5.harness.mjs:924`); F4 asserts at import that each decision's terms
   agree with its expectation (`F4:681`–`724`); F6 and F7 keep the expectation as documentation and
   let the executable judge decide, which is why `F6.md` §2 and `F7.md` §1 both say "the judge below is
   the executable form".
@@ -276,10 +280,10 @@ flowchart TD
   reader comparing two run records must not read "exit 0" as "every cell was walked".
 - **The presentation face is asserted *not* observed.** Whenever a model names a rendered surface,
   the harness fails the run if the bench claims to have seen it: F3's popup (`F3:780`), F7's popup
-  (`F7:823`), and every `surfaces` block states the boundary (`F1:79`, `F3:70`, `F5:88`, `F6:119`,
+  (`F7:823`), and every `surfaces` block states the boundary (`F1:79`, `F3:70`, `F5:88`, `F6:169`,
   `F7:90`).
 - **`perSampleMs` restates the bench's ceiling; it never raises it.** `limits.sampleBudgetMs` is
-  taken as-is in F1, F3, F4, F5, F6, F7 (`F1:74`, `F3:65`, `F4:75`, `F5:83`, `F6:108`, `F7:85`) and
+  taken as-is in F1, F3, F4, F5, F6, F7 (`F1:74`, `F3:65`, `F4:75`, `F5:83`, `F6:158`, `F7:85`) and
   as `budget.sampleBudgetMs` in F2 (`F2:92`).
 - **A sample ceiling is a budget, not a coverage claim.** F1 throws when the model outgrows the
   ceiling (`B10`); F6 refuses a ceiling that is not above the model (`B35`); F3/F4/F5/F7 skip and
@@ -315,10 +319,13 @@ but the control decision is the manager unit's.
 
 ## Provenance
 
-- generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
+- generated: `9bd074d5b6281d66df23e4f9a46309372e469af3` @ `2026-12-02`
 - by: `pdd-study` round `1`
 - the recorded commit is `git rev-parse HEAD` at read time; the brief carried a 38-character string
   with the same prefix, which is not a commit id.
+- re-check: at the archive of the three plans (2026-12-02, committed in `9bd074d5`): the `PRD` citation repointed to
+  `docs/history/index.md`; no row moved; every `F6.harness.mjs` and `F5.harness.mjs` citation re-resolved,
+  one (`F6:2226` in `B35`'s note) whose claim was reworded to match the code, not re-pointed.
 
 ## Not inventoried
 
@@ -330,7 +337,7 @@ but the control decision is the manager unit's.
   retention/discard, and the observable/unobservable lists. The harnesses' side of that boundary is
   rowed at `B10`, `B11`, `B15`, `B27`, `B28`; the instrument itself is another unit's study.
 - **Per-term semantics.** F1's twelve `termObserved` cases (`F1:837`–`876`), F4's thirteen terms
-  (`F4:106`), F6's term judges (`F6:1269`) and F7's nine terms (`F7:211`) were read for the
+  (`F4:106`), F6's term judges (`F6:1764`) and F7's nine terms (`F7:211`) were read for the
   mechanism only; each term is a product claim in its model file, and one row per term would be the
   product table copied.
 - **F3's disposition machinery** — `judgeAction`'s write lists (`F3:792`), `judgeKeepAnswer`'s
@@ -339,10 +346,10 @@ but the control decision is the manager unit's.
 - **F7's instrument details** — `viewOn`'s unreadable branches (`F7:671`–`718`), `discardRetained`'s
   guard (`F7:756`), `sampleKeyOf` sharing one sample between `open` and `request-bundled`
   (`F7:182`), and the per-action bodies of `judgeCellState` (`F7:837`).
-- **F5's `checkRuns` registry** (`F5:568`–`689`) beyond the two cross-checks rowed at `B33`/`B34`;
+- **F5's `checkRuns` registry** (`F5:574`–`695`) beyond the two cross-checks rowed at `B33`/`B34`;
   each check is a product observation.
-- **F6's model tables** — `judgementAnswers` (`F6:547`), `closedCells` (`F6:706`),
-  `unreachableCells` (`F6:648`), the `machines` table (`F6:361`), and the stand-in checkout/launch
+- **F6's model tables** — `judgementAnswers` (`F6:811`), `closedCells` (`F6:970`),
+  `unreachableCells` (`F6:912`), the `machines` table (`F6:507`), and the stand-in checkout/launch
   scripts (`testing/bench/lib/checkout.mjs`); the last are why `U6`–`U8`, `U11` exist (B36).
 - **F2's per-expectation checks** (`F2:609`–`749`), `sampleDescriptions` (`F2:137`), and the A15
   amendment history in `F2.md` §1 and §10.1 (the pre-amendment red kept as evidence).
@@ -357,8 +364,7 @@ but the control decision is the manager unit's.
   this study may not do. The array sizes above were read from the working tree's generated copies.
 - **The rendered page / window.** F1 `U1`–`U3`/`U8`, F2's presentation half, F3 `U1`/`U5`, F6 `U7`,
   F7 `U1`–`U5`; owned by `T04`'s client check and `V07`'s view model, not by this directory.
-- **Mermaid render.** Not run: `npx -y @mermaid-js/mermaid-cli` in this environment fails starting
-  its browser (`ConnectionClosedError` from puppeteer). The block was checked by reading it against
-  the table — every `B01`–`B44` appears exactly once, every predicate carries its site — not by a
-  renderer.
+- **Mermaid render.** Run in the archive delta: `npx @mermaid-js/mermaid-cli@11.4.2` rendered the block
+  (32 blocks across the nine member files rendered clean). The rendered block still reads back against the
+  table — every `B01`–`B44` appears exactly once, every predicate carries its site.
 <!-- study:end -->

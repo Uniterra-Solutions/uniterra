@@ -3,31 +3,34 @@
 <!-- study:begin -->
 ## Scope
 
-`scripts/` holds the five commands that turn this repository's declarations into a usable Harness
-home, and the three gates that refuse a tree the declarations no longer describe. A caller is a
-developer terminal (`node scripts/<file>.mjs`, or the shell's own call at `bin/uniterra:62`), and what
+`scripts/` holds the seven executables that turn this repository's declarations into a usable Harness
+home and refuse a tree the declarations no longer describe: three commands and four gates. A caller is a
+developer terminal (`node scripts/<file>.mjs`, or the shell's own call at `bin/uniterra:68`), and what
 it gets is one of: two generated profile manifests (`profiles/<name>/package.json`) from
 `manifests/bundled.json`; a Harness home seeded, synced, linked and installed
-(`<home>/profiles/<name>/`); a built `vendor/dsh-harness` and a regenerated profile pair; or a
+(`<home>/profiles/<name>/`), with an existing environment either honoured or refused as
+`environment-broken`; a built `vendor/dsh-harness` and a regenerated profile pair; or a
 pass/fail exit code from a tree scan. Every command is a Node ESM file that resolves the repository
 root from its own URL, never from the working directory, so a run is independent of where the
 repository sits. `build-bundled.mjs` is the only writer of a profile; `install-uniterra.mjs` is the
-only first-start writer of a home and delegates every installed-list rewrite back to the generator;
-`build-vendored-dsh.mjs` is the only entry into the vendored tree's own install and build lifecycle.
-The three `check-*.mjs` write nothing, import nothing under test, and decide one verdict per run.
+only first-start writer of a home, delegates every installed-list rewrite back to the generator and
+refuses a broken environment without provisioning or repairing it; `build-vendored-dsh.mjs` is the only
+entry into the vendored tree's own install and build lifecycle. The four `check-*.mjs` write nothing,
+import nothing under test, and decide one verdict per run.
 
 ## Entry points
 
 | Entry point | Invocation | Site |
 | --- | --- | --- |
 | Profile generator / sync | `node scripts/build-bundled.mjs [--sync --home DIR]` | `scripts/build-bundled.mjs:720` |
-| Home installer | `node scripts/install-uniterra.mjs [--home DIR]` (`$DSH_HOME`, else `~/.uniterra`) | `scripts/install-uniterra.mjs:871` |
+| Home installer | `node scripts/install-uniterra.mjs [--home DIR]` (`$DSH_HOME`, else `~/.uniterra`); it judges an existing environment before it plans a write | `scripts/install-uniterra.mjs:972` |
 | Vendored build | `node scripts/build-vendored-dsh.mjs [--no-install] [--host-only]` | `scripts/build-vendored-dsh.mjs:27` |
-| Shell-shape gate | `node scripts/check-shell-handover.mjs` | `scripts/check-shell-handover.mjs:988` |
+| Shell-shape gate | `node scripts/check-shell-handover.mjs` | `scripts/check-shell-handover.mjs:1109` |
+| Runtime-environment gate | `node scripts/check-runtime-environment.mjs` | `scripts/check-runtime-environment.mjs:713` |
 | Vendor-audit gate | `node scripts/check-vendor-audit.mjs` | `scripts/check-vendor-audit.mjs:1292` |
 | Bench-monopoly gate | `node scripts/check-bench-monopoly.mjs` | `scripts/check-bench-monopoly.mjs:1706` |
 
-Six invocations, five executables: the first row's two modes share one argv parser and one entry.
+Seven entries, seven executables: the generator's two modes share one argv parser and one entry, and each gate is one run.
 
 ## Branches
 
@@ -47,20 +50,20 @@ Six invocations, five executables: the first row's two modes share one argv pars
 | `B12` | generator: duplicate identity | exits 1 naming both members | `if (seenOrders.has(entry.order))` | `scripts/build-bundled.mjs:432` | two members with `"order": 60` | non-integer order `scripts/build-bundled.mjs:402`, duplicate id `scripts/build-bundled.mjs:423`, duplicate bundle `scripts/build-bundled.mjs:426` |
 | `B13` | generator: profile composition | exits 1 when a declared profile has no member, does not list the base layer, does not put it first, does not list the startup check, or puts it anywhere but second | `if (ordered[1].id !== startup.id)` | `scripts/build-bundled.mjs:491` | `desktop` listing `dshmarket` before `startup-check` | empty profile `scripts/build-bundled.mjs:473`, base missing `scripts/build-bundled.mjs:476`, base not first `scripts/build-bundled.mjs:479`, startup missing `scripts/build-bundled.mjs:485`; base identity `scripts/build-bundled.mjs:449` and carrier `scripts/build-bundled.mjs:457`; startup resolution `scripts/build-bundled.mjs:465` |
 | `B14` | generator: `--sync` change | bundles the manifest no longer carries leave `dsh.profile.bundles` and `dependencies`; their package directories are deleted before the manifest is written; bundles the user installed stay; a stale own or installation dependency entry is pruned; prints `added […]`, `removed […]`, `pruned […]` and `N user-installed kept` | `const dropped = removeDroppedPackages(dirname(install.path), install.removed);` | `scripts/build-bundled.mjs:807` | delete the `desktop-pet` member from the manifest, then `--sync` a home that has it | `removed`/`keptUser`/`pruned` `scripts/build-bundled.mjs:625-631`; delete before write `scripts/build-bundled.mjs:804-808`; a failed removal leaves the manifest as it was `scripts/build-bundled.mjs:707-714`; a name escaping `node_modules` is refused `scripts/build-bundled.mjs:677` |
-| `B15` | installer: usage refusal | stderr names the rejected option, exits 1; nothing under the home is read or written | `if (argument !== '--home')` | `scripts/install-uniterra.mjs:875` | `node scripts/install-uniterra.mjs --sync` | missing value `scripts/install-uniterra.mjs:879`, repeated flag `scripts/install-uniterra.mjs:883` |
-| `B16` | installer: which home | the home is `--home`, else a non-blank `$DSH_HOME` (what `bin/uniterra` exports), else `~/.uniterra` — this product's own home, never the `~/.dsh` an independently installed dsh owns; a leading `~` expands and the result is absolute; prints `home: <abs>` | `const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);` | `scripts/install-uniterra.mjs:393` | `DSH_HOME=/tmp/h node scripts/install-uniterra.mjs` | explicit arm `scripts/install-uniterra.mjs:391`; `~` expansion `scripts/install-uniterra.mjs:377-381`; default name `scripts/install-uniterra.mjs:167` |
-| `B17` | installer: path shape | exits 1 before the first write when the home or a profile path exists as a non-directory | `if (existsSync(home) && !statSync(home).isDirectory())` | `scripts/install-uniterra.mjs:642` | `--home` pointing at a regular file | profile path `scripts/install-uniterra.mjs:647`; both checked before any plan runs `scripts/install-uniterra.mjs:652-667` |
-| `B18` | installer: create a missing profile | writes the generated `profiles/<name>/package.json` verbatim and, where absent, `cordis.patch.yml` (an empty patch array) and `pnpm-workspace.yaml` (hoisted linker); prints `profiles/<name>: created … (N bundles), seeded …` | `writeFileSync(plan.manifest, plan.source.text);` under `if (plan.installed)` false (`scripts/install-uniterra.mjs:681`) | `scripts/install-uniterra.mjs:687` | a home with no `profiles/uniterra/` | seeding `scripts/install-uniterra.mjs:436-452`; templates `scripts/install-uniterra.mjs:141`, `scripts/install-uniterra.mjs:156`; generated source read `scripts/install-uniterra.mjs:322-339` |
-| `B19` | installer: sync delegation | shells `node scripts/build-bundled.mjs --sync --home <home>`; a non-zero exit aborts and removes what this run created; prints a line for each profile whose list the sync rewrote | `const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });` | `scripts/install-uniterra.mjs:704` | an installed profile whose `dsh.profile.bundles` differs from the manifest | failure `scripts/install-uniterra.mjs:705-714`; rewritten profiles `scripts/install-uniterra.mjs:715-718`; the generator owns every rewrite `scripts/install-uniterra.mjs:21-24` |
-| `B20` | installer: link conflict | exits 1 before the first write, listing every occupied path and why it is not that bundle; nothing is created | `if (conflicts.length > 0)` | `scripts/install-uniterra.mjs:672` | `node_modules/@uniterra-solutions/uniterra` is a regular file | conflict arms at `scripts/install-uniterra.mjs:600`, `scripts/install-uniterra.mjs:607`, `scripts/install-uniterra.mjs:619` |
-| `B21` | installer: create or replace an own link | `node_modules/<bundle>` becomes a symlink to the absolute `packages/<bundle>`; a stale link is unlinked first; the target is verified through `realpath` and a mismatch aborts; prints `linked […]` or `relinked […]` | `symlinkSync(link.packageDir, link.path);` | `scripts/install-uniterra.mjs:791` | a fresh home whose own bundles are not linked | replace unlink `scripts/install-uniterra.mjs:785`; absolute-target reason `scripts/install-uniterra.mjs:788-790`; verification `scripts/install-uniterra.mjs:797-800` |
-| `B22` | installer: already resolvable | a path that already resolves to the repository package prints `already linked […]`; a path holding the same-name package from elsewhere prints `resolvable elsewhere […]`; neither is written | `if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir))` | `scripts/install-uniterra.mjs:609` | rerun over a home the installer already linked | present-other `scripts/install-uniterra.mjs:612`, `scripts/install-uniterra.mjs:616`; printed `scripts/install-uniterra.mjs:828-829` |
-| `B23` | installer: dangling link or absent package | a dangling link under `packages/` is unlinked (`removed a dangling link […]`); an own bundle this tree does not carry is reported as `own bundles this tree does not carry yet (skipped, not faked)`; neither fails the run | `if (!existsSync(target))` | `scripts/install-uniterra.mjs:598` | rename `packages/uniterra` away and rerun | remove-dangling `scripts/install-uniterra.mjs:603`; skip `scripts/install-uniterra.mjs:593`; summary `scripts/install-uniterra.mjs:838-843`; exit still 0 `scripts/install-uniterra.mjs:868` |
-| `B24` | installer: no repair of an installed profile | on a profile that was already installed, a missing declared bundle runs no install; prints `already installed; N declared bundle(s) missing; not repaired, the startup check will refuse (missing: …)` and the run still exits 0 | `if (plan.installed)` | `scripts/install-uniterra.mjs:742` | delete `node_modules/dshmarket` from an installed profile and rerun | only `firstInstalls` are installed `scripts/install-uniterra.mjs:726`; summary `scripts/install-uniterra.mjs:858-863`; the rule (`REQ-F-F4-1`) `scripts/install-uniterra.mjs:43-48` |
-| `B25` | installer: the host's install command | a created profile with missing declared bundles runs `pnpm install` in the profile directory for `desktop`, and `dsh plugin --profile <name> install` with `DSH_HOME` set for the others; prints the command, then `first install put N declared bundle(s) on disk; every declared bundle resolves` | `const reserved = launcherReservedProfiles.has(plan.name);` | `scripts/install-uniterra.mjs:549` | a fresh home with both profiles created | command choice `scripts/install-uniterra.mjs:550-552`; spawns `scripts/install-uniterra.mjs:558-563`; created profile with nothing missing `scripts/install-uniterra.mjs:754-758` |
-| `B26` | installer: no launcher on PATH | `[install] profile-install-failed: …`, exit 1, no rollback; no declared bundle is installed | `if (launcher === undefined)` | `scripts/install-uniterra.mjs:730` | `dsh` not on `PATH` and a created profile missing its bundles | probe `scripts/install-uniterra.mjs:524-534`; message `scripts/install-uniterra.mjs:731-736` |
-| `B27` | installer: first install failed | `[install] profile-install-failed: …`, exit 1, the seeded profile is kept (no rollback), and the command that finishes the install is printed | `if (result.error !== undefined)` | `scripts/install-uniterra.mjs:564` | pnpm exits 1 during the first install | non-zero exit `scripts/install-uniterra.mjs:570`; bundles still missing `scripts/install-uniterra.mjs:762-767`; no-rollback rationale `scripts/install-uniterra.mjs:185-201` |
-| `B28` | installer: rollback | a failure removes this run's links, then files, then directories, newest first, and prints `rolled back N link(s), N file(s) and N director(ies)`; a directory holding content this run did not create is kept | `for (const path of [...created.links].reverse())` | `scripts/install-uniterra.mjs:212` | a failure while creating the second profile after the first was written | files `scripts/install-uniterra.mjs:220`, directories `scripts/install-uniterra.mjs:228`, `ENOTEMPTY` kept `scripts/install-uniterra.mjs:235`; called from `abort` `scripts/install-uniterra.mjs:173` |
+| `B15` | installer: usage refusal | stderr names the rejected option, exits 1; nothing under the home is read or written | `if (argument !== '--home')` | `scripts/install-uniterra.mjs:976` | `node scripts/install-uniterra.mjs --sync` | missing value `scripts/install-uniterra.mjs:980`, repeated flag `scripts/install-uniterra.mjs:984` |
+| `B16` | installer: which home | the home is `--home`, else a non-blank `$DSH_HOME` (what `bin/uniterra` exports), else `~/.uniterra` — this product's own home, never the `~/.dsh` an independently installed dsh owns; a leading `~` expands and the result is absolute; prints `home: <abs>` | `const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);` | `scripts/install-uniterra.mjs:411` | `DSH_HOME=/tmp/h node scripts/install-uniterra.mjs` | explicit arm `scripts/install-uniterra.mjs:409`; `~` expansion `scripts/install-uniterra.mjs:395-399`; default name `scripts/install-uniterra.mjs:168` |
+| `B17` | installer: path shape | exits 1 before the first write when the home or a profile path exists as a non-directory | `if (existsSync(home) && !statSync(home).isDirectory())` | `scripts/install-uniterra.mjs:732` | `--home` pointing at a regular file | profile path `scripts/install-uniterra.mjs:737`; both checked before any plan runs `scripts/install-uniterra.mjs:753-768` |
+| `B18` | installer: create a missing profile | writes the generated `profiles/<name>/package.json` verbatim and, where absent, `cordis.patch.yml` (an empty patch array) and `pnpm-workspace.yaml` (hoisted linker); prints `profiles/<name>: created … (N bundles), seeded …` | `writeFileSync(plan.manifest, plan.source.text);` under `if (plan.installed)` false (`scripts/install-uniterra.mjs:782`) | `scripts/install-uniterra.mjs:788` | a home with no `profiles/uniterra/` | seeding `scripts/install-uniterra.mjs:454-470`; templates `scripts/install-uniterra.mjs:142`, `scripts/install-uniterra.mjs:157`; generated source read `scripts/install-uniterra.mjs:340-357` |
+| `B19` | installer: sync delegation | shells `node scripts/build-bundled.mjs --sync --home <home>`; a non-zero exit aborts and removes what this run created; prints a line for each profile whose list the sync rewrote | `const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });` | `scripts/install-uniterra.mjs:805` | an installed profile whose `dsh.profile.bundles` differs from the manifest | failure `scripts/install-uniterra.mjs:806-815`; rewritten profiles `scripts/install-uniterra.mjs:816-819`; the generator owns every rewrite `scripts/install-uniterra.mjs:21-24` |
+| `B20` | installer: link conflict | exits 1 before the first write, listing every occupied path and why it is not that bundle; nothing is created | `if (conflicts.length > 0)` | `scripts/install-uniterra.mjs:773` | `node_modules/@uniterra-solutions/uniterra` is a regular file | conflict arms at `scripts/install-uniterra.mjs:618`, `scripts/install-uniterra.mjs:625`, `scripts/install-uniterra.mjs:637` |
+| `B21` | installer: create or replace an own link | `node_modules/<bundle>` becomes a symlink to the absolute `packages/<bundle>`; a stale link is unlinked first; the target is verified through `realpath` and a mismatch aborts; prints `linked […]` or `relinked […]` | `symlinkSync(link.packageDir, link.path);` | `scripts/install-uniterra.mjs:892` | a fresh home whose own bundles are not linked | replace unlink `scripts/install-uniterra.mjs:886`; absolute-target reason `scripts/install-uniterra.mjs:889-891`; verification `scripts/install-uniterra.mjs:898-901` |
+| `B22` | installer: already resolvable | a path that already resolves to the repository package prints `already linked […]`; a path holding the same-name package from elsewhere prints `resolvable elsewhere […]`; neither is written | `if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir))` | `scripts/install-uniterra.mjs:627` | rerun over a home the installer already linked | present-other `scripts/install-uniterra.mjs:630`, `scripts/install-uniterra.mjs:634`; printed `scripts/install-uniterra.mjs:929-930` |
+| `B23` | installer: dangling link or absent package | a dangling link under `packages/` is unlinked (`removed a dangling link […]`); an own bundle this tree does not carry is reported as `own bundles this tree does not carry yet (skipped, not faked)`; neither fails the run | `if (!existsSync(target))` | `scripts/install-uniterra.mjs:616` | rename `packages/uniterra` away and rerun | remove-dangling `scripts/install-uniterra.mjs:621`; skip `scripts/install-uniterra.mjs:611`; summary `scripts/install-uniterra.mjs:939-944`; exit still 0 `scripts/install-uniterra.mjs:969` |
+| `B24` | installer: no repair of an installed profile | on a profile that was already installed, a missing declared bundle runs no install; prints `already installed; N declared bundle(s) missing; not repaired, the startup check will refuse (missing: …)` and the run still exits 0 | `if (plan.installed)` | `scripts/install-uniterra.mjs:843` | delete `node_modules/dshmarket` from an installed profile and rerun | only `firstInstalls` are installed `scripts/install-uniterra.mjs:827`; summary `scripts/install-uniterra.mjs:959-964`; the rule (`REQ-F-F4-1`) `scripts/install-uniterra.mjs:43-48` |
+| `B25` | installer: the host's install command | a created profile with missing declared bundles runs `pnpm install` in the profile directory for `desktop`, and `dsh plugin --profile <name> install` with `DSH_HOME` set for the others; prints the command, then `first install put N declared bundle(s) on disk; every declared bundle resolves` | `const reserved = launcherReservedProfiles.has(plan.name);` | `scripts/install-uniterra.mjs:567` | a fresh home with both profiles created | command choice `scripts/install-uniterra.mjs:568-570`; spawns `scripts/install-uniterra.mjs:576-581`; created profile with nothing missing `scripts/install-uniterra.mjs:855-859` |
+| `B26` | installer: no launcher on PATH | `[install] profile-install-failed: …`, exit 1, no rollback; no declared bundle is installed | `if (launcher === undefined)` | `scripts/install-uniterra.mjs:831` | `dsh` not on `PATH` and a created profile missing its bundles | probe `scripts/install-uniterra.mjs:542-552`; message `scripts/install-uniterra.mjs:832-837` |
+| `B27` | installer: first install failed | `[install] profile-install-failed: …`, exit 1, the seeded profile is kept (no rollback), and the command that finishes the install is printed | `if (result.error !== undefined)` | `scripts/install-uniterra.mjs:582` | pnpm exits 1 during the first install | non-zero exit `scripts/install-uniterra.mjs:588`; bundles still missing `scripts/install-uniterra.mjs:863-868`; no-rollback rationale `scripts/install-uniterra.mjs:203-219` |
+| `B28` | installer: rollback | a failure removes this run's links, then files, then directories, newest first, and prints `rolled back N link(s), N file(s) and N director(ies)`; a directory holding content this run did not create is kept | `for (const path of [...created.links].reverse())` | `scripts/install-uniterra.mjs:230` | a failure while creating the second profile after the first was written | files `scripts/install-uniterra.mjs:238`, directories `scripts/install-uniterra.mjs:246`, `ENOTEMPTY` kept `scripts/install-uniterra.mjs:253`; called from `abort` `scripts/install-uniterra.mjs:191` |
 | `B29` | vendored build: no flags | runs `pnpm install --frozen-lockfile` then `pnpm run build` in `vendor/dsh-harness`, requires `apps/cli/lib/bin.js`, prints `vendored CLI ready` and the CLI's `--version` output when the probe answers, then regenerates the profiles; exit 0 | absence of `--no-install` and `--host-only` (`scripts/build-vendored-dsh.mjs:70`, `scripts/build-vendored-dsh.mjs:74`) | `scripts/build-vendored-dsh.mjs:74` | `node scripts/build-vendored-dsh.mjs` | this row is the `else` arm of the `--host-only` guard at `scripts/build-vendored-dsh.mjs:74`; the `--no-install` gate is `scripts/build-vendored-dsh.mjs:70`; steps `scripts/build-vendored-dsh.mjs:57-68`, `scripts/build-vendored-dsh.mjs:80-84`, `scripts/build-vendored-dsh.mjs:99-105` |
 | `B30` | vendored build: `--no-install` | the install step is skipped and the chosen build runs against the current `node_modules`; a missing install then surfaces as a build failure | `if (!args.has('--no-install'))` (false) | `scripts/build-vendored-dsh.mjs:70` | `node scripts/build-vendored-dsh.mjs --no-install` | default install arm `scripts/build-vendored-dsh.mjs:71` |
 | `B31` | vendored build: `--host-only` | runs `pnpm run build:lib:host` instead of `pnpm run build`, so no artifacts and no aggregate checks; the CLI check and the profile regeneration still run | `if (args.has('--host-only'))` | `scripts/build-vendored-dsh.mjs:74` | `node scripts/build-vendored-dsh.mjs --host-only` | full build `scripts/build-vendored-dsh.mjs:77` |
@@ -68,12 +71,12 @@ Six invocations, five executables: the first row's two modes share one argv pars
 | `B33` | vendored build: delegated step failure | the failing pnpm step prints its own output through inherited stdio, then `[vendor-dsh] <description> failed (exit N)`, exit 1; no later step runs | `if (result.status !== 0)` | `scripts/build-vendored-dsh.mjs:64` | `pnpm install --frozen-lockfile` against a modified lockfile | `CI=1` set for every step `scripts/build-vendored-dsh.mjs:61`; description printed first `scripts/build-vendored-dsh.mjs:58` |
 | `B34` | vendored build: no CLI after the build | exits 1 naming `vendor/dsh-harness/apps/cli/lib/bin.js`; a CLI that exists but fails `--version` only prints `cli --version did not run; inspect the build output above.` | `if (!existsSync(cliEntry))` | `scripts/build-vendored-dsh.mjs:80` | `--host-only` in a tree whose CLI has never been built | entry `scripts/build-vendored-dsh.mjs:26`; probe `scripts/build-vendored-dsh.mjs:86-94` |
 | `B35` | vendored build: profile regeneration | after a successful build runs `node scripts/build-bundled.mjs`; a non-zero exit prints `node scripts/build-bundled.mjs failed (exit N)` and fails the run | `if (bundled.status !== 0)` | `scripts/build-vendored-dsh.mjs:104` | a deleted `manifests/bundled.json` | invocation `scripts/build-vendored-dsh.mjs:99-103` |
-| `B36` | shell gate: declared executable | exits 1 naming `package.json:<line>` unless `bin.uniterra` is exactly `bin/uniterra`; the shell is not read | `if (declared !== declaredBin)` | `scripts/check-shell-handover.mjs:281` | `"uniterra": "bin/other"` | constants `scripts/check-shell-handover.mjs:54-59`; line lookup `scripts/check-shell-handover.mjs:252-260`; missing shell `scripts/check-shell-handover.mjs:908-909` |
-| `B37` | shell gate: one sync, before every handover | exits 1 for no `node …/install-uniterra.mjs`, for a second one, or for a handover reachable before the first sync; every violation is printed with its line | `if (installers.length === 0)` | `scripts/check-shell-handover.mjs:929` | moving the `node … install-uniterra.mjs` line below the `exec dsh` | second sync `scripts/check-shell-handover.mjs:932-934`; order `scripts/check-shell-handover.mjs:796-814`; branches counted once `scripts/check-shell-handover.mjs:777-791` |
-| `B38` | shell gate: handover shape and count | exits 1 when the handover is not `exec` of `dsh` (`handover-not-exec`, `handover-not-launcher`) or when one execution path hands over more than once (`handover-count`); mutually exclusive arms count once | `if (argv[0].value === 'exec')` | `scripts/check-shell-handover.mjs:659` | `dsh --profile uniterra` written without `exec` | launcher test `scripts/check-shell-handover.mjs:208-210`; not-launcher `scripts/check-shell-handover.mjs:667-672`; not-exec `scripts/check-shell-handover.mjs:676-683`; count `scripts/check-shell-handover.mjs:938-949` |
-| `B39` | shell gate: profile target | exits 1 when `--profile` is missing, empty, or names no directory under `profiles/`; a variable assigned a bare literal is resolved first | `if (operand === undefined \|\| !isProfileName(operand.value))` | `scripts/check-shell-handover.mjs:561` | `--profile uniterraa` | `=` form `scripts/check-shell-handover.mjs:572-581`; variable pattern `scripts/check-shell-handover.mjs:86`; assignments `scripts/check-shell-handover.mjs:221-230`; profile set `scripts/check-shell-handover.mjs:243-250` |
-| `B40` | shell gate: an application launch or a third command | exits 1 for `node` other than `…/install-uniterra.mjs` (`application-launch`), any program in `applicationStarters` (`npx`, `npm`, `pnpm`, `sh`, `electron`, …), or any other working command (`third-command`); plumbing (`set`, `[`, `readlink`, `cd`, `pwd`, `echo`, `exit`, …) is tolerated and counted | `if (applicationStarters.has(programName))` | `scripts/check-shell-handover.mjs:721` | `pnpm dev` before the handover | node `scripts/check-shell-handover.mjs:708-719`; plumbing set `scripts/check-shell-handover.mjs:63-69`; third command `scripts/check-shell-handover.mjs:738-742`; comments and heredoc bodies `scripts/check-shell-handover.mjs:824-903` |
-| `B41` | shell gate: pass | prints the read file, each sync and handover line with its number, the tolerated plumbing count, and `ok … one bundled sync (line N), one handover per run (1 of 3 mutually exclusive arms), no application launch`; exit 0 | `if (violations.length > 0) {` (does not fire) | `scripts/check-shell-handover.mjs:951` | the current `bin/uniterra` | the pass row is the fall-through of the `violations.length > 0` guard; output `scripts/check-shell-handover.mjs:960-985`; verified run: home on line 39, sync on line 62, 3 handover arms, 1 per run |
+| `B36` | shell gate: declared executable | exits 1 naming `package.json:<line>` unless `bin.uniterra` is exactly `bin/uniterra`; the shell is not read | `if (declared !== declaredBin)` | `scripts/check-shell-handover.mjs:396` | `"uniterra": "bin/other"` | constants `scripts/check-shell-handover.mjs:62-67`; line lookup `scripts/check-shell-handover.mjs:367-375`; missing shell `scripts/check-shell-handover.mjs:1024-1025` |
+| `B37` | shell gate: one sync, before every handover | exits 1 for no `node …/install-uniterra.mjs`, for a second one, or for a handover reachable before the first sync; every violation is printed with its line | `if (installers.length === 0)` | `scripts/check-shell-handover.mjs:1045` | moving the `node … install-uniterra.mjs` line below the `exec dsh` | second sync `scripts/check-shell-handover.mjs:1048-1050`; order `scripts/check-shell-handover.mjs:912-930`; branches counted once `scripts/check-shell-handover.mjs:893-907` |
+| `B38` | shell gate: handover shape and count | exits 1 when the handover is not `exec` of `dsh` (`handover-not-exec`, `handover-not-launcher`) or when one execution path hands over more than once (`handover-count`); mutually exclusive arms count once | `if (argv[0].value === 'exec')` | `scripts/check-shell-handover.mjs:775` | `dsh --profile uniterra` written without `exec` | launcher test `scripts/check-shell-handover.mjs:319-321`; not-launcher `scripts/check-shell-handover.mjs:783-788`; not-exec `scripts/check-shell-handover.mjs:792-799`; count `scripts/check-shell-handover.mjs:1054-1065` |
+| `B39` | shell gate: profile target | exits 1 when `--profile` is missing, empty, or names no directory under `profiles/`; a variable assigned a bare literal is resolved first | `if (operand === undefined \|\| !isProfileName(operand.value))` | `scripts/check-shell-handover.mjs:676` | `--profile uniterraa` | `=` form `scripts/check-shell-handover.mjs:687-696`; variable pattern `scripts/check-shell-handover.mjs:94`; assignments `scripts/check-shell-handover.mjs:332-345`; profile set `scripts/check-shell-handover.mjs:358-365` |
+| `B40` | shell gate: an application launch or a third command | exits 1 for `node` other than `…/install-uniterra.mjs` (`application-launch`), any program in `applicationStarters` (`npx`, `npm`, `pnpm`, `sh`, `electron`, …), or any other working command (`third-command`); plumbing (`set`, `[`, `readlink`, `cd`, `pwd`, `echo`, `exit`, …) is tolerated and counted | `if (applicationStarters.has(programName))` | `scripts/check-shell-handover.mjs:837` | `pnpm dev` before the handover | node `scripts/check-shell-handover.mjs:824-835`; plumbing set `scripts/check-shell-handover.mjs:71-77`; third command `scripts/check-shell-handover.mjs:854-858`; comments and heredoc bodies `scripts/check-shell-handover.mjs:940-1019` |
+| `B41` | shell gate: pass | prints the read file, each sync and handover line with its number, the tolerated plumbing count, and `ok … one bundled sync (line N), one handover per run (1 of 3 mutually exclusive arms), no application launch`; exit 0 | `if (violations.length > 0) {` (does not fire) | `scripts/check-shell-handover.mjs:1068` | the current `bin/uniterra` | the pass row is the fall-through of the `violations.length > 0` guard; output `scripts/check-shell-handover.mjs:1077-1106`; the output now prints the environment assignment with its guard line too (`:1084`); verified run: home on line 45, sync on line 68, 3 handover arms, 1 per run |
 | `B42` | vendor audit: pass | prints `vendor-audit: PASS` with the ledger, pin, archive, SHA-256 and each read's evidence; exit 0 | `'vendor-audit: PASS',` (the absence is relative to `ruleViolation` at `scripts/check-vendor-audit.mjs:141`) | `scripts/check-vendor-audit.mjs:1268` | the current tree | the verdict line is the boundary the absence is relative to; any `AuditFailure` (rule `scripts/check-vendor-audit.mjs:141`, instrument `scripts/check-vendor-audit.mjs:150`) is caught at `scripts/check-vendor-audit.mjs:1295-1298`; report lines `scripts/check-vendor-audit.mjs:1267-1285`; verified run: 2 exceptions, 13 symlinks, 10 executables, 30 + 391 `AGENTS.md`, 3 table rows |
 | `B43` | vendor audit: the audit cannot be performed | `vendor-audit: FAIL (<reason>)`, detail lines, exit 2 — a skipped audit is never reported as a pass | `throw instrumentFailure('upstream-unavailable', [` | `scripts/check-vendor-audit.mjs:540` | no network and no verified archive cached | tool `scripts/check-vendor-audit.mjs:168`; ledger `scripts/check-vendor-audit.mjs:229`; unrecognized audit output `scripts/check-vendor-audit.mjs:917`; exit code `scripts/check-vendor-audit.mjs:1298` |
 | `B44` | vendor audit: read 0, install/build state present | fails by name with up to ten sample files when `node_modules/` or `.dsh-build/` exists anywhere under `vendor/dsh-harness` | `if (found.length > 0)` | `scripts/check-vendor-audit.mjs:752` | `pnpm install` run inside `vendor/dsh-harness` | excluded names taken from the ledger `scripts/check-vendor-audit.mjs:748-750`; sampling `scripts/check-vendor-audit.mjs:721-734` |
@@ -85,19 +88,25 @@ Six invocations, five executables: the first row's two modes share one argv pars
 | `B50` | bench gate: pass | prints the bench entry's exports, each harness with its line count and `takeSample` call count, each permitted destination with its resolution, `violations: 0`, `RESULT: PASS`; exit 0 | `violations.length === 0` | `scripts/check-bench-monopoly.mjs:1701` | the current tree | output `scripts/check-bench-monopoly.mjs:1669-1702`; verified run: 7 harnesses read, 0 violations |
 | `B51` | bench gate: the application is started or stopped | a violation at the importing or loading line (`child_process` in any form, `getBuiltinModule`/`createRequire` of it) and at every `spawn`/`exec`/`fork`/`kill` call or `SIGTERM`/`SIGKILL` literal | `if (/^(?:node:)?child_process$/.test(binding.specifier))` | `scripts/check-bench-monopoly.mjs:1463` | `import { spawn } from 'node:child_process'` in a harness | loaders `scripts/check-bench-monopoly.mjs:1263-1310`; process calls `scripts/check-bench-monopoly.mjs:1546-1556`; signals `scripts/check-bench-monopoly.mjs:1553` |
 | `B52` | bench gate: a scratch directory of its own | a violation at every `mkdtemp*`, `createScratch`, `makeScratchDir` or `makeTemporaryRoot` call, whatever its argument | `for (const entry of expandedNames(SCRATCH_CALLS, aliases))` | `scripts/check-bench-monopoly.mjs:1520` | `mkdtempSync(join(tmpdir(), 'x-'))` in a harness | names `scripts/check-bench-monopoly.mjs:80-87`; alias expansion `scripts/check-bench-monopoly.mjs:601-610` |
-| `B53` | bench gate: a destination that resolves outside the two permitted roots | a `mkdir`/`writeFile*`/`rm*` whose first argument resolves under `testing/generated/**` (writes only) or to `machine.root`/`machine.home` is printed as a check; a relative path, `$TMPDIR`, `~`, `$ENV`, an unresolved expression, or a delete under `testing/generated` is a violation naming the expression and its resolution | `if (head.sym === 'scratch')` | `scripts/check-bench-monopoly.mjs:1356` | `writeFileSync('../fixture.json', …)` in a harness | resolution `scripts/check-bench-monopoly.mjs:1070-1182`; deny arms `scripts/check-bench-monopoly.mjs:1359-1378`; call sites `scripts/check-bench-monopoly.mjs:1526-1598` |
+| `B53` | bench gate: a destination that resolves outside the two permitted roots | a `mkdir`/`writeFile*`/`rm*` whose first argument resolves under `testing/generated/**` (writes only) or to `machine.root`/`machine.home` is printed as a check; a relative path, `$TMPDIR`, `~`, `$ENV`, an unresolved expression, or a delete under `testing/generated` is a violation naming the expression and its resolution | `if (head.sym === 'scratch')` | `scripts/check-bench-monopoly.mjs:1355` | `writeFileSync('../fixture.json', …)` in a harness | resolution `scripts/check-bench-monopoly.mjs:1070-1182`; deny arms `scripts/check-bench-monopoly.mjs:1359-1378`; call sites `scripts/check-bench-monopoly.mjs:1526-1598` |
 | `B54` | bench gate: the sampling contract | a violation when the harness imports a bench-internal module other than `testing/bench/index.mjs` and `lib/bundled-manifest.mjs`, does not import `takeSample` from the entry, or imports it and never calls it | `if (namedSampling.length === 0 && namespaces.length === 0)` | `scripts/check-bench-monopoly.mjs:1513` | a harness importing `../bench/lib/machine.mjs` | forbidden import `scripts/check-bench-monopoly.mjs:1466`; entry export check `scripts/check-bench-monopoly.mjs:1618`; imported but uncalled `scripts/check-bench-monopoly.mjs:1515` |
 | `B55` | bench gate: a missing flow identity | a violation for each of `F1`–`F7` with no harness read, and for each `F*.md` whose `F*.harness.*` is missing | `if (records.some(record => harness.test(record.file.split('/').pop()))) continue;` | `scripts/check-bench-monopoly.mjs:1660` | deleting `testing/flows/F7.harness.mjs` | spec side `scripts/check-bench-monopoly.mjs:1648-1656`; the seven identities `scripts/check-bench-monopoly.mjs:77`; message `scripts/check-bench-monopoly.mjs:1664` |
-| `B56` | shell gate: the home the product owns | exits 1 when the shell declares no `DSH_HOME` (`home-isolation`, reported at line 0), when the declaration is not `${DSH_HOME:-<dir>}`, when its default names `~/.dsh`, when it is never exported, or when the export follows the bundled sync; each refusal names the declaration it read | absence of `homeDeclarations[0]` in `judgeHome` (`scripts/check-shell-handover.mjs:103`) | `scripts/check-shell-handover.mjs:103` | the four controls run against `bin/uniterra`: no declaration, `~/.dsh`, a plain assignment, an export after the sync | declarations recorded at `scripts/check-shell-handover.mjs:228` and `:731`; declared default pattern `:95`; judged from `main` at `:949`; `dsh` resolves `$DSH_HOME` first (`vendor/dsh-harness/packages/util/home-paths/src/index.ts:135`), which is why the shell must supply one |
+| `B56` | shell gate: the home the product owns | exits 1 when the shell declares no `DSH_HOME` (`home-isolation`, reported at line 0), when the declaration is not `${DSH_HOME:-<dir>}`, when its default names `~/.dsh`, when it is never exported, or when the export follows the bundled sync; each refusal names the declaration it read | absence of `homeDeclarations[0]` in `judgeHome` (`scripts/check-shell-handover.mjs:125`) | `scripts/check-shell-handover.mjs:125` | the four controls run against `bin/uniterra`: no declaration, `~/.dsh`, a plain assignment, an export after the sync | declarations recorded at `scripts/check-shell-handover.mjs:339` and `:847`; declared default pattern `:103`; judged from `main` at `:1065`; `dsh` resolves `$DSH_HOME` first (`vendor/dsh-harness/packages/util/home-paths/src/index.ts:135`), which is why the shell must supply one |
+| `B57` | installer: a broken environment in the home | stderr `[install] environment-broken: <detail> — the environment has to be provisioned again, and this step does not repair it in place`, exit 1; no profile is seeded, synced or linked, and nothing is downloaded | `if (environmentRefusal !== undefined) {` | `scripts/install-uniterra.mjs:746` | `/bin/uniterra` on a home whose `runtime/node/24.21.0/bin/node` was deleted: the installer refuses before it plans a write | the judge is `judgeEnvironment(home)` (`scripts/install-uniterra.mjs:745`), invoked after the path-shape checks and before the plans (`:742`–`:749`); it reads and spawns only — no fetch, no unpack, no record write — because the install step refuses but never provisions (`REQ-A-J-2`); the record's path pieces are `runtimeDirName`, `environmentRecordFilename` and `environmentBinDirName` (`:171`, `:174`, `:182`); an absent record is not this row and the run continues |
+| `B58` | shell gate: the environment prefix | exits 1 (`environment-prefix`, `environment-prefix-order`) when the shell makes no `runtime/bin` PATH entry, makes a second one, changes PATH to something that is not that entry, derives the entry from a directory other than the declared home variable, does not keep `${PATH}` behind it, omits the `[ -x <home>/runtime/bin/node ]` guard, or places the block before the bundled sync or after the handover; each refusal names the line and the assignment it read | `if (environmentEntries.length === 0) {` | `scripts/check-shell-handover.mjs:196` | the four control shells: no prefix, a prefix before the sync, a prefix without the guard, and a second PATH assignment | the accepted value pattern is `scripts/check-shell-handover.mjs:113`, the guard matcher `:179`, the order rule `:238`–`:250`, and the rule is judged from `main` at `:1066`; the pass output prints each PATH assignment with its guard line (`:1084`); the same block's one-copy rule is the new gate's `layout-shell` (`B61`) |
+| `B59` | runtime-environment gate: an ambient read outside the environment bundle | `ambient-environment`: one violation per `process.env`/`process.execPath` read in `packages/*/src` and `packages/*/client` that is not under `packages/uniterra-runtime/src/`, naming the file, line and expression; comments and string literals are masked first, so a message that names `process.env` is prose | `if (isRuntimeSource(read.path)) continue` | `scripts/check-runtime-environment.mjs:480` | adding `env: process.env` to a bundle's child start | the reads are collected at `scripts/check-runtime-environment.mjs:466`–`:490`; on this tree the only two are `packages/uniterra-runtime/src/environment.js:79` and `:94` (the gate prints them); the masker is `maskSource` (`:261`) |
+| `B60` | runtime-environment gate: the service seam exists on both sides | `runtime-provide` when no code line in the environment bundle contains `ctx.provide('uniterraRuntime'`, or when there is a second one; `runtime-consume` when `packages/uniterra/src/index.js` has no code line with `ctx.get('uniterraRuntime')` — a tree where the seam exists on one side only is refused, so deleting the consumer cannot satisfy the first rule | `if (providers.length === 0) {` | `scripts/check-runtime-environment.mjs:508` | deleting `ctx.get('uniterraRuntime')` from the desktop verb while keeping the provider | the consumer check is `scripts/check-runtime-environment.mjs:519`, the second-provider check `:516`; the needles are `:66`–`:67`, matched with comments masked (`:205`) so the JSDoc naming the service is not the code |
+| `B61` | runtime-environment gate: a second copy of the environment's layout | `layout-shell` when the shell names `runtime/bin` other than exactly twice, or the two mentions are not the `-x` test and the PATH entry it opens as one block; `layout-install` when the install step does not declare each of `runtime`, `record.json` and `bin` exactly once, or does not derive the record path and the entry path from the home once each; the `'bin'` inside the node distribution's own root is exempt | `if (occurrences.length !== 2) {` | `scripts/check-runtime-environment.mjs:548` | a third `runtime/bin` mention in the shell, or a second `join(home, runtimeDirName, …)` in the installer | the shell shape rules are `scripts/check-runtime-environment.mjs:559`–`:592`; the installer declarations are `:612`–`:614` with the once-only checks `:623`–`:633`, and the two derived paths `:635`–`:660`; the exemptions are the paragraph at `:596`–`:603` |
+| `B62` | runtime-environment gate: pass | prints the files read, the two ambient reads, the provider and consumer lines, the shell's two `runtime/bin` roles, the installer's declared literals and derived paths, then `ok — the environment is owned once: …`; exit 0 | `if (violations.length > 0) {` (does not fire) | `scripts/check-runtime-environment.mjs:670` | the current tree: 22 bundle files, 2 ambient reads, one provider, one consumer, one shell layout, one install layout | the pass row is the fall-through of the `violations.length > 0` guard; output `scripts/check-runtime-environment.mjs:682`–`:710`; an unreadable input is an instrument failure before any rule runs (`:82`) |
 
 Conditionals read but not rowed are listed in **Not inventoried** at the end, each with its reason.
 
 ## Selection paths
 
-The generator and the three gates are single-pass command flows, so each has one graph. The installer
+The generator and the four gates are single-pass command flows, so each has one graph. The installer
 and the vendored build are *phase pipelines*: a run performs several phases in order, and each phase
 has its own selection, so their graphs branch from one entry node with an edge per phase rather than
-pretending one predicate decides the whole run. The three gates collect **every** violation rather
+pretending one predicate decides the whole run. The four gates collect **every** violation rather
 than stopping at the first, so their graphs fan out from the entry at each rule and carry the pass row
 off the final "no violation" predicate; a "fires" edge is one rule's refusal, and several can fire in
 one run.
@@ -170,25 +179,26 @@ flowchart TD
 ```mermaid
 flowchart TD
   E2(["node scripts/install-uniterra.mjs [--home DIR]"])
-  P21{"phase 1: arg is --home with one DIR?<br/>scripts/install-uniterra.mjs:875"}
-  P22{"phase 1: --home, else DSH_HOME, else ~/.uniterra<br/>scripts/install-uniterra.mjs:393"}
-  P23{"phase 1: home and profile paths are directories?<br/>scripts/install-uniterra.mjs:642"}
-  P24{"phase 1: any own-bundle path owned by a non-package?<br/>scripts/install-uniterra.mjs:672"}
-  P25{"phase 2: profile manifest absent?<br/>scripts/install-uniterra.mjs:681"}
-  P26{"phase 2: --sync exit 0?<br/>scripts/install-uniterra.mjs:704"}
-  P27{"phase 3: created by this run?<br/>scripts/install-uniterra.mjs:742"}
-  P28{"phase 3: declared bundle missing on an installed profile?<br/>scripts/install-uniterra.mjs:742"}
-  P29{"phase 3: declared bundle missing on the created profile?<br/>scripts/install-uniterra.mjs:754"}
-  P30{"phase 3: dsh launcher answers -V?<br/>scripts/install-uniterra.mjs:730"}
-  P31{"phase 3: launcher-reserved desktop profile?<br/>scripts/install-uniterra.mjs:549"}
-  P32{"phase 3: host install exit 0 and every declared bundle resolves?<br/>scripts/install-uniterra.mjs:564"}
-  P33{"phase 4: path under node_modules exists?<br/>scripts/install-uniterra.mjs:590"}
-  P34{"phase 4: this tree carries the package?<br/>scripts/install-uniterra.mjs:592"}
-  P35{"phase 4: node is a symlink?<br/>scripts/install-uniterra.mjs:596"}
-  P36{"phase 4: link target resolves?<br/>scripts/install-uniterra.mjs:598"}
-  P37{"phase 4: directory declares this bundle?<br/>scripts/install-uniterra.mjs:614"}
-  P38{"phase 4: target declares this bundle and resolves to packages/bundle?<br/>scripts/install-uniterra.mjs:606"}
-  P39{"phase 5: a step failed after this run created paths?<br/>scripts/install-uniterra.mjs:173"}
+  P21{"phase 1: arg is --home with one DIR?<br/>scripts/install-uniterra.mjs:976"}
+  P22{"phase 1: --home, else DSH_HOME, else ~/.uniterra<br/>scripts/install-uniterra.mjs:411"}
+  P23{"phase 1: home and profile paths are directories?<br/>scripts/install-uniterra.mjs:732"}
+  P40{"phase 1: the home's environment record still answers?<br/>scripts/install-uniterra.mjs:746"}
+  P24{"phase 1: any own-bundle path owned by a non-package?<br/>scripts/install-uniterra.mjs:773"}
+  P25{"phase 2: profile manifest absent?<br/>scripts/install-uniterra.mjs:782"}
+  P26{"phase 2: --sync exit 0?<br/>scripts/install-uniterra.mjs:805"}
+  P27{"phase 3: created by this run?<br/>scripts/install-uniterra.mjs:843"}
+  P28{"phase 3: declared bundle missing on an installed profile?<br/>scripts/install-uniterra.mjs:843"}
+  P29{"phase 3: declared bundle missing on the created profile?<br/>scripts/install-uniterra.mjs:855"}
+  P30{"phase 3: dsh launcher answers -V?<br/>scripts/install-uniterra.mjs:831"}
+  P31{"phase 3: launcher-reserved desktop profile?<br/>scripts/install-uniterra.mjs:567"}
+  P32{"phase 3: host install exit 0 and every declared bundle resolves?<br/>scripts/install-uniterra.mjs:582"}
+  P33{"phase 4: path under node_modules exists?<br/>scripts/install-uniterra.mjs:608"}
+  P34{"phase 4: this tree carries the package?<br/>scripts/install-uniterra.mjs:610"}
+  P35{"phase 4: node is a symlink?<br/>scripts/install-uniterra.mjs:614"}
+  P36{"phase 4: link target resolves?<br/>scripts/install-uniterra.mjs:616"}
+  P37{"phase 4: directory declares this bundle?<br/>scripts/install-uniterra.mjs:632"}
+  P38{"phase 4: target declares this bundle and resolves to packages/bundle?<br/>scripts/install-uniterra.mjs:624"}
+  P39{"phase 5: a step failed after this run created paths?<br/>scripts/install-uniterra.mjs:191"}
   B15["B15 usage refusal, exit 1"]
   B16["B16 chosen home: --home, DSH_HOME, ~/.uniterra"]
   B17["B17 home or profile path is not a directory, exit 1"]
@@ -203,6 +213,7 @@ flowchart TD
   B26["B26 no launcher on PATH: profile-install-failed, exit 1"]
   B27["B27 first install failed: profile kept, exit 1"]
   B28["B28 rollback of what this run created"]
+  B57["B57 environment-broken: the install step refuses, nothing repaired"]
   E2 -- "phase 1: argv and home" --> P21
   P21 -- "no" --> B15
   P21 -- "yes" --> P23
@@ -210,7 +221,9 @@ flowchart TD
   P22 -- "--home" --> B16
   P22 -- "DSH_HOME, else ~/.uniterra" --> B16
   P23 -- "no" --> B17
-  P23 -- "yes" --> P24
+  P23 -- "yes" --> P40
+  P40 -- "no: environment-broken" --> B57
+  P40 -- "yes, or no record" --> P24
   P24 -- "yes" --> B20
   P24 -- "no: phase 2" --> P25
   P25 -- "yes: created and seeded" --> B18
@@ -287,13 +300,14 @@ flowchart TD
 ```mermaid
 flowchart TD
   E4(["node scripts/check-shell-handover.mjs"])
-  P51{"bin.uniterra == bin/uniterra?<br/>scripts/check-shell-handover.mjs:281"}
-  P52{"exactly one sync, before every handover?<br/>scripts/check-shell-handover.mjs:929"}
-  P53{"exec dsh, once per execution path?<br/>scripts/check-shell-handover.mjs:659"}
-  P54{"--profile names a profiles/ directory?<br/>scripts/check-shell-handover.mjs:561"}
-  P55{"only the installer and plumbing run?<br/>scripts/check-shell-handover.mjs:721"}
-  P56{"no violation recorded?<br/>scripts/check-shell-handover.mjs:951"}
-  P57{"one exported DSH_HOME, not ~/.dsh, before the sync?<br/>scripts/check-shell-handover.mjs:103"}
+  P51{"bin.uniterra == bin/uniterra?<br/>scripts/check-shell-handover.mjs:396"}
+  P52{"exactly one sync, before every handover?<br/>scripts/check-shell-handover.mjs:1045"}
+  P53{"exec dsh, once per execution path?<br/>scripts/check-shell-handover.mjs:775"}
+  P54{"--profile names a profiles/ directory?<br/>scripts/check-shell-handover.mjs:676"}
+  P55{"only the installer and plumbing run?<br/>scripts/check-shell-handover.mjs:837"}
+  P56{"no violation recorded?<br/>scripts/check-shell-handover.mjs:1068"}
+  P57{"one exported DSH_HOME, not ~/.dsh, before the sync?<br/>scripts/check-shell-handover.mjs:124"}
+  P58{"one guarded home-environment PATH entry?<br/>scripts/check-shell-handover.mjs:196"}
   B36["B36 declared executable refusal, exit 1"]
   B37["B37 zero, second or late bundled sync, exit 1"]
   B38["B38 handover not exec dsh, or more than once, exit 1"]
@@ -301,6 +315,7 @@ flowchart TD
   B40["B40 application launch or third command, exit 1"]
   B41["B41 pass: one sync and one handover per run, exit 0"]
   B56["B56 home-isolation refusal, exit 1"]
+  B58["B58 environment-prefix refusal, exit 1"]
   E4 -- "rule 1" --> P51
   E4 -- "rule 2" --> P52
   E4 -- "rule 3" --> P53
@@ -314,6 +329,8 @@ flowchart TD
   E4 -- "all rules" --> P56
   E4 -- "rule 6" --> P57
   P57 -- "fires" --> B56
+  E4 -- "rule 7" --> P58
+  P58 -- "fires" --> B58
   P56 -- "yes" --> B41
 ```
 
@@ -360,7 +377,7 @@ flowchart TD
   P71{"bench entry exports takeSample?<br/>scripts/check-bench-monopoly.mjs:1618"}
   P72{"harness imports or loads child_process?<br/>scripts/check-bench-monopoly.mjs:1463"}
   P73{"harness creates its own scratch directory?<br/>scripts/check-bench-monopoly.mjs:1520"}
-  P74{"every destination resolves to testing/generated or the bench scratch root?<br/>scripts/check-bench-monopoly.mjs:1356"}
+  P74{"every destination resolves to testing/generated or the bench scratch root?<br/>scripts/check-bench-monopoly.mjs:1355"}
   P75{"only bench entry imported, and takeSample called?<br/>scripts/check-bench-monopoly.mjs:1513"}
   P76{"F1-F7 each read, every spec has a harness?<br/>scripts/check-bench-monopoly.mjs:1660"}
   P77{"no violation recorded?<br/>scripts/check-bench-monopoly.mjs:1701"}
@@ -386,21 +403,49 @@ flowchart TD
   P77 -- "yes" --> B50
 ```
 
+The runtime-environment gate: one rule per owner, then the pass. The rules are independent — each
+collects its own violations and several can fire in one run — so the graph fans out from the entry and
+folds into the final "no violation" predicate.
+
+```mermaid
+flowchart TD
+  E7(["node scripts/check-runtime-environment.mjs"])
+  P81{"a bundle reads process.env/execPath outside packages/uniterra-runtime/src/?<br/>scripts/check-runtime-environment.mjs:480"}
+  P82{"the provider and the consumer seam both exist?<br/>scripts/check-runtime-environment.mjs:508"}
+  P83{"the shell's runtime/bin copy is one guarded block?<br/>scripts/check-runtime-environment.mjs:548"}
+  P84{"the install step names each layout literal once?<br/>scripts/check-runtime-environment.mjs:626"}
+  P85{"no violation recorded?<br/>scripts/check-runtime-environment.mjs:670"}
+  B59["B59 ambient-environment: a read outside the environment bundle"]
+  B60["B60 runtime-*: the seam exists on one side only"]
+  B61["B61 layout-*: a second copy of the layout"]
+  B62["B62 pass: the environment is owned once, exit 0"]
+  E7 -- "rule 1: the ambient environment" --> P81
+  E7 -- "rule 2: the service seam" --> P82
+  E7 -- "rule 3: the shell layout" --> P83
+  E7 -- "rule 4: the install layout" --> P84
+  P81 -- "fires" --> B59
+  P82 -- "fires" --> B60
+  P83 -- "fires" --> B61
+  P84 -- "fires" --> B61
+  E7 -- "all rules" --> P85
+  P85 -- "yes" --> B62
+```
+
 ## Invariants and traps
 
 - Every command resolves the repository from its own location, never the working directory —
-  `scripts/build-bundled.mjs:81`, `scripts/install-uniterra.mjs:94`,
-  `scripts/build-vendored-dsh.mjs:24`, `scripts/check-shell-handover.mjs:55`,
+  `scripts/build-bundled.mjs:81`, `scripts/install-uniterra.mjs:95`,
+  `scripts/build-vendored-dsh.mjs:24`, `scripts/check-shell-handover.mjs:63`,
   `scripts/check-vendor-audit.mjs:83`, `scripts/check-bench-monopoly.mjs:57-58`. A `cd` before a run
   changes nothing, which is why the checks can be wired into a CI step from anywhere.
 - `manifests/bundled.json` is the only member list. The generator reads it as the authority
   (`scripts/build-bundled.mjs:82`), and the installer reads it instead of carrying a second list
-  (`scripts/install-uniterra.mjs:97`, `scripts/install-uniterra.mjs:259-314`). A member added to a
+  (`scripts/install-uniterra.mjs:98`, `scripts/install-uniterra.mjs:277-332`). A member added to a
   profile by hand disappears on the next `--sync`.
 - A profile manifest is generated output, never a source. The generator writes it whole from the plan
   (`scripts/build-bundled.mjs:545-562`) and the header says so
   (`scripts/build-bundled.mjs:2-9`); the installer's "create" copy is the generated file itself
-  (`scripts/install-uniterra.mjs:322-339`), so hand-editing a profile's `dsh.profile.bundles` is
+  (`scripts/install-uniterra.mjs:340-357`), so hand-editing a profile's `dsh.profile.bundles` is
   undone by the next start.
 - The dependency table is exactly the third-party members, because `dependencies` is the only list
   pnpm installs from (`scripts/build-bundled.mjs:22-27`): an own bundle is linked into the profile by
@@ -428,28 +473,28 @@ flowchart TD
   never deleted (`scripts/build-bundled.mjs:625-626`). `app-boot` does not read the field
   (`scripts/build-bundled.mjs:56`), so it is safe to write.
 - The installer installs dependencies **only on the run that creates the profile**
-  (`scripts/install-uniterra.mjs:39-48`, `scripts/install-uniterra.mjs:726`). An existing profile
+  (`scripts/install-uniterra.mjs:39-48`, `scripts/install-uniterra.mjs:827`). An existing profile
   with a declared bundle missing runs no install and still exits 0
-  (`scripts/install-uniterra.mjs:740-752`), because repairing it would undo a removal and let a start
+  (`scripts/install-uniterra.mjs:841-853`), because repairing it would undo a removal and let a start
   the startup check must refuse succeed (`REQ-F-F4-1`).
-- `desktop` is a launcher-reserved profile (`scripts/install-uniterra.mjs:112-121`): every
+- `desktop` is a launcher-reserved profile (`scripts/install-uniterra.mjs:113-122`): every
   `dsh plugin --profile desktop …` is refused before pnpm starts (`vendor/dsh-harness/apps/cli/src/args.ts:84`,
   `vendor/dsh-harness/apps/cli/src/args.ts:199`), so the installer runs `pnpm install` in that profile
-  directory instead (`scripts/install-uniterra.mjs:550-563`).
+  directory instead (`scripts/install-uniterra.mjs:568-581`).
 - Rollback removes only what this run created, newest first, and keeps a directory whose content it
-  did not create (`scripts/install-uniterra.mjs:208-246`). A first install the registry could not
+  did not create (`scripts/install-uniterra.mjs:226-264`). A first install the registry could not
   complete is the one failure that does **not** roll back
-  (`scripts/install-uniterra.mjs:185-201`).
+  (`scripts/install-uniterra.mjs:203-219`).
 - The vendored tree builds only through its own lifecycle, with `CI=1` and a frozen lockfile
   (`scripts/build-vendored-dsh.mjs:57-72`), and never touches the parent repository's Git config; the
   ledger's no-op `postinstall` is what keeps `pnpm install` from reconfiguring this worktree
   (`vendor/dsh-harness/VENDOR.md:52-54`).
-- The shell gate also judges the home the shell hands over (`home-isolation`, `scripts/check-shell-handover.mjs:103`): exactly one `DSH_HOME=${DSH_HOME:-<dir>}` declaration, exported before the sync, whose default is not `~/.dsh`. `dsh` resolves `$DSH_HOME` first (`vendor/dsh-harness/packages/util/home-paths/src/index.ts:135`), so a shell that supplies none installs into and boots from the home an independently installed dsh owns; the gate decides that, not a review.
+- The shell gate also judges the home the shell hands over (`home-isolation`, `scripts/check-shell-handover.mjs:124`): exactly one `DSH_HOME=${DSH_HOME:-<dir>}` declaration, exported before the sync, whose default is not `~/.dsh`. `dsh` resolves `$DSH_HOME` first (`vendor/dsh-harness/packages/util/home-paths/src/index.ts:135`), so a shell that supplies none installs into and boots from the home an independently installed dsh owns; the gate decides that, not a review.
 - The shell gate reads the executable the manifest declares, not a path it chose itself
-  (`scripts/check-shell-handover.mjs:262-294`), tokenizes the script instead of counting lines
-  (`scripts/check-shell-handover.mjs:387-522`), and enforces order as well as count
-  (`scripts/check-shell-handover.mjs:793-822`) — a sync moved after the handover is never reached and
-  the count alone would not notice (`scripts/check-shell-handover.mjs:793-795`).
+  (`scripts/check-shell-handover.mjs:377-409`), tokenizes the script instead of counting lines
+  (`scripts/check-shell-handover.mjs:502-637`), and enforces order as well as count
+  (`scripts/check-shell-handover.mjs:909-938`) — a sync moved after the handover is never reached and
+  the count alone would not notice (`scripts/check-shell-handover.mjs:909-911`).
 - The vendor audit refuses to pass when it cannot fetch the pinned archive
   (`scripts/check-vendor-audit.mjs:51-56`, `scripts/check-vendor-audit.mjs:521-548`): exit 2 is an
   unusable instrument, exit 1 is a rule violation (`scripts/check-vendor-audit.mjs:59-60`). It checks
@@ -461,9 +506,21 @@ flowchart TD
   where it resolves, not by what the call is called (`scripts/check-bench-monopoly.mjs:1348-1379`),
   and `testing/generated/**` may be written but not deleted
   (`scripts/check-bench-monopoly.mjs:1370-1375`).
-- None of the five commands writes outside its own target: the generator writes `profiles/` and the
+- The install step judges an existing environment and owns no part of it: `judgeEnvironment`
+  (`scripts/install-uniterra.mjs:653`) reads `runtime/record.json`, checks that the pieces it names exist
+  and answer, and refuses a broken one before the first write; it does not download, unpack or write a
+  record, because a repair here would make `environment-broken` unreachable (`REQ-A-J-2`). The layout it
+  names once (`runtime`, `record.json`, `bin`) is the shell's and the bundle's own, which is what
+  `check-runtime-environment.mjs`'s `layout-*` rule holds to one copy.
+- The environment's owner is one bundle, and two gates say so: `check-runtime-environment.mjs` refuses any
+  `process.env`/`process.execPath` read outside `packages/uniterra-runtime/src/` (`ambient-environment`), a
+  service seam present on one side only (`runtime-*`), and a second copy of the layout (`layout-*`);
+  `check-shell-handover.mjs` refuses an environment prefix that is unguarded, second, derived from another
+  home or out of order (`environment-prefix`). A child started with the ambient environment is refused by
+  a gate, not caught in review.
+- None of the seven commands writes outside its own target: the generator writes `profiles/` and the
   named home, the installer writes the resolved home, the vendored build writes `vendor/dsh-harness`,
-  and the three checks write nothing — not enforced by a shared guard, but true of every write site
+  and the four checks write nothing — not enforced by a shared guard, but true of every write site
   read for this study.
 
 ## Verify
@@ -471,23 +528,29 @@ flowchart TD
 ```sh
 for f in scripts/*.mjs; do node --check "$f"; done
 
-# the three gates; all read-only
+# the four gates; all read-only
 node scripts/check-shell-handover.mjs
+node scripts/check-runtime-environment.mjs
 node scripts/check-bench-monopoly.mjs
 node scripts/check-vendor-audit.mjs   # first run fetches the pinned archive (~43 MB) into $TMPDIR
 ```
 
 `build-bundled.mjs` rewrites `profiles/` only when the manifest or a package version changed, so it is
 safe to run on a clean tree; `install-uniterra.mjs` and `build-vendored-dsh.mjs` do write (a home and
-the vendored tree), so they are not part of a read-only check. Verified for this study: all six
-`node --check` clean; `check-shell-handover` exit 0 (sync on `bin/uniterra:62`, one handover per run
-over three arms); `check-bench-monopoly` exit 0 (7 harnesses, 0 violations); `check-vendor-audit`
-exit 0 (2 recorded exceptions, 13 symlinks, 10 executable files, 30 upstream + 391 study
-`AGENTS.md`, 3 divergence-table rows).
+the vendored tree), so they are not part of a read-only check. Verified for this study: all seven
+`node --check` clean; `check-shell-handover` exit 0 (home on `bin/uniterra:45`, sync on line 68, the
+environment block on 77–80, one handover per run over three arms); `check-runtime-environment` exit 0
+(22 bundle files, 2 ambient reads, one provider, one consumer, one shell layout, one install layout);
+`check-bench-monopoly` exit 0 (7 harnesses, 0 violations). `check-vendor-audit` reached no verdict this
+round: on this tree it exits 2 with `vendor-audit: FAIL (audit-output-unrecognized)` — the working tree
+carries the vendored tree's own install and build state from a desktop build
+(`vendor/dsh-harness/node_modules`, `vendor/dsh-harness/apps/desktop/.desktop-build`), and the audit's
+dry run against an installed tree produces output it does not recognise (`rsync: … not empty, cannot
+delete`). The last recorded clean run is `B42`'s.
 
 ## Nested package roots
 
-`None — this directory is a leaf; no deeper unit owns an entry point.` All six files are executables
+`None — this directory is a leaf; no deeper unit owns an entry point.` All seven files are executables
 at one level; the helpers they import are Node built-ins, and every other tree they touch
 (`profiles/`, `packages/`, `testing/`, `manifests/`, `bin/`, `vendor/dsh-harness/`) is another study
 unit's root.
@@ -496,21 +559,21 @@ unit's root.
 
 Read, but deliberately not rowed, with the reason:
 
-- **The shell tokenizer and its block model** — `scripts/check-shell-handover.mjs:387` (`tokenize`),
-  `:596` (`classify`), `:824` (`stripComment`), `:871` (`logicalLines`), and the block model at `:180`
-  (`openBlock`) and `:194` (`closeBlock`). It decides how the gate reads a line, not what the gate
+- **The shell tokenizer and its block model** — `scripts/check-shell-handover.mjs:502` (`tokenize`),
+  `:711` (`classify`), `:940` (`stripComment`), `:987` (`logicalLines`), and the block model at `:285`
+  (`openBlock`) and `:305` (`closeBlock`). It decides how the gate reads a line, not what the gate
   refuses; every outcome it can produce surfaces through `B36`–`B40`/`B56`. The unbalanced-block violations
-  (`:196`, `:201`, `:920`) can only fire on a shell the handover rules already refuse.
+  (`:307`, `:312`, `:1036`) can only fire on a shell the handover rules already refuse.
 - **The generator's helper validators** — `scripts/build-bundled.mjs:132-165` (`isPlainObject`,
   `requireString`, `requireBundleList`), `:173-201` (`treePackages`), `:674-684` (`packagePathIn`).
   Each only names the failure that `B04`, `B05`, `B07` or `B14` already carries; `packagePathIn`'s
   refusal is folded into `B14` rather than given its own row.
-- **The installer's plan readers** — `scripts/install-uniterra.mjs:347-374` (`ownPackageDirs`,
-  `packageNameAt`), `:474-487` (`declaredDependencyNames`), `:588-620` (`planLink`). `planLink`'s
+- **The installer's plan readers** — `scripts/install-uniterra.mjs:365-392` (`ownPackageDirs`,
+  `packageNameAt`), `:492-505` (`declaredDependencyNames`), `:606-638` (`planLink`). `planLink`'s
   seven actions are rowed as four outcomes (`B20`–`B23`); the other readers only feed those rows.
-- **The installer's duplicate summary** — `scripts/install-uniterra.mjs:845-863`. It re-prints the
+- **The installer's duplicate summary** — `scripts/install-uniterra.mjs:946-964`. It re-prints the
   third-party-missing sentence `B24` already prints per profile; the `nothing changed` line
-  (`:865-867`) is a count of zero actions, not a decision.
+  (`:966-968`) is a count of zero actions, not a decision.
 - **The vendored build's Node comparison** — `scripts/build-vendored-dsh.mjs:34-41`, and the
   `--version` probe's stdout/stderr split (`:86-94`). Folded into `B32` and `B34`; neither has an
   outcome the row does not describe.
@@ -528,9 +591,15 @@ Read, but deliberately not rowed, with the reason:
   (`B53`) and how a `takeSample` call is counted (`B54`); its internal heuristics have no
   caller-observable outcome of their own. The bench-entry precondition (`:1618`, `:1610`) only fires
   when the check is run against a tree that already fails `B54`.
+- **The new gate's maskers** — `scripts/check-runtime-environment.mjs:205` (`maskComments`) and `:261`
+  (`maskSource`) and the tokenizer-like scanning around them (`:104`–`:374`). They decide what counts as a
+  code line; every outcome they can produce surfaces through `B59`–`B61`. `maskComments` keeps string
+  literals because the seam's needle is a call argument, and `maskSource` blanks them because an ambient
+  read is code.
 - **The per-file JSDoc rationales** — the 40–70-line headers of
   `scripts/build-bundled.mjs`, `scripts/install-uniterra.mjs`, `scripts/check-shell-handover.mjs`,
-  `scripts/check-vendor-audit.mjs` and `scripts/check-bench-monopoly.mjs`. They state intent
+  `scripts/check-runtime-environment.mjs`, `scripts/check-vendor-audit.mjs` and
+  `scripts/check-bench-monopoly.mjs`. They state intent
   (`REQ-A-C-1`, `REQ-A-C-2`, `REQ-A-C-3`, `REQ-F-F4-1`, `D013`, `D017`, `D018`, `D020`, `D024`) that
   the cited predicates enforce; a claim with no enforcing line is recorded in **Invariants** as
   `not enforced` rather than rowed.
@@ -541,7 +610,8 @@ Read, but deliberately not rowed, with the reason:
 
 ## Provenance
 
-- generated: `4f5db206b6ba766d495dc7346827de1858bd9cf3` @ `2026-12-02`
+- generated: `9bd074d5b6281d66df23e4f9a46309372e469af3` @ `2026-12-02`
 - re-check: at the home-isolation change (2026-12-02) — `B16` reworded, `B56` added, every `scripts/check-shell-handover.mjs:` and `scripts/install-uniterra.mjs:` citation re-mapped by hunk, and the four negative controls recorded under `B56`.
+- re-check: at the isolated-dependency-environment change (2026-12-02, committed in `9bd074d5`) — `B57`–`B62` added; every `scripts/install-uniterra.mjs:` and `scripts/check-shell-handover.mjs:` citation re-mapped from `git diff -U0`'s hunks (893 → 994 and 988 → 1,109 lines); the new gate (`scripts/check-runtime-environment.mjs`, 713 lines) entered the scope, the entry-point table, the graphs and the verify block; the pass row's verified run updated to the current shell.
 - by: `pdd-study` round `1`
 <!-- study:end -->
