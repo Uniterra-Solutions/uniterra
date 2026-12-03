@@ -17,8 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remote entry writes that build's completion record beside the tree; the verb now adopts it when the
   tree carries the record and both launch artifacts, records it in the home and launches, with no rebuild
   and no Git needed. A checkout (`--from`) has no such record, so a contributor's tree still builds.
-- **A rebuild that is needed can be stamped without Git.** The delivery record now names the release
-  commit as well as the version, so a tree whose artifacts were removed rebuilds instead of failing.
+- **The delivery record names the release commit.** The `.uniterra-source.json` the remote entry leaves
+  beside a downloaded tree now carries `commit`, the release commit that tree's build was stamped with,
+  as well as the version and install time.
 - **`uniterra desktop --start` prepares the home once.** It ran the installer twice and printed its log
   twice; one preparation now serves both the gateway start and the verb.
 
