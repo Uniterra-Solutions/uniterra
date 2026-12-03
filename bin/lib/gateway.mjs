@@ -119,9 +119,16 @@ export async function readGateway(home) {
  * @returns {number} the installer's status.
  */
 export function prepareHome(root, home) {
+  // The installer delegates a first profile's dependency install to the
+  // launcher, so it needs one before any profile exists. A `dsh` on `PATH` is
+  // the installation's launcher and stays the default; when there is none, this
+  // tree's built vendored CLI is named explicitly instead of failing a probe the
+  // CLI can already answer.
+  const launcher = launcherOf(root, home);
+  const explicit = launcher.args.length > 0 ? { UNITERRA_DSH: launcher.args[0] } : {};
   const result = runInherit(process.execPath, [`${root}/scripts/install-uniterra.mjs`], {
     cwd: root,
-    env: childEnvironment(home),
+    env: childEnvironment(home, explicit),
   });
   if (result.error !== undefined) {
     throw new CliError('installer-failed', `the home could not be prepared: ${result.error.message}`);

@@ -6,15 +6,21 @@
     "url": "https://github.com/Uniterra-Solutions/uniterra.git",
     "directory": "packages/uniterra"
   },
-  "description": "The desktop verb as a profile bundle: builds the desktop from this checkout when that build is missing, then launches it and passes its exit code back",
+  "description": "The product's remote entry and the desktop verb bundle: npx installs this version on a machine that has no checkout yet, and the profile row opens the desktop against the gateway",
   "type": "module",
   "main": "src/index.js",
+  "bin": {
+    "uniterra": "bin/uniterra.js"
+  },
   "exports": {
     ".": "./src/index.js",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
+    "bin",
+    "bootstrap",
+    "!bootstrap/*.test.mjs",
     "cordis.patch.yml"
   ],
   "license": "MIT",

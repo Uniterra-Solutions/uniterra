@@ -11,6 +11,16 @@ the row in `cordis.patch.yml` plus `src/`, which runs two of the repository's ow
 entry points and writes one small record. It depends on no package outside Node's
 standard library.
 
+It has a second face, and it is the package's `bin`: `npx
+@uniterra-solutions/uniterra` installs this version on a machine that has no
+checkout yet. That entry does not open a window and does not route the verb: it
+downloads the version's source from its tag archive, builds the vendored backend,
+and then runs the source tree's own `bin/uniterra install`, which prepares the
+home and registers the command. Every other command is forwarded to the installed
+CLI, so the lifecycle has one owner (`bin/uniterra`) and this entry is its
+delivery. `--from DIR` builds a checkout instead of downloading, and
+`--no-build` accepts one whose backend is built.
+
 ## What the verb reads
 
 The launcher hands the tree every argument after its own flags as one immutable
@@ -118,7 +128,12 @@ of our own is built (PRD `D1`).
 
 | File | Role |
 | --- | --- |
-| `package.json` | The bundle package; `dsh.bundle.patch` points at `cordis.patch.yml`. |
+| `package.json` | The package; `dsh.bundle.patch` points at `cordis.patch.yml`, and `bin` is the remote entry. |
+| `bin/uniterra.js` | The remote entry's command: installs the version, then forwards every other command. |
+| `bootstrap/main.js` | The delivery: source, build, home, registration, and the forwarded command. |
+| `bootstrap/cli.js` | The entry's argument surface and usage text; pure. |
+| `bootstrap/source.js` | The tag archive, the source root, extraction, and the tree's verification. |
+| `bootstrap/build.js` | The tree's pinned pnpm, provisioned into the source root, and the one build entry. |
 | `cordis.patch.yml` | Inserts the verb's row; the row is disabled outside a profile launcher. |
 | `src/index.js` | The plugin: reads the first inner argument, routes `desktop`, requests the exit. |
 | `src/desktop.js` | The verb: build state, build, completion record, launch, exit code. |

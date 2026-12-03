@@ -50,7 +50,34 @@ repositories and are installed from them at first start.
 Node 24 is not optional: the vendored tree declares `engines.node >= 24.9.0`,
 and building it on an older runtime is unsupported upstream.
 
-## Getting started
+## Install
+
+```sh
+npx @uniterra-solutions/uniterra
+
+uniterra start               # start the gateway; prints the URL
+uniterra tui                 # or enter the terminal interface
+uniterra desktop             # open the desktop; it attaches to the running gateway
+```
+
+`npx` runs the published package's one command: it downloads this version's
+source from its release tag, builds the vendored backend with the `pnpm` the
+tree pins, prepares `~/.uniterra`, and registers `uniterra` — a symlink in
+`~/.local/bin` (or `--bin-dir`), bash and zsh completion. The source tree is
+kept under `~/.local/share/uniterra/source/<version>`, not in the home, so
+`uniterra uninstall --purge` removes it with the home. Running the same version
+again reuses that tree and only repairs what is missing; `npx
+@uniterra-solutions/uniterra <command>` installs the version and then runs the
+command.
+
+`--from DIR` builds a checkout on this machine instead of downloading, and
+`--no-build` accepts a checkout whose vendored backend is already built; those
+are the two flags a contributor uses. The first `desktop` still needs Xcode
+Command Line Tools (`git` and `cc`): the desktop application is built from the
+same checkout, and the product names a missing tool rather than installing a
+compiler for you.
+
+## From a checkout
 
 ```sh
 pnpm install                 # the workspace and its six packages
@@ -72,9 +99,9 @@ the gateway is running and `3` when it is stopped, so a script can branch on it.
 lifecycle; `uniterra help <command>` prints one command's usage and exit codes.
 
 The CLI resolves a `dsh` already on `PATH` first — the launcher an installation
-carries — and falls back to the vendored build. The first install's dependency
-step still calls `dsh` from `PATH`, so a machine without one needs the build
-below and a `dsh` on `PATH`.
+carries — and falls back to the vendored build. `install` hands the installer
+that fallback explicitly, so a checkout whose vendored backend is built installs
+without a separate `dsh`.
 
 The build is the slow step: it installs the vendored tree's dependency graph and
 runs upstream's artifact build, producing `vendor/dsh-harness/apps/cli/lib/bin.js`.

@@ -111,6 +111,23 @@ const generatorPath = join(repoRoot, generatorEntry);
 const launcherName = 'dsh';
 
 /**
+ * The launcher this run uses. An explicit `UNITERRA_DSH` — the CLI the remote
+ * entry built from this tree — wins over the `dsh` an independent installation
+ * put on `PATH`: the remote entry runs on a machine that has no `dsh` at all,
+ * so probing `PATH` there would refuse an install this tree can carry out with
+ * its own launcher. The explicit path is run on this process's Node, because
+ * the vendored `lib/bin.js` is a script, not a binary the caller installed.
+ * @returns {{command: string, prefix: string[], display: string}} the invocation.
+ */
+function launcherInvocation() {
+  const explicit = process.env.UNITERRA_DSH;
+  if (typeof explicit !== 'string' || explicit === '') {
+    return { command: launcherName, prefix: [], display: launcherName };
+  }
+  return { command: process.execPath, prefix: [explicit], display: explicit };
+}
+
+/**
  * Profiles the launcher reserves for the Electron application.
  * `rejectElectronProfile` in `vendor/dsh-harness/apps/cli/src/args.ts` (lines 84
  * and 199) refuses `desktop` on every invocation but the Electron carrier's
@@ -540,14 +557,15 @@ function missingBundles(plan, members) {
  *   `undefined` after naming why PATH has no launcher to delegate to.
  */
 function findLauncher() {
-  const probe = spawnSync(launcherName, ['-V'], { encoding: 'utf8' });
+  const launcher = launcherInvocation();
+  const probe = spawnSync(launcher.command, [...launcher.prefix, '-V'], { encoding: 'utf8' });
   if (probe.error === undefined && probe.status === 0) {
-    return { version: probe.stdout.trim() };
+    return { version: probe.stdout.trim(), display: launcher.display };
   }
   const reason = probe.error === undefined
     ? 'exit ' + String(probe.status) + (probe.stderr.trim() === '' ? '' : ': ' + probe.stderr.trim())
     : probe.error.message;
-  console.error(label + ' the dsh launcher on PATH did not answer "' + launcherName + ' -V" (' + reason + ')');
+  console.error(label + ' the dsh launcher ' + launcher.display + ' did not answer "-V" (' + reason + ')');
   return undefined;
 }
 
@@ -565,9 +583,10 @@ function findLauncher() {
  */
 function runProfileInstall(plan, missing, home) {
   const reserved = launcherReservedProfiles.has(plan.name);
+  const launcher = launcherInvocation();
   const command = reserved
     ? 'pnpm install'
-    : launcherName + ' plugin --profile ' + plan.name + ' install';
+    : launcher.display + ' plugin --profile ' + plan.name + ' install';
   console.log(
     label + ' ' + profilesDirName + '/' + plan.name + ': ' + String(missing.length) +
       ' declared bundle(s) not installed (' + missing.join(', ') + '); running \'' + command + '\'' +
@@ -575,7 +594,7 @@ function runProfileInstall(plan, missing, home) {
   );
   const result = reserved
     ? spawnSync('pnpm', ['install'], { cwd: plan.dir, stdio: 'inherit' })
-    : spawnSync(launcherName, ['plugin', '--profile', plan.name, 'install'], {
+    : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install'], {
       stdio: 'inherit',
       env: { ...process.env, DSH_HOME: home },
     });
@@ -832,10 +851,10 @@ function install(home) {
       installFailed(
         'profiles/' + needingInstall.map(plan => plan.name).join(', profiles/') +
           ' are created by this run and declare bundles that are not installed, and this run will not ' +
-          're-implement the install without the dsh launcher on PATH',
+          're-implement the install without the dsh launcher',
       );
     }
-    console.log(label + ' dsh launcher: ' + launcher.version + ' on PATH');
+    console.log(label + ' dsh launcher: ' + launcher.version + ' (' + launcher.display + ')');
   }
   let installActions = 0;
   for (const plan of plans) {

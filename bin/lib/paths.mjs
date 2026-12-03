@@ -43,6 +43,24 @@ export function homeOf(env) {
 }
 
 /**
+ * Where the remote entry keeps the source trees it installs from: the user's
+ * data directory, beside the completions, so the product home stays the place
+ * data lives. `UNITERRA_SOURCE_DIR` wins, and the remote entry
+ * (`packages/uniterra/bootstrap/source.js`) resolves the same variable the same
+ * way — this reading exists so `doctor` can report the trees and
+ * `uninstall --purge` can remove them.
+ * @param {NodeJS.ProcessEnv} [env] - the environment.
+ * @returns {string} the absolute directory.
+ */
+export function sourceRootOf(env = process.env) {
+  const explicit = env.UNITERRA_SOURCE_DIR;
+  if (typeof explicit === 'string' && explicit !== '') return resolve(explicit);
+  const data = env.XDG_DATA_HOME;
+  const base = typeof data === 'string' && data !== '' ? resolve(data) : join(homedir(), '.local', 'share');
+  return join(base, 'uniterra', 'source');
+}
+
+/**
  * The environment's Node, when the home carries one.
  * @param {string} home - the product home.
  * @returns {string | undefined} the provisioned Node, or undefined on a first start.

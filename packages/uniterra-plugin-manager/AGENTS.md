@@ -237,7 +237,7 @@ flowchart TD
 - The check's `unsupported` list is validated (`packages/uniterra-plugin-manager/src/profile.js:183`) and never presented: `viewOf` reads no `record.unsupported`. A malformed entry refuses the whole list; a well-formed one is invisible on the page.
 - Layer order is the only ordering guard: this bundle is third, directly after `uniterra-startup-check` (`manifests/bundled.json`, order 20 then 30; `packages/uniterra-plugin-manager/cordis.patch.yml:1`–`:5`), because the check must have written the record before `readView` reads it. Nothing in code checks the order; a misordered or hand-edited profile reaches B06 rather than an error.
 - The package's export map exposes only `src/index.js`, `client/client.js`, the locale and `package.json` (`packages/uniterra-plugin-manager/package.json:8`–`:13`); the flow harnesses reach `src/view.js` and `src/profile.js` by relative path (`testing/flows/F7.harness.mjs:58`–`:59`, `testing/flows/F1.harness.mjs:38`). Renaming an export there breaks the harness, not the bundle.
-- The market's Installed tab is a second surface that lists every profile dependency except its own in-box bundles (`README.md:160`–`:166`), so "no control" is this page's rule, not a lock on the installation.
+- The market's Installed tab is a second surface that lists every profile dependency except its own in-box bundles (`packages/uniterra-plugin-manager/README.md:160`–`:166`), so "no control" is this page's rule, not a lock on the installation.
 
 ## Verify
 

@@ -21,12 +21,12 @@ that is not the product's, and an Electron shell without the external-gateway se
 
 | Entry point | Invocation | Site |
 | --- | --- | --- |
-| CLI, bare | `uniterra` (no arguments) | `bin/uniterra:374` |
-| CLI, help and version | `uniterra --help`, `uniterra help <command>`, `uniterra version` | `bin/uniterra:375`–`:392` |
-| CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:393`–`:405` |
-| CLI, unknown word | any other first word | `bin/uniterra:406` |
+| CLI, bare | `uniterra` (no arguments) | `bin/uniterra:408` |
+| CLI, help and version | `uniterra --help`, `uniterra help <command>`, `uniterra version` | `bin/uniterra:409`–`:392` |
+| CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:427`–`:405` |
+| CLI, unknown word | any other first word | `bin/uniterra:460` |
 | `assertProductHome` | every command that uses the home | `bin/uniterra:49` |
-| Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:141`, `:231`, `:272`, `:282`, `:95` |
+| Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:148`, `:231`, `:272`, `:282`, `:95` |
 | Registration | `register`, `unregister`, `registerService`, `registrationOf` | `bin/lib/register.mjs:162`, `:258`, `:200`, `:280` |
 | Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:50`, `:60`, `:72`, `:88` |
 | Process facts | `isAlive`, `commandOf`, `readTail`, `spawnDetached` | `bin/lib/process.mjs:28`, `:43`, `:147`, `:102` |
@@ -35,26 +35,26 @@ that is not the product's, and an Electron shell without the external-gateway se
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `B01` | bare command | enters the TUI exactly as before: prepare the home, run `dsh --profile uniterra` | `if (first === undefined) return commandTui([])` | `bin/uniterra:374` | `uniterra` | no gateway is started; `B13`'s path |
-| `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:375`, `:379` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:383` excludes `help` and `version` from `assertProductHome` |
-| `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:49` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
-| `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command', …)` | `bin/uniterra:406` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:178` |
-| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote | `function commandInstall(args) {` | `bin/uniterra:118` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | a path that already holds a foreign file is refused as `registration-conflict` (`bin/lib/register.mjs:169`); the installer is `prepareHome` (`bin/lib/gateway.mjs:118`) |
+| `B01` | bare command | enters the TUI exactly as before: prepare the home, run `dsh --profile uniterra` | `if (first === undefined) return commandTui([])` | `bin/uniterra:426` | `uniterra` | no gateway is started; `B13`'s path |
+| `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:427`, `:431` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:417` excludes `help` and `version` from `assertProductHome` |
+| `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:50` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
+| `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command', …)` | `bin/uniterra:440` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:178` |
+| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote | `function commandInstall(args) {` | `bin/uniterra:118` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | a path that already holds a foreign file is refused as `registration-conflict` (`bin/lib/register.mjs:169`); the installer is `prepareHome` (`bin/lib/gateway.mjs:122`), which names the built vendored CLI as `UNITERRA_DSH` when `PATH` supplies no `dsh` (`bin/lib/gateway.mjs:131`) |
 | `B06` | start, gateway already running | `already-running`, the existing origin and a hint, exit 1; no install runs and no second process starts | `if (before.kind === 'running') {` | `bin/uniterra:151` | `uniterra start` twice | `startGateway` repeats the check under a start lock (`bin/lib/gateway.mjs:95`, `:68`) |
-| `B07` | start, detached | waits for the gateway to publish its record, then prints the origin, the authenticated URL and the stop hint; the child keeps running | `const ready = await waitFor(() => {` | `bin/lib/gateway.mjs:192` | `uniterra start` on a fresh home | the wait budget is 300 s (`startGateway` default); a child that exits early is `gateway-exited`, a silent one `gateway-not-ready`, both with the log tail |
-| `B08` | start, foreground | runs the gateway in this terminal; the terminal owns its output and exit status | `if (foreground) {` | `bin/lib/gateway.mjs:181` | `uniterra gateway` | the launchd agent runs this arm |
-| `B09` | stop | asks the record's process, sends SIGTERM, waits 12 s, then SIGKILL; reports `gateway stopped` or `stop-forced`; removes the record it owns | `export async function stopGateway(options)` | `bin/lib/gateway.mjs:231` | `uniterra stop` | a record whose process is gone or no longer answers the health route is cleared as stale; a record the CLI cannot ask is refused as `gateway-unverified`, never signalled |
-| `B10` | restart | stops what is recorded, then starts one fresh gateway; prints the new origin | `export async function restartGateway(options)` | `bin/lib/gateway.mjs:272` | `uniterra restart` | the home is prepared once before the stop |
+| `B07` | start, detached | waits for the gateway to publish its record, then prints the origin, the authenticated URL and the stop hint; the child keeps running | `const ready = await waitFor(() => {` | `bin/lib/gateway.mjs:202` | `uniterra start` on a fresh home | the wait budget is 300 s (`startGateway` default); a child that exits early is `gateway-exited`, a silent one `gateway-not-ready`, both with the log tail |
+| `B08` | start, foreground | runs the gateway in this terminal; the terminal owns its output and exit status | `if (foreground) {` | `bin/lib/gateway.mjs:191` | `uniterra gateway` | the launchd agent runs this arm |
+| `B09` | stop | asks the record's process, sends SIGTERM, waits 12 s, then SIGKILL; reports `gateway stopped` or `stop-forced`; removes the record it owns | `export async function stopGateway(options)` | `bin/lib/gateway.mjs:241` | `uniterra stop` | a record whose process is gone or no longer answers the health route is cleared as stale; a record the CLI cannot ask is refused as `gateway-unverified`, never signalled |
+| `B10` | restart | stops what is recorded, then starts one fresh gateway; prints the new origin | `export async function restartGateway(options)` | `bin/lib/gateway.mjs:282` | `uniterra restart` | the home is prepared once before the stop |
 | `B11` | status | prints running/pid/origin/version/since/url, or `stopped`; exit 0 running, 3 stopped, 1 unreadable; `--json` prints the same fields | `async function commandStatus(args)` | `bin/uniterra:203` | `uniterra status`; `uniterra status --json` | the reading is `readGateway` (`bin/lib/gateway.mjs:95`): record + pid + health route, then the command line |
-| `B12` | logs | prints the last 80 lines (or `--lines N`), or follows with `tail -f`; an absent log is a sentence, not an error | `const tail = readTail(path, lines)` | `bin/uniterra:231` | `uniterra logs --follow` | the log is `<home>/gateway/gateway.log`; `logs` never starts a gateway |
+| `B12` | logs | prints the last 80 lines (or `--lines N`), or follows with `tail -f`; an absent log is a sentence, not an error | `const tail = readTail(path, lines)` | `bin/uniterra:234` | `uniterra logs --follow` | the log is `<home>/gateway/gateway.log`; `logs` never starts a gateway |
 | `B13` | desktop | attaches to a running gateway by passing its record; without one, runs the desktop verb in its embedded mode; `--start` starts a gateway first and always attaches | `function commandDesktop(args)` | `bin/uniterra:247` | `uniterra desktop`; `uniterra desktop --start` | the record is `UNITERRA_GATEWAY_STATE` (`bin/uniterra:263`); closing the window never stops a gateway |
-| `B14` | tui / plugin | `tui` runs the terminal profile with the remaining words; `plugin` forwards the words to the launcher's own plugin command | `function commandTui(args)` and `function commandPlugin(args)` | `bin/uniterra:269`, `:277` | `uniterra tui --resume abc`; `uniterra plugin --profile uniterra add x` | both prepare the home first; neither is parsed by the product |
-| `B15` | update | if a gateway is running, stops it; runs the installer sync; restarts on the recorded host and port; prints one summary line | `const before = await readGateway(home);` | `bin/uniterra:287` | `uniterra update` | the delivery tree is not replaced; a sync failure is `update-failed` |
-| `B16` | uninstall | refuses while a gateway runs (`gateway-running`); removes only the paths this tree owns; `--purge` removes the home after refusing `/` and the user's home | `if (current.kind === 'running') {` | `bin/uniterra:312` | `uniterra uninstall --purge` | a foreign launcher or completion is left alone by `unregister` (`bin/lib/register.mjs:258`) |
-| `B17` | doctor | prints one line per check — node, launcher, home, runtime, three profiles, command, completions, launch agent, gateway, docker — and exits 1 only when a required check fails | `async function commandDoctor(args)` | `bin/uniterra:333` | `uniterra doctor --bin-dir /tmp/bin --data-dir /tmp/data` | every check is a read; `--bin-dir`/`--data-dir` check a non-default registration |
-| `B18` | registration ownership | a path that is not this installation's launcher symlink is refused rather than replaced | `if (!pointsAt(command, launcher)) {` | `bin/lib/register.mjs:169` | a real `uniterra` file in `~/.local/bin` | `pointsAt` follows the link and compares its real target (`bin/lib/register.mjs:144`) |
-| `B19` | gateway record reading | a record is running only when its pid is alive, its home matches, and either the health route answers for that pid/start time or the command line names `--profile gateway` | `const answered = await probeGateway(state);` | `bin/lib/gateway.mjs:102` | a reused pid after a crash | the health route is the gateway's own (`packages/uniterra-gateway/src/index.js`); the command-line fallback is for a host whose health route is unreachable |
-| `B20` | gateway launch | writes `launch.json` beside the record, spawns `dsh --profile gateway --no-open --host … --port …`, and waits for the gateway itself to write `state.json` | `const args = [` | `bin/lib/gateway.mjs:174` | a fresh start at port 0 | the CLI never writes `state.json`; `acquireStartLock` keeps two starts from both deciding the home is idle (`bin/lib/gateway.mjs:68`) |
+| `B14` | tui / plugin | `tui` runs the terminal profile with the remaining words; `plugin` forwards the words to the launcher's own plugin command | `function commandTui(args)` and `function commandPlugin(args)` | `bin/uniterra:275`, `:283` | `uniterra tui --resume abc`; `uniterra plugin --profile uniterra add x` | both prepare the home first; neither is parsed by the product |
+| `B15` | update | if a gateway is running, stops it; runs the installer sync; restarts on the recorded host and port; prints one summary line | `const before = await readGateway(home);` | `bin/uniterra:293` | `uniterra update` | the delivery tree is not replaced; a sync failure is `update-failed`; a remote-entry install updates by running `npx @uniterra-solutions/uniterra` again, never through this command |
+| `B16` | uninstall | refuses while a gateway runs (`gateway-running`); removes only the paths this tree owns; `--purge` also removes the delivery trees the remote entry recorded in `<home>/source.json`, then the home, after refusing `/` and the user's home | `if (current.kind === 'running') {` | `bin/uniterra:325` | `uniterra uninstall --purge` | a foreign launcher or completion is left alone by `unregister` (`bin/lib/register.mjs:258`); the record is read before the home is removed (`bin/uniterra:338`), and the tree root falls back to `sourceRootOf()` when no record exists |
+| `B17` | doctor | prints one line per check — node, launcher, home, source, runtime, three profiles, command, completions, launch agent, gateway, docker — and exits 1 only when a required check fails | `async function commandDoctor(args)` | `bin/uniterra:369` | `uniterra doctor --bin-dir /tmp/bin --data-dir /tmp/data` | every check is a read; `--bin-dir`/`--data-dir` check a non-default registration; the `source` row names the remote entry's version and tree, or says the product was not installed from the package |
+| `B18` | registration ownership | a path that is not this installation's launcher symlink is refused rather than replaced | `if (!pointsAt(command, launcher)) {` | `bin/lib/register.mjs:181` | a real `uniterra` file in `~/.local/bin` | `pointsAt` follows the link and compares its real target (`bin/lib/register.mjs:144`) |
+| `B19` | gateway record reading | a record is running only when its pid is alive, its home matches, and either the health route answers for that pid/start time or the command line names `--profile gateway` | `const answered = await probeGateway(state);` | `bin/lib/gateway.mjs:105` | a reused pid after a crash | the health route is the gateway's own (`packages/uniterra-gateway/src/index.js`); the command-line fallback is for a host whose health route is unreachable |
+| `B20` | gateway launch | writes `launch.json` beside the record, spawns `dsh --profile gateway --no-open --host … --port …`, and waits for the gateway itself to write `state.json` | `const args = [` | `bin/lib/gateway.mjs:184` | a fresh start at port 0 | the CLI never writes `state.json`; `acquireStartLock` keeps two starts from both deciding the home is idle (`bin/lib/gateway.mjs:68`) |
 
 ## Selection paths
 
@@ -63,15 +63,15 @@ The entry: the home guard, then one command.
 ```mermaid
 flowchart TD
   E1(["uniterra [command]"])
-  P1{"first word present?<br/>bin/uniterra:374"}
-  P2{"-h/--help or -v/--version?<br/>bin/uniterra:375"}
+  P1{"first word present?<br/>bin/uniterra:408"}
+  P2{"-h/--help or -v/--version?<br/>bin/uniterra:409"}
   P3{"home is ~/.dsh?<br/>bin/uniterra:49"}
-  P4{"known command?<br/>bin/uniterra:386"}
+  P4{"known command?<br/>bin/uniterra:420"}
   B01["B01 bare: enter the TUI"]
   B02["B02 help/version: print, exit 0"]
   B03["B03 home-isolation refusal"]
   B04["B04 unknown-command refusal with a suggestion"]
-  P5{"start: already running, or foreground?<br/>bin/lib/gateway.mjs:154"}
+  P5{"start: already running, or foreground?<br/>bin/lib/gateway.mjs:161"}
   B05["B05 install"]
   B06["B06 start: already running"]
   B07["B07 start: detached"]
@@ -151,7 +151,7 @@ flowchart TD
   E3(["a lifecycle helper is called"])
   P21{"the command path resolves to this tree's launcher?<br/>bin/lib/register.mjs:144"}
   P22{"the record is absent, readable, answered for, or the command line readable?<br/>bin/lib/gateway.mjs:95"}
-  P23{"a launch was asked for?<br/>bin/lib/gateway.mjs:141"}
+  P23{"a launch was asked for?<br/>bin/lib/gateway.mjs:148"}
   B18["B18 registration refuses a file this tree does not own"]
   B19["B19 running / stopped / unreadable / unverified"]
   B20["B20 write launch.json, spawn the gateway profile, wait for its record"]
@@ -187,7 +187,7 @@ flowchart TD
   calls `stopGateway` after the window closes (`bin/uniterra:247`). `DesktopRemoteHost.stop` is a no-op in
   the vendored seam. Without a gateway the desktop keeps its embedded mode.
 - **The foreground and detached arms share one launch.** Both write `launch.json` and select
-  `--profile gateway`; only the process ownership differs (`bin/lib/gateway.mjs:141`). A second launch
+  `--profile gateway`; only the process ownership differs (`bin/lib/gateway.mjs:148`). A second launch
   path would split the state contract.
 
 ## Verify

@@ -24,6 +24,20 @@ runs exactly as it would have (`:114`–`:125`). The launch is the vendored tree
 `start:desktop`, run through the environment's package manager; the verb waits for it and ends the start with its
 code.
 
+The package's other face is its `bin`, and it is the product's remote entry: `npx @uniterra-solutions/uniterra`
+runs `bootstrap/main.js` on a machine that has no checkout at all. It reads one argument list in
+`bootstrap/cli.js` — `install` (the default) plus six options, and every other word is forwarded untouched — then
+fetches this version's source from its release tag archive, verifies it against the version the package carries,
+provisions the `pnpm` the tree's `packageManager` names, runs the tree's one build entry, and ends by running the
+tree's own `bin/uniterra install`. That last step is the only place a home is prepared or a command registered:
+the entry delivers a checkout, the CLI owns the lifecycle. `--from` builds a checkout on this machine, `--archive`
+extracts a caller's file, `--no-build` accepts an already-built tree, and `--no-register` stops after the build.
+The source trees live under the user's data directory (`UNITERRA_SOURCE_DIR`, else
+`$XDG_DATA_HOME/uniterra/source`), never in the Harness home, so `uninstall --purge` can remove them by the record
+the entry leaves at `<home>/source.json`. The archive's browser build needs a commit stamp it would normally read
+from Git, so a released package names `uniterra.source.commit` and this entry passes it as
+`DSH_CLIENT_COMMIT_HASH`; a checkout without that field falls back to its own Git.
+
 ## Entry points
 
 | Entry point | Invocation | Site |
@@ -31,6 +45,8 @@ code.
 | CLI `desktop` — the bundle row the profile mounts | `uniterra desktop`, which execs `dsh --profile uniterra desktop`; the row is mounted only where a launcher supplies `cmdlineArgs` (`packages/uniterra/cordis.patch.yml:12`) | `packages/uniterra/src/index.js:47` |
 | exported `runDesktopVerb({ profile, runtime, icon })` | called by the row at `packages/uniterra/src/index.js:64` with the `uniterraRuntime` and `uniterraAppIcon` services; the verb boundary the flow model exercises | `packages/uniterra/src/desktop.js:198` |
 | exported `judgeBuildState({ recordPath, repository, artifacts })` | called at `packages/uniterra/src/desktop.js:217`; each of its five verdicts is printed verbatim as the first half of a sentence the caller reads | `packages/uniterra/src/build-state.js:148` |
+| CLI `uniterra` — the package's `bin`, run by `npx` | `npx @uniterra-solutions/uniterra [install \| command]`; the profile's row imports `src/index.js` and never runs this file | `packages/uniterra/bin/uniterra.js:13` |
+| exported `main(argv)` | called by the bin at `packages/uniterra/bin/uniterra.js:13`; the remote entry's decision boundary | `packages/uniterra/bootstrap/main.js:50` |
 
 ## Branches
 
@@ -62,6 +78,25 @@ code.
 | `B19` | record belongs to another checkout | `the desktop build record at <path> belongs to <other>, not to this checkout (<root>)` becomes `<detail>; building it from this checkout first`, so a build runs | `read.record.repository !== repository` | `packages/uniterra/src/build-state.js:152` | F6 M4 `f6-foreign-record`: two checkouts sharing one Harness home | the record names its checkout (`:13`–`:14`, `:109`); `entry` and `completedAt` are recorded but never compared |
 | `B20` | recorded build's artifacts are gone | `the desktop build recorded at <path> is no longer on disk; missing <paths>` becomes `<detail>; building it from this checkout first`, so a build runs | `if (missing.length > 0) {` over `artifacts.filter(path => !existsSync(path))` (`packages/uniterra/src/build-state.js:155`) | `packages/uniterra/src/build-state.js:156` | F6 M5 `f6-recorded-build-gone`: the record is present, `apps/desktop/lib/main.js` deleted | the row that stops a stale record from launching a half-written application; a record alone is not "built" |
 | `B21` | built | `the desktop build recorded at <path> is present` is the verdict, and the caller launches without building | the fall-through of `if (read.kind === 'absent')` (`:150`), `if (read.kind === 'unreadable')` (`:151`), `if (read.record.repository !== repository) {` (`:152`) and `if (missing.length > 0) {` (`:156`), ending at `built: true` (`:159`) | `packages/uniterra/src/build-state.js:159` | F6 M1 `f6-already-built`: the record from the previous run plus both artifacts | the verdict behind `B07`; a record plus artifacts, never a record alone; fall-through of the four not-built guards |
+| `B27` | the entry runs with no word | installs this version: no product command is parsed and the version it fetches is the one the package carries | `if (first === undefined) return { kind: 'install', options: defaults() };` | `packages/uniterra/bootstrap/cli.js:68` | `npx @uniterra-solutions/uniterra` | default of the published `bin`; the tag and the tree are checked against each other (`bootstrap/source.js`) |
+| `B28` | `help` or `version` | prints the usage or the package's version and exits 0, before any download, home or registration | `if (first === '-h' || first === '--help' || first === 'help') return { kind: 'help', options: defaults() };` | `packages/uniterra/bootstrap/cli.js:69` | `npx … --version` | the version is the package's, so it names the tag an install would fetch |
+| `B29` | any other word | the whole argument list is forwarded to the installed CLI, flags intact, instead of being parsed here | `if (install === undefined) return { kind: 'run', options: defaults(), forwarded: argv };` | `packages/uniterra/bootstrap/cli.js:72` | `npx … start --port 6100` | `B44` runs the forwarded words after the install repaired the tree, so a repeated `npx` is not a second implementation |
+| `B30` | a malformed installer option | usage refusal, exit 2, and the usage text on stderr; nothing is downloaded | `return { kind: 'error', options, message:` | `packages/uniterra/bootstrap/cli.js:102` | `npx … install --from` | the message names the option and the missing value; an unknown flag is the same arm one branch later (`unknown option`) |
+| `B31` | Node below the floor | refuses by version and names `.nvmrc`, before any file is written | `if (!supports(process.versions.node, MINIMUM_NODE)) {` | `packages/uniterra/bootstrap/main.js:77` | Node 22 running the `npx` bin | `MINIMUM_NODE = '24.9.0'`, the vendored tree's own floor |
+| `B32` | this version's tree is complete | reuses it: no download and no build; only the home and the registration are repaired | `if (verdict.reusable) {` | `packages/uniterra/bootstrap/main.js:154` | a second `npx …` of the same version | complete is the record plus the built vendored CLI (`bootstrap/source.js` `reusable`) |
+| `B33` | `--from DIR` | builds the named checkout; no archive is fetched and no record is written into the working tree | `: localSource(options.from);` | `packages/uniterra/bootstrap/main.js:90` | a contributor's checkout | `localSource` verifies version and entries (`:234`) and refuses a mismatch |
+| `B34` | `--archive FILE` | extracts the caller's archive instead of downloading one | `if (options.archive !== undefined) {` | `packages/uniterra/bootstrap/main.js:162` | an air-gapped install | the caller's file is left in place; only a downloaded archive is cached beside the trees |
+| `B35` | a cached archive | extracts it without the network | `if (existsSync(cached)) return extractAndPlace(cached, sourceRoot, source, io);` | `packages/uniterra/bootstrap/main.js:168` | a retry after a failed build | the cache is `<sourceRoot>/uniterra-<version>.tar.gz` |
+| `B36` | no tree and no archive | downloads the tag archive, hashing what it writes, then extracts and verifies it | `return await downloadAndExtract(url, cached, sourceRoot, source, io);` | `packages/uniterra/bootstrap/main.js:171` | a first install | the URL is `archiveUrlOf(VERSION)` (`packages/uniterra/bootstrap/source.js`) |
+| `B37` | the download's digest differs from the declared one | refuses to build an archive that is not its release | `if (typeof declared === 'string' && declared !== '' && declared !== sha256) {` | `packages/uniterra/bootstrap/main.js:194` | a rewritten tag archive | the declaration is `uniterra.source.sha256`; no release names one yet, so the arm is unexercised |
+| `B38` | the archive is not this version | refuses before moving it into place; the staging directory is removed either way | `if (!verified.ok) throw new Error(` | `packages/uniterra/bootstrap/main.js:219` | an archive of another tag | verification is `verifies()` in `packages/uniterra/bootstrap/source.js` (entries plus the declared version) |
+| `B39` | no named commit and no Git metadata | refuses the build instead of stamping it with nothing | `if (commit === undefined && !existsSync(join(source, '.git'))) {` | `packages/uniterra/bootstrap/main.js:100` | a locally packed archive that names no commit | the release names `uniterra.source.commit`, passed as `DSH_CLIENT_COMMIT_HASH`; a checkout has its own `.git` |
+| `B40` | the build failed | prints the exit code and registers nothing; the tree stays for the next attempt | `if (status !== 0) {` | `packages/uniterra/bootstrap/main.js:108` | a missing compiler for the Electron build | the completion record is written only after a zero build (`:113`) |
+| `B41` | `--no-build` without a built backend | refuses, naming the missing `vendor/dsh-harness/apps/cli/lib/bin.js` | `} else if (!existsSync(join(source, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js'))) {` | `packages/uniterra/bootstrap/main.js:115` | a fresh archive with `--no-build` | the flag exists for a contributor's already-built checkout |
+| `B42` | `--no-register` | stops after the build and says so: no home is prepared and no command registered | `if (!options.register) {` | `packages/uniterra/bootstrap/main.js:121` | a CI image that only needs the tree | the home record is written only after a registration (`:128`) |
+| `B43` | registration | runs the tree's own `bin/uniterra install`, naming the vendored launcher and the provisioned pnpm | `const registered = register({ source, sourceRoot, home, pnpmBin: dirname(pnpm), options });` | `packages/uniterra/bootstrap/main.js:125` | any successful install | the lifecycle stays in `bin/uniterra`; `UNITERRA_DSH` is the launcher seam (`scripts/AGENTS.md` `B73`) |
+| `B44` | a forwarded command | runs the installed CLI with the forwarded words and the same `DSH_HOME` | `if (decision.kind === 'run') return runInstalled(outcome.source, decision.forwarded, outcome.home);` | `packages/uniterra/bootstrap/main.js:66` | `npx … doctor` | the install ran first, so the command sees a prepared home |
+
 
 Excluded, because the caller cannot tell them apart: `say` and `describe` shape diagnostic text only
 (`packages/uniterra/src/desktop.js:68`–`:80`); `endedAs` and `exitCodeOf` are folded into `B09`/`B15`'s
@@ -199,6 +234,86 @@ flowchart TD
   P24 -- "no" --> B21
 ```
 
+The remote entry: the argument surface decides whether this is an install or a forwarded command; the install
+then picks its source, builds unless told not to, and ends in the tree's own CLI.
+
+```mermaid
+flowchart TD
+  E4(["npx @uniterra-solutions/uniterra [install | command]<br/>packages/uniterra/bin/uniterra.js:13"])
+  P41{"first === undefined<br/>packages/uniterra/bootstrap/cli.js:68"}
+  P42{"first is help or version<br/>packages/uniterra/bootstrap/cli.js:69"}
+  P43{"another word, so install === undefined<br/>packages/uniterra/bootstrap/cli.js:72"}
+  P44{"supports(process.versions.node, MINIMUM_NODE)<br/>packages/uniterra/bootstrap/main.js:77"}
+  P45{"verdict.reusable<br/>packages/uniterra/bootstrap/main.js:154"}
+  P46{"--from DIR<br/>packages/uniterra/bootstrap/main.js:90"}
+  P47{"--archive FILE<br/>packages/uniterra/bootstrap/main.js:162"}
+  P48{"cached archive present<br/>packages/uniterra/bootstrap/main.js:168"}
+  P49{"download digest equals the declared one<br/>packages/uniterra/bootstrap/main.js:194"}
+  P50{"verifies(top, VERSION).ok<br/>packages/uniterra/bootstrap/main.js:219"}
+  P51{"a commit is named or the tree has .git<br/>packages/uniterra/bootstrap/main.js:100"}
+  P52{"build exit status<br/>packages/uniterra/bootstrap/main.js:108"}
+  P53{"options.build<br/>packages/uniterra/bootstrap/main.js:98"}
+  P54{"--no-build and no vendored CLI<br/>packages/uniterra/bootstrap/main.js:115"}
+  P55{"--no-register<br/>packages/uniterra/bootstrap/main.js:121"}
+  B27["B27 no word: install this version"]
+  B28["B28 help or version: print and exit 0"]
+  B29["B29 another word: forward the whole argument list"]
+  B30["B30 malformed option: usage refusal, exit 2"]
+  B31["B31 Node below the floor: refusal"]
+  B32["B32 complete tree: reuse, no download or build"]
+  B33["B33 --from: the named checkout"]
+  B34["B34 --archive: the caller's archive"]
+  B35["B35 cached archive: extract without the network"]
+  B36["B36 download the tag archive"]
+  B37["B37 digest differs: refusal"]
+  B38["B38 not this version: refusal, staging removed"]
+  B39["B39 no commit stamp: refusal before the build"]
+  B40["B40 build failed: nothing registered"]
+  B41["B41 --no-build without a backend: refusal"]
+  B42["B42 --no-register: stop after the build"]
+  B43["B43 registration runs the tree's own bin/uniterra install"]
+  B44["B44 forwarded command: run the installed CLI"]
+  E4 --> P41
+  P41 -- "yes" --> B27
+  P41 -- "no" --> P42
+  P42 -- "yes" --> B28
+  P42 -- "no" --> P43
+  P43 -- "yes" --> B29
+  P43 -- "no: an installer option" --> B30
+  B27 --> P44
+  B29 -- "install first" --> P44
+  P44 -- "no" --> B31
+  P44 -- "yes" --> P45
+  P45 -- "yes" --> B32
+  P45 -- "no" --> P46
+  P46 -- "yes" --> B33
+  P46 -- "no" --> P47
+  P47 -- "yes" --> B34
+  P47 -- "no" --> P48
+  P48 -- "yes" --> B35
+  P48 -- "no" --> B36
+  B36 --> P49
+  P49 -- "no" --> B37
+  P49 -- "yes" --> P50
+  P50 -- "no" --> B38
+  P50 -- "yes" --> P51
+  P51 -- "no" --> B39
+  P51 -- "yes" --> P53
+  B33 --> P51
+  B34 --> P50
+  B35 --> P50
+  B32 --> P55
+  P53 -- "yes" --> P52
+  P52 -- "non-zero" --> B40
+  P52 -- "zero" --> P55
+  P53 -- "no" --> P54
+  P54 -- "yes" --> B41
+  P54 -- "no" --> P55
+  P55 -- "yes" --> B42
+  P55 -- "no" --> B43
+  B43 --> B44
+```
+
 ## Invariants and traps
 
 - **"Built" is a conjunction, and every missing conjunct is a rebuild.** Absent, unreadable, foreign, or
@@ -269,6 +384,26 @@ flowchart TD
   Not enforced.
 - **macOS only** (`packages/uniterra/README.md:114`–`:115`; `D009` at `docs/history/decisions.md:32`): the verb
   makes no platform judgement and nothing here branches on one. Not enforced.
+- **The entry prepares nothing itself.** It ends by running the tree's own `bin/uniterra install`
+  (`packages/uniterra/bootstrap/main.js:125`); the home, the registration and the completions stay that CLI's,
+  and a second implementation here would be a second lifecycle owner.
+- **A tree is verified before it is renamed into place, and a rejected tree is never reused.**
+  `extractAndPlace` verifies the staging directory and removes it in `finally`
+  (`packages/uniterra/bootstrap/main.js:211`–`:221`); a tree without the record is not `reusable`, so the next
+  run fetches again instead of trusting a half-extracted archive.
+- **The build is stamped, never guessed.** A released package names `uniterra.source.commit` and the entry passes
+  it as `DSH_CLIENT_COMMIT_HASH`; a tree with neither that field nor a `.git` is refused before the build
+  (`packages/uniterra/bootstrap/main.js:98`–`:104`). The vendored browser build otherwise reads
+  `git rev-parse HEAD`, which an archive cannot answer.
+- **The source trees are not the home.** They live under `UNITERRA_SOURCE_DIR` / the XDG data directory
+  (`packages/uniterra/bootstrap/source.js` `sourceRootOf`), and the record that names them is
+  `<home>/source.json` — which is why `uninstall --purge` removes both (`bin/AGENTS.md` `B21`).
+- **The package manager is the tree's own.** `pnpm` is provisioned from the checkout's `packageManager` field into
+  the source root and put first on `PATH` for the build and the install
+  (`packages/uniterra/bootstrap/build.js`); a machine's pnpm never decides what gets built.
+- **The entry forwards, it does not re-implement.** Any first word that is not `install` goes to the installed CLI
+  with the same `DSH_HOME` (`packages/uniterra/bootstrap/main.js:66`), so `npx … start` and `uniterra start` are
+  one command with two ways to reach it.
 
 ## Verify
 
@@ -276,8 +411,18 @@ flowchart TD
 node --check packages/uniterra/src/index.js packages/uniterra/src/desktop.js \
   packages/uniterra/src/build-state.js packages/uniterra/src/repository.js \
   packages/uniterra/src/process.js
+node --test packages/uniterra/bootstrap/*.test.mjs   # the entry's pure readings: arguments, version floor, tree shape, build environment
 node testing/flows/F6.harness.mjs   # 12 machines, 22 boots, ~211 s; writes testing/generated/F6.*.json (not committed)
 ```
+
+The entry's end-to-end pass is a pack and a local install, because it must work before the package is published:
+
+```
+npm pack --dry-run        # in packages/uniterra: bin/ and bootstrap/ present, the test file excluded
+npm pack && npx -y -p ./uniterra-solutions-uniterra-<version>.tgz uniterra install \
+  --from "$PWD/../.." --no-build --home /tmp/scratch-home --bin-dir /tmp/scratch-bin --data-dir /tmp/scratch-data
+```
+`--no-build` uses the checkout's built backend; dropping it exercises the download and the vendored build.
 
 `node --check` is the cheapest read-only pass and is what this study ran. The flow model is the command that
 exercises the directory: it boots the `uniterra` profile with a stand-in build entry and a stand-in
@@ -307,4 +452,9 @@ under one `main` (`packages/uniterra/package.json:11`), with no nested manifest 
   `packages/uniterra/README.md:114`–`:115`; and the citations the two uncommitted changes had shifted were
   re-mapped (`manifests/bundled.json:56`, `profiles/uniterra/package.json:22`, `packages/uniterra/package.json:11`,
   `packages/uniterra/src/desktop.js:198`); no row moved, every site re-resolved.
+- re-check: at the remote-entry change (2026-12-03, uncommitted at writing) — the package gained `bin/` and
+  `bootstrap/`, and the file gained the entry's Scope paragraph, two Entry points rows (`B27`–`B44`, 44 rows now)
+  and one selection graph. The verb's rows `B01`–`B26` were copied verbatim: no file they cite changed. The new
+  rows' sites were re-opened against `packages/uniterra/bootstrap/{cli,main,build,source}.js` at the lines they
+  name, and the four mermaid blocks were rendered with `npx @mermaid-js/mermaid-cli@11.4.2` before this note.
 <!-- study:end -->

@@ -85,6 +85,23 @@ jobs:
             exit 1
           fi
 
+      # The vendored browser build stamps the commit it was built from by asking
+      # Git, and an extracted archive has no Git. The package names the commit
+      # instead, so `npx` can build the same artifacts from the tag archive; the
+      # value is the tag's own commit, not the branch this workflow ran from.
+      - name: Name the source commit in the package
+        run: |
+          COMMIT="$(git rev-parse HEAD)" node -e '
+            const fs = require("node:fs");
+            const path = "packages/uniterra/package.json";
+            const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
+            manifest.uniterra = {
+              ...(manifest.uniterra ?? {}),
+              source: { ...(manifest.uniterra?.source ?? {}), commit: process.env.COMMIT },
+            };
+            fs.writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+          '
+
       # A retried run, or a dispatch for a version already released, leaves the
       # registry alone: npm refuses to overwrite a published version.
       - name: Check whether the version is already on the registry

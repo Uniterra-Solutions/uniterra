@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The product installs with one `npx`.** The published `@uniterra-solutions/uniterra` used to be only the
+  desktop verb bundle, and own bundles are linked from a checkout rather than installed from the registry, so
+  nothing on npm could put the product on a machine. The package now carries a `bin`: it downloads this
+  version's source from its release tag, provisions the `pnpm` the tree pins, runs the one vendored build
+  entry, and hands the tree to its own `bin/uniterra install` — which still owns the home and the
+  registration. Every other word is forwarded to the installed CLI, so repeating the command installs the
+  version and then runs the command. The source tree lives under
+  `~/.local/share/uniterra/source/<version>`, and `uninstall --purge` removes it with the home. `--from DIR`
+  and `--no-build` cover a checkout on this machine.
+- **The installer can be told which launcher to use.** `scripts/install-uniterra.mjs` honors `UNITERRA_DSH`,
+  the launcher the remote entry built, instead of probing `PATH` for a `dsh` that a fresh machine does not
+  have; `uniterra install` names its own built vendored CLI the same way when `PATH` supplies none.
+- **`doctor` reports where the delivery came from**, and `uninstall --purge` removes the source trees the
+  remote entry recorded in `<home>/source.json`.
+
 ## [0.22.0] — 2026-12-03
 
 ### Added
