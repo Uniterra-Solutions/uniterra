@@ -90,7 +90,7 @@
     {
       "id": "cli",
       "bundle": "@uniterra-solutions/uniterra",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "origin": "own",
       "order": 50,
       "profiles": [
