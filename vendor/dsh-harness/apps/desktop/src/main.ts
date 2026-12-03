@@ -29,6 +29,7 @@ import {
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
+import { DesktopRemoteHost } from './remote-host.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
@@ -533,15 +534,20 @@ async function main(): Promise<void> {
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
     const hostInspectPort = developmentHostInspectPort(development)
-    const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject,
-      hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
-      primaryRuntime,
-      resources, (next) => { platformView.setSession(next) }, (record) => {
-        operationJournal ??= new OperationJournal(join(app.getPath('userData'), 'plugin-operations'), {
-          segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
+    // An explicit gateway record means the CLI owns the backend: this shell
+    // attaches and never starts or stops it. Without one, this shell is the app.
+    const gatewayState = process.env.UNITERRA_GATEWAY_STATE
+    const host = gatewayState === undefined || gatewayState === ''
+      ? new DesktopHostProcess(resources.node, resources.dsh, activeProject,
+        hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
+        primaryRuntime,
+        resources, (next) => { platformView.setSession(next) }, (record) => {
+          operationJournal ??= new OperationJournal(join(app.getPath('userData'), 'plugin-operations'), {
+            segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
+          })
+          operationJournal.enqueue(JSON.stringify(record))
         })
-        operationJournal.enqueue(JSON.stringify(record))
-      })
+      : new DesktopRemoteHost(gatewayState)
     return {
       start: async () => {
         const ready = await host.start()

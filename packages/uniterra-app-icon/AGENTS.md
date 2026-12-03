@@ -273,7 +273,7 @@ node --test packages/uniterra-app-icon/src/stage.test.mjs   # 7 tests, skipped o
 
 # the one-owner gates (read-only; they exited 0 on this tree while writing this file)
 node scripts/check-runtime-environment.mjs
-node scripts/check-shell-handover.mjs
+node scripts/check-cli-lifecycle.mjs
 ```
 
 `node --check` is the cheapest read-only pass. The test file cannot assert the happy path on the real package —

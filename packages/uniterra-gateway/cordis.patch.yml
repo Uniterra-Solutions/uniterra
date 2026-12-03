@@ -1,0 +1,12 @@
+# The gateway is the headless backend of both Web surfaces: the desktop shell
+# and the browser attach to it instead of each starting a backend of their own.
+#
+# The row mounts only where a launcher supplied a profile's home and the Host
+# supplied a Web server: without a Web server there is no address to record, and
+# without a profile there is no home to record it under. The plugin writes one
+# state file, never a route and never a second server; the CLI owns the process
+# and the desktop owns nothing but its own window.
+- insert:
+    - id: uniterra-gateway-service
+      name: uniterra-gateway
+      disabled: !!js "!ctx.get('profileContext')"

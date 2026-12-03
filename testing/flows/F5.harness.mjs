@@ -389,7 +389,7 @@ export const untestedCells = Object.freeze([
     id: 'U2',
     cell: '`uniterra <其他第一個詞>` 的**非旗標**詞（`uniterra extra`、`uniterra plugin …`）：殼層把它原樣交給 launcher，由 launcher 自己解釋',
     surface: 'data',
-    why: 'REQ-F-F5-2 的第三類在殼層這一層只取樣了啟動器自己的選項（`--version`，D8）；非旗標詞不可取樣，因為 bench 的 `shell` 模式必須把 readiness observer 疊上去，它寫的 `dsh` shim 在殼層的呼叫前面加 `--patch <overlay>`（testing/bench/lib/boot.mjs:151-170），而 launcher 只在**第一個 argv 不是旗標**時把孤零零的第一個詞改寫成 `--profile <name>`（vendor/dsh-harness/apps/cli/src/args.ts:224-227）。因此透過 shim，`uniterra extra` 的讀數是 `error: --profile <name> is required`，和「殼層把 `extra` 丟掉、直接跑 `dsh`」的讀數相同，這一列分不出「原樣轉交」與「吞掉」。`plugin` 子命令同理：`--patch` 先出現，launcher 不會進入 `plugin` 分支。PRD §4 F5 點名的「`uniterra extra` 會被當成 profile 名而拒絕」只能由 launcher 直接呼叫看到，而那是 `REQ-A-C-2` 的 `T01`（`scripts/check-shell-handover.mjs`）與本模型的 `S1` 殘餘，不是本模型可判的樣本。',
+    why: 'REQ-F-F5-2 的第三類在殼層這一層只取樣了啟動器自己的選項（`--version`，D8）；非旗標詞不可取樣，因為 bench 的 `shell` 模式必須把 readiness observer 疊上去，它寫的 `dsh` shim 在殼層的呼叫前面加 `--patch <overlay>`（testing/bench/lib/boot.mjs:151-170），而 launcher 只在**第一個 argv 不是旗標**時把孤零零的第一個詞改寫成 `--profile <name>`（vendor/dsh-harness/apps/cli/src/args.ts:224-227）。因此透過 shim，`uniterra extra` 的讀數是 `error: --profile <name> is required`，和「殼層把 `extra` 丟掉、直接跑 `dsh`」的讀數相同，這一列分不出「原樣轉交」與「吞掉」。`plugin` 子命令同理：`--patch` 先出現，launcher 不會進入 `plugin` 分支。PRD §4 F5 點名的「`uniterra extra` 會被當成 profile 名而拒絕」只能由 launcher 直接呼叫看到，而那是 `REQ-A-C-2` 的 `T01`（`scripts/check-cli-lifecycle.mjs`）與本模型的 `S1` 殘餘，不是本模型可判的樣本。',
   },
   {
     id: 'U3',

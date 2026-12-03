@@ -1,121 +1,213 @@
-# bin — the terminal entry
+# bin — the command line
 
 <!-- study:begin -->
 ## Scope
 
-`bin/` holds one file, `bin/uniterra`, the POSIX `sh` script that the manifest installs as the `uniterra` command (`package.json:8`). A caller gets exactly three things from it: a bundled sync of the Harness home by running `scripts/install-uniterra.mjs`, one PATH prefix for the environment that home carries (the product's own node and package manager, made by the runtime bundle), and a handover of one profile name to the `dsh` launcher through `exec`. The prefix is guarded — it runs only when `$DSH_HOME/runtime/bin/node` is executable — so a first start, the one that provisions the environment, still hands over on whatever node the machine gave. The shell interprets exactly one word — `desktop` — and passes every other word, including its own first word, to the launcher unchanged; it does not parse application behaviour, look for build output, or judge compatibility (`bin/uniterra:33-34`; `D023` at `docs/history/decisions.md:40`). Both the two-job count and the sync-then-handover order are enforced by `scripts/check-shell-handover.mjs`, which also judges the one environment change (`environment-prefix`), and `scripts/check-runtime-environment.mjs` refuses a third mention of the layout the shell repeats — so an edit that adds a working command, moves the sync, or copies the environment block fails a gate, not a review.
+`bin/` holds the product's terminal entry, `bin/uniterra`, and the four modules under `bin/lib/` it
+delegates to. A caller gets the whole lifecycle from that one command: `install` registers the command,
+completions and an optional launch agent; `start` / `gateway` / `stop` / `restart` / `status` / `logs`
+own the headless backend; `desktop` and `tui` are the two frontends; `update` and `uninstall` move the
+home and the registration; `doctor` reads the installation; `plugin` forwards to the launcher. `help` and
+`version` answer before the home is touched. The entry carries no lifecycle rule of its own: it resolves
+the installation root, the home and the version, refuses the home an independently installed dsh owns, and
+dispatches one function per command (`bin/uniterra:38`–`:41`, `:49`, `:372`). The lifecycle lives in
+`bin/lib/gateway.mjs`, the registration in `bin/lib/register.mjs`, the shared readings in
+`bin/lib/process.mjs`, and the environment/home resolution in `bin/lib/paths.mjs`.
+`scripts/check-cli-lifecycle.mjs` refuses a second launcher, an undispatched help command, a second
+installer path, a gateway that is not on loopback, a registration that can overwrite a foreign file, a home
+that is not the product's, and an Electron shell without the external-gateway seam.
 
 ## Entry points
 
 | Entry point | Invocation | Site |
 | --- | --- | --- |
-| CLI `uniterra` (bare) | `uniterra` | `bin/uniterra:86` |
-| CLI `uniterra desktop` | `uniterra desktop [args...]` | `bin/uniterra:85` |
-| CLI `uniterra <word>` (default) | `uniterra <first word> [args...]`, e.g. `uniterra plugin --profile uniterra add <pkg>` | `bin/uniterra:87` |
+| CLI, bare | `uniterra` (no arguments) | `bin/uniterra:374` |
+| CLI, help and version | `uniterra --help`, `uniterra help <command>`, `uniterra version` | `bin/uniterra:375`–`:392` |
+| CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:393`–`:405` |
+| CLI, unknown word | any other first word | `bin/uniterra:406` |
+| `assertProductHome` | every command that uses the home | `bin/uniterra:49` |
+| Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:141`, `:231`, `:272`, `:282`, `:95` |
+| Registration | `register`, `unregister`, `registerService`, `registrationOf` | `bin/lib/register.mjs:162`, `:258`, `:200`, `:280` |
+| Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:50`, `:60`, `:72`, `:88` |
+| Process facts | `isAlive`, `commandOf`, `readTail`, `spawnDetached` | `bin/lib/process.mjs:28`, `:43`, `:147`, `:102` |
 
 ## Branches
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `B01` | self is a symlink | the installation root becomes the link target's tree, so that tree's `scripts/install-uniterra.mjs` runs and that tree's manifest is what syncs | `while [ -L "$self" ]` with `self=$0` and `root=$(cd -P "${self%/*}/.." 2>/dev/null && pwd -P)` (`bin/uniterra:50`, `bin/uniterra:51`, `bin/uniterra:58`) | `bin/uniterra:51` | `/usr/local/bin/uniterra` is a symlink to `/opt/uniterra/bin/uniterra` → the run syncs `/opt/uniterra`, not `/usr/local` | the loop follows one hop per iteration and has no cycle guard: a link that resolves back to itself hangs the command |
-| `B02` | refusal: no installation root | stderr `uniterra: cannot locate the installation root of $self`, exit `1`; nothing is synced and no profile starts | `if [ -z "$root" ]; then` after `root=$(cd -P "${self%/*}/.." 2>/dev/null && pwd -P)` (`bin/uniterra:58`, `bin/uniterra:59`) | `bin/uniterra:59` | `cd bin && sh uniterra` — `$0` carries no `/`, so `${self%/*}` stays `uniterra` and `cd -P uniterra/..` fails | also the dangling-link case: `readlink` yields a target whose parent directory does not exist |
-| `B03` | bundled sync on every path | this product's home (`$DSH_HOME`, else `$HOME/.uniterra`, declared at `bin/uniterra:45`) is created or reconciled from `manifests/bundled.json` before anything boots — including for `uniterra plugin …` and `uniterra --help` | no predicate: `node "$root/scripts/install-uniterra.mjs"` (`bin/uniterra:68`) is unconditional and the `case` (`bin/uniterra:84`) is the last statement, so every invocation pays it | `bin/uniterra:68` | `uniterra desktop` on a fresh machine seeds `~/.uniterra/profiles/{uniterra,desktop}` before the launcher starts | cross: `scripts/install-uniterra.mjs` owns every write and resolves `$DSH_HOME`; the order is enforced at `scripts/check-shell-handover.mjs:912` |
-| `B04` | refusal: installer failed | stderr `uniterra: installer failed (exit $status); no profile was started`; the shell exits with the installer's own status and never execs the launcher | `if [ "$status" -ne 0 ]; then` with `node "$root/scripts/install-uniterra.mjs" \|\| status=$?` and `status=0` (`bin/uniterra:67`, `bin/uniterra:68`, `bin/uniterra:69`) | `bin/uniterra:69` | `node` not on `PATH` → `status` is `127` → the refusal, and the caller sees exit `127` | the exit code is the installer's, not `1`, so a caller can tell the failure classes apart by it |
-| `B05` | `desktop` verb | `exec dsh --profile uniterra desktop …`: the process is replaced and the caller's words, `desktop` included, become the `uniterra` profile's first inner argument | `desktop) exec dsh --profile "$profile" "$@"` with `profile=uniterra` (`bin/uniterra:41`, `bin/uniterra:85`) | `bin/uniterra:85` | `uniterra desktop --port 8080` → `dsh --profile uniterra desktop --port 8080` | cross: `vendor/dsh-harness/apps/cli` owns the passthrough (`vendor/dsh-harness/apps/cli/src/args.ts:206` leaves a `-`-leading first word alone), and `desktop` is not the `profiles/desktop` profile |
-| `B06` | bare | `exec dsh --profile uniterra` with no inner words | `'') exec dsh --profile "$profile"` (`bin/uniterra:86`), the arm reached when `${1:-}` (`bin/uniterra:84`) is unset or empty | `bin/uniterra:86` | `uniterra` → `dsh --profile uniterra` | the unset and empty cases are one arm because of `${1:-}` |
-| `B07` | default: any other first word | the whole argv reaches the launcher unchanged and the shell selects no profile: `uniterra plugin --profile uniterra add <pkg>` stays plugin management, and a bare word becomes a profile name at the launcher | `*) exec dsh "$@"` (`bin/uniterra:87`), the arm taken when the first word is neither `desktop` nor empty | `bin/uniterra:87` | `uniterra extra` → `dsh extra` → the launcher rewrites it to `--profile extra` and refuses the missing profile | default path; cross: `vendor/dsh-harness/apps/cli` owns the shorthand (`vendor/dsh-harness/apps/cli/src/args.ts:206-208`), the unknown-profile refusal (`vendor/dsh-harness/packages/boot/app-boot/src/profile.ts:735`), and the reserved `desktop` profile (`vendor/dsh-harness/apps/cli/src/args.ts:84`) |
-| `B08` | home declaration | an explicit `$DSH_HOME` is used as given, otherwise the run uses `$HOME/.uniterra`; the value is exported, so the installer's child and the launcher's boot resolve the same directory and every write of the run lands there — the two profiles, their packages, sessions, credentials and the desktop build record — instead of in `~/.dsh` | `DSH_HOME=${DSH_HOME:-$HOME/.uniterra}` then `export DSH_HOME` (`bin/uniterra:45`, `bin/uniterra:46`) | `bin/uniterra:45` | `DSH_HOME=/tmp/h ./bin/uniterra` installs and boots under `/tmp/h`; a bare `./bin/uniterra` uses `~/.uniterra` | `~/.dsh` is the home an independently installed dsh owns; `scripts/check-shell-handover.mjs` refuses a shell that declares no home, declares `~/.dsh`, omits the export, or exports it after the sync |
-| `B09` | environment prefix | when `$DSH_HOME/runtime/bin/node` is executable, `$DSH_HOME/runtime/bin` becomes the first entry of `PATH` and is exported, so the booted launcher and every child it starts run on the environment's node; when it is not, `PATH` is left exactly as the machine gave it | `if [ -x "$DSH_HOME/runtime/bin/node" ]; then` | `bin/uniterra:77` | the second start on a home whose `runtime/record.json` names a provisioned node; the first start on a fresh home takes the absent arm | the shell judges nothing else: it does not read `record.json`, compare a version or name a piece (`README.md` of the runtime bundle owns the layout); `scripts/check-shell-handover.mjs` enforces shape, value, guard and order (`environment-prefix`, `environment-prefix-order`) and `scripts/check-runtime-environment.mjs` enforces that `runtime/bin` appears exactly twice (`layout-shell`) |
-
-Excluded conditionals, with the reason each earns no row (all sites opened):
-
-- `bin/uniterra:39` — `set -u` cannot fire on the public surface: `$1` is read as `${1:-}` (`bin/uniterra:84`), and `profile` (`bin/uniterra:41`), `self` (`bin/uniterra:50`), `root` (`bin/uniterra:58`), `status` (`bin/uniterra:67`) and `target` (`bin/uniterra:52`) are all assigned before use. A defensive setting, not an observable branch.
-- `bin/uniterra:53-56` — the two `case` arms, `/*) self=$target ;;` (`bin/uniterra:54`) and `*) self=${self%/*}/$target ;;` (`bin/uniterra:55`), both continue the same symlink walk, and `cd -P` at `bin/uniterra:58` canonicalises the result, so which arm ran is not observable. Folded into `B01`.
-- `bin/uniterra:58` — the `2>/dev/null` and the `&&` only keep `cd -P`'s diagnostic suppressed and `pwd -P` from running after a failed `cd`; the observable outcome is `B02`.
-- `bin/uniterra:84-88` — `esac` and the `*` glob are syntax and the default arm is `B07`; there is no separate decision.
-- `bin/uniterra:80` — the `fi` that closes the environment block is syntax; the guarded arm is `B09`.
-- The two `runtime/bin` strings in the block are not two decisions: one is the `-x` test (`bin/uniterra:77`) and the other the PATH entry it guards (`bin/uniterra:78`). They are one branch, `B09`, and the two gates above refuse a third copy.
-- The `exec` failure path has no predicate and therefore no row: with no `dsh` on `PATH` the shell dies inside `exec` without its own refusal line. Recorded under Invariants as an absent guard rather than documented as a branch the code selects.
+| `B01` | bare command | enters the TUI exactly as before: prepare the home, run `dsh --profile uniterra` | `if (first === undefined) return commandTui([])` | `bin/uniterra:374` | `uniterra` | no gateway is started; `B13`'s path |
+| `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:375`, `:379` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:383` excludes `help` and `version` from `assertProductHome` |
+| `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:49` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
+| `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command', …)` | `bin/uniterra:406` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:178` |
+| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote | `function commandInstall(args) {` | `bin/uniterra:118` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | a path that already holds a foreign file is refused as `registration-conflict` (`bin/lib/register.mjs:169`); the installer is `prepareHome` (`bin/lib/gateway.mjs:118`) |
+| `B06` | start, gateway already running | `already-running`, the existing origin and a hint, exit 1; no install runs and no second process starts | `if (before.kind === 'running') {` | `bin/uniterra:151` | `uniterra start` twice | `startGateway` repeats the check under a start lock (`bin/lib/gateway.mjs:95`, `:68`) |
+| `B07` | start, detached | waits for the gateway to publish its record, then prints the origin, the authenticated URL and the stop hint; the child keeps running | `const ready = await waitFor(() => {` | `bin/lib/gateway.mjs:192` | `uniterra start` on a fresh home | the wait budget is 300 s (`startGateway` default); a child that exits early is `gateway-exited`, a silent one `gateway-not-ready`, both with the log tail |
+| `B08` | start, foreground | runs the gateway in this terminal; the terminal owns its output and exit status | `if (foreground) {` | `bin/lib/gateway.mjs:181` | `uniterra gateway` | the launchd agent runs this arm |
+| `B09` | stop | asks the record's process, sends SIGTERM, waits 12 s, then SIGKILL; reports `gateway stopped` or `stop-forced`; removes the record it owns | `export async function stopGateway(options)` | `bin/lib/gateway.mjs:231` | `uniterra stop` | a record whose process is gone or no longer answers the health route is cleared as stale; a record the CLI cannot ask is refused as `gateway-unverified`, never signalled |
+| `B10` | restart | stops what is recorded, then starts one fresh gateway; prints the new origin | `export async function restartGateway(options)` | `bin/lib/gateway.mjs:272` | `uniterra restart` | the home is prepared once before the stop |
+| `B11` | status | prints running/pid/origin/version/since/url, or `stopped`; exit 0 running, 3 stopped, 1 unreadable; `--json` prints the same fields | `async function commandStatus(args)` | `bin/uniterra:203` | `uniterra status`; `uniterra status --json` | the reading is `readGateway` (`bin/lib/gateway.mjs:95`): record + pid + health route, then the command line |
+| `B12` | logs | prints the last 80 lines (or `--lines N`), or follows with `tail -f`; an absent log is a sentence, not an error | `const tail = readTail(path, lines)` | `bin/uniterra:231` | `uniterra logs --follow` | the log is `<home>/gateway/gateway.log`; `logs` never starts a gateway |
+| `B13` | desktop | attaches to a running gateway by passing its record; without one, runs the desktop verb in its embedded mode; `--start` starts a gateway first and always attaches | `function commandDesktop(args)` | `bin/uniterra:247` | `uniterra desktop`; `uniterra desktop --start` | the record is `UNITERRA_GATEWAY_STATE` (`bin/uniterra:263`); closing the window never stops a gateway |
+| `B14` | tui / plugin | `tui` runs the terminal profile with the remaining words; `plugin` forwards the words to the launcher's own plugin command | `function commandTui(args)` and `function commandPlugin(args)` | `bin/uniterra:269`, `:277` | `uniterra tui --resume abc`; `uniterra plugin --profile uniterra add x` | both prepare the home first; neither is parsed by the product |
+| `B15` | update | if a gateway is running, stops it; runs the installer sync; restarts on the recorded host and port; prints one summary line | `const before = await readGateway(home);` | `bin/uniterra:287` | `uniterra update` | the delivery tree is not replaced; a sync failure is `update-failed` |
+| `B16` | uninstall | refuses while a gateway runs (`gateway-running`); removes only the paths this tree owns; `--purge` removes the home after refusing `/` and the user's home | `if (current.kind === 'running') {` | `bin/uniterra:312` | `uniterra uninstall --purge` | a foreign launcher or completion is left alone by `unregister` (`bin/lib/register.mjs:258`) |
+| `B17` | doctor | prints one line per check — node, launcher, home, runtime, three profiles, command, completions, launch agent, gateway, docker — and exits 1 only when a required check fails | `async function commandDoctor(args)` | `bin/uniterra:333` | `uniterra doctor --bin-dir /tmp/bin --data-dir /tmp/data` | every check is a read; `--bin-dir`/`--data-dir` check a non-default registration |
+| `B18` | registration ownership | a path that is not this installation's launcher symlink is refused rather than replaced | `if (!pointsAt(command, launcher)) {` | `bin/lib/register.mjs:169` | a real `uniterra` file in `~/.local/bin` | `pointsAt` follows the link and compares its real target (`bin/lib/register.mjs:144`) |
+| `B19` | gateway record reading | a record is running only when its pid is alive, its home matches, and either the health route answers for that pid/start time or the command line names `--profile gateway` | `const answered = await probeGateway(state);` | `bin/lib/gateway.mjs:102` | a reused pid after a crash | the health route is the gateway's own (`packages/uniterra-gateway/src/index.js`); the command-line fallback is for a host whose health route is unreachable |
+| `B20` | gateway launch | writes `launch.json` beside the record, spawns `dsh --profile gateway --no-open --host … --port …`, and waits for the gateway itself to write `state.json` | `const args = [` | `bin/lib/gateway.mjs:174` | a fresh start at port 0 | the CLI never writes `state.json`; `acquireStartLock` keeps two starts from both deciding the home is idle (`bin/lib/gateway.mjs:68`) |
 
 ## Selection paths
 
-One graph, because the three invocation forms are arms of the same `case` (`bin/uniterra:84`) and pass the same prefix; splitting would draw that prefix three times for no predicate of its own. `B03` sits on the shared path rather than at a terminal because no predicate selects it — its row is its unconditionality; `B09` sits between the sync and the `case` because the prefix is made after the installer wrote the environment and before the handover reads `PATH`.
+The entry: the home guard, then one command.
 
 ```mermaid
 flowchart TD
-  E1(["uniterra"])
-  E2(["uniterra desktop ..."])
-  E3(["uniterra other word ..."])
-  P1{"-L $self<br/>bin/uniterra:51"}
-  B01["B01 symlink followed: the target tree's installer runs"]
-  P2{"-z $root<br/>bin/uniterra:59"}
-  B02["B02 refusal: cannot locate the installation root"]
-  B03["B03 bundled sync on every path"]
-  P3{"$status -ne 0<br/>bin/uniterra:69"}
-  B04["B04 refusal: installer failed, no profile started"]
-  P4{"case $1 in desktop)<br/>bin/uniterra:85"}
-  P5{"first word unset or empty<br/>bin/uniterra:84"}
-  P7{"-x $DSH_HOME/runtime/bin/node<br/>bin/uniterra:77"}
-  B05["B05 exec dsh --profile uniterra desktop ..."]
-  B06["B06 exec dsh --profile uniterra"]
-  B07["B07 default: exec dsh, argv unchanged"]
-  B09["B09 environment first on PATH, then hand over"]
+  E1(["uniterra [command]"])
+  P1{"first word present?<br/>bin/uniterra:374"}
+  P2{"-h/--help or -v/--version?<br/>bin/uniterra:375"}
+  P3{"home is ~/.dsh?<br/>bin/uniterra:49"}
+  P4{"known command?<br/>bin/uniterra:386"}
+  B01["B01 bare: enter the TUI"]
+  B02["B02 help/version: print, exit 0"]
+  B03["B03 home-isolation refusal"]
+  B04["B04 unknown-command refusal with a suggestion"]
+  C1["B05 install"]
+  C2["B06–B08 start/gateway"]
+  C3["B09–B10 stop/restart"]
+  C4["B11–B12 status/logs"]
+  C5["B13 desktop"]
+  C6["B14 tui/plugin"]
+  C7["B15 update"]
+  C8["B16 uninstall"]
+  C9["B17 doctor"]
   E1 --> P1
-  E2 --> P1
-  E3 --> P1
-  P1 -- "yes" --> B01
-  B01 -- "next hop" --> P1
-  P1 -- "no" --> P2
-  P2 -- "yes" --> B02
-  P6{"DSH_HOME set?<br/>bin/uniterra:45"}
-  B08["B08 home: $DSH_HOME, else $HOME/.uniterra"]
-  P2 -- "no" --> P6
-  P6 -- "explicit" --> B08
-  P6 -- "unset" --> B08
-  B08 --> B03
-  B03 --> P3
-  P3 -- "yes" --> B04
-  P3 -- "no" --> P7
-  P7 -- "yes" --> B09
-  P7 -- "no" --> P4
-  B09 --> P4
-  P4 -- "yes" --> B05
-  P4 -- "no" --> P5
-  P5 -- "yes" --> B06
-  P5 -- "no" --> B07
+  P1 -- "no" --> B01
+  P1 -- "yes" --> P2
+  P2 -- "help/version" --> B02
+  P2 -- "other" --> P3
+  P3 -- "yes" --> B03
+  P3 -- "no" --> P4
+  P4 -- "no" --> B04
+  P4 -- "install" --> C1
+  P4 -- "start/gateway" --> C2
+  P4 -- "stop/restart" --> C3
+  P4 -- "status/logs" --> C4
+  P4 -- "desktop" --> C5
+  P4 -- "tui/plugin" --> C6
+  P4 -- "update" --> C7
+  P4 -- "uninstall" --> C8
+  P4 -- "doctor" --> C9
+```
+
+The gateway reading decides every lifecycle command that depends on "is it running?".
+
+```mermaid
+flowchart TD
+  E2(["readGateway(home)<br/>bin/lib/gateway.mjs:95"])
+  P11{"record absent?<br/>bin/lib/gateway.mjs:96"}
+  P12{"record readable?<br/>bin/lib/gateway.mjs:97"}
+  P13{"state.home === home?<br/>bin/lib/gateway.mjs:100"}
+  P14{"pid alive?<br/>bin/lib/gateway.mjs:101"}
+  P15{"health route answers for this pid/start?<br/>bin/lib/gateway.mjs:104"}
+  P16{"command line names --profile gateway?<br/>bin/lib/gateway.mjs:111"}
+  B21["stopped"]
+  B22["unreadable"]
+  B23["stopped, stale: another home"]
+  B24["stopped, stale: process gone"]
+  B25["running"]
+  B26["running (fallback)"]
+  B27["unverified: no answer and no readable command line"]
+  E2 --> P11
+  P11 -- "yes" --> B21
+  P11 -- "no" --> P12
+  P12 -- "no" --> B22
+  P12 -- "yes" --> P13
+  P13 -- "no" --> B23
+  P13 -- "yes" --> P14
+  P14 -- "no" --> B24
+  P14 -- "yes" --> P15
+  P15 -- "true" --> B25
+  P15 -- "false" --> B24
+  P15 -- "undefined" --> P16
+  P16 -- "yes" --> B26
+  P16 -- "no" --> B27
+```
+
+The helper layer: who owns the registration path, what the record means, and
+how one launch is made.
+
+```mermaid
+flowchart TD
+  E3(["a lifecycle helper is called"])
+  P21{"the command path resolves to this tree's launcher?<br/>bin/lib/register.mjs:144"}
+  P22{"the record is absent, readable, answered for, or the command line readable?<br/>bin/lib/gateway.mjs:95"}
+  P23{"a launch was asked for?<br/>bin/lib/gateway.mjs:141"}
+  B18["B18 registration refuses a file this tree does not own"]
+  B19["B19 running / stopped / unreadable / unverified"]
+  B20["B20 write launch.json, spawn the gateway profile, wait for its record"]
+  E3 --> P21
+  P21 -- "no" --> B18
+  P21 -- "yes" --> P23
+  E3 --> P22
+  P22 -- "any" --> B19
+  E3 --> P23
+  P23 -- "yes" --> B20
 ```
 
 ## Invariants and traps
 
-- The home belongs to this product, not to a dsh the user installed: `DSH_HOME=${DSH_HOME:-$HOME/.uniterra}` then `export DSH_HOME` (`bin/uniterra:45`, `bin/uniterra:46`), ahead of the sync (`bin/uniterra:68`). `dsh` resolves `$DSH_HOME` first, so an unexported or absent declaration sends both the installer and the boot to `~/.dsh` — another installation's profiles, packages, sessions and credentials — while the shell still looks correct. Enforced as `home-isolation` at `scripts/check-shell-handover.mjs:124`.
-- The sync precedes the handover on every path: `node "$root/scripts/install-uniterra.mjs"` (`bin/uniterra:68`) is the second-to-last statement and the `case` (`bin/uniterra:84`) is last, so a handover moved above the sync would never run it. Enforced at `scripts/check-shell-handover.mjs:912`, with one handover per execution path at `scripts/check-shell-handover.mjs:1054`.
-- The handover must be an `exec` (`bin/uniterra:85-87`): stdin, signals and the exit code belong to the booted process, and the shell must not survive to print anything after it. Enforced at `scripts/check-shell-handover.mjs:792`.
-- The only profile the shell can name is `uniterra` (`profile=uniterra` at `bin/uniterra:41`, used at `bin/uniterra:85-86`); `profiles/desktop` is never selected by the shell — `desktop` is a verb that boots `uniterra` and is passed through. The checker resolves the name against `profiles/*` at `scripts/check-shell-handover.mjs:353`, so renaming the profile breaks the gate as well as the boot.
-- The `desktop` arm re-passes `"$@"` and so re-includes the verb (`bin/uniterra:85`): dropping `"$@"` boots the profile with no inner word and is caught by the F5 flow's negative control (`testing/flows/F5.md:220`).
-- `exec` has no `command -v dsh` guard (`bin/uniterra:85-87`): with `dsh` off `PATH` the shell exits non-zero from the failed `exec` and never prints its own refusal line — no launcher-presence guard exists, not enforced.
-- `node` is whatever `PATH` resolves, not the repository's pin (`bin/uniterra:68`; `.nvmrc:1` is `24.21.0`, engines `>=24.9.0` at `package.json:12`). A wrong `node` first on `PATH` is what the installer runs, and its failure surfaces as `B04` carrying that exit code.
-- `set -u` together with `${1:-}` (`bin/uniterra:39`, `bin/uniterra:84`): a bare `uniterra` must not abort on an unset `$1`; replacing `${1:-}` with `$1` turns the default invocation into an unset-variable exit. `$HOME` (`bin/uniterra:45`) is the one variable the shell cannot invent: with it unset, the run aborts on the shell's own diagnostic before any write, which is the honest ending for a machine with no home directory.
-- The environment is the home's, not the machine's, after the first start: the guarded block (`bin/uniterra:77-80`) puts `$DSH_HOME/runtime/bin` first on `PATH` and exports it, so the launcher and every child get the environment's node and package manager. The environment bundle owns the layout and the record; the shell repeats one literal (`runtime/bin`) and learns nothing else — no version, no digest, no piece. `scripts/check-shell-handover.mjs` (rule `environment-prefix`) and `scripts/check-runtime-environment.mjs` (rule `layout-shell`) refuse a prefix that is unguarded, derived from another directory, second, or formed before the sync. Not enforced by any test beyond those two gates.
-- A symlink cycle is not detected (`bin/uniterra:51-57`): the `while [ -L "$self" ]` loop has no visited set, so a link that resolves back to itself hangs rather than reaching `B02`.
+- **The gateway's record has one writer.** `packages/uniterra-gateway/src/index.js` imports `writeState`;
+  `bin/lib/gateway.mjs` imports only `readState`/`removeStateOf`. A CLI that writes a record it did not
+  observe makes a failed start look running (`scripts/check-cli-lifecycle.mjs`, `gateway-writer`).
+- **A pid is never signalled on the record alone.** `stopGateway` asks the health route; a process that
+  does not answer and whose command line cannot be read is `gateway-unverified`, not a guess
+  (`bin/lib/gateway.mjs:102`, `:231`). A reused pid is the failure this prevents.
+- **The start lock is taken before the launch and released in `finally`.** Two `start` commands cannot both
+  pass the "idle" check; a stale lock is replaced (`bin/lib/gateway.mjs:68`).
+- **The CLI never writes the home for `help`, `version`, `status`, `logs` or `doctor`.** `help`/`version`
+  return before the guard; `status`/`logs`/`doctor` read only. Only the commands that need a profile call
+  `prepareHome` (`bin/lib/gateway.mjs:118`).
+- **`~/.dsh` is refused even when explicitly set.** The home is the product's; an explicit other home is
+  allowed for tests, but the one an independently installed dsh owns is not (`bin/uniterra:49`).
+- **Install owns only its own symlink.** A file at the command path that does not resolve to this tree's
+  `bin/uniterra` is a `registration-conflict`; completions and the launch agent are written beside, never
+  over, another installation's (`bin/lib/register.mjs:144`, `:169`).
+- **The desktop's gateway is not stopped by the desktop.** `uniterra desktop` attaches when a gateway is
+  already running (or when `--start` asked for one), passes its record, and waits for the window; it never
+  calls `stopGateway` after the window closes (`bin/uniterra:247`). `DesktopRemoteHost.stop` is a no-op in
+  the vendored seam. Without a gateway the desktop keeps its embedded mode.
+- **The foreground and detached arms share one launch.** Both write `launch.json` and select
+  `--profile gateway`; only the process ownership differs (`bin/lib/gateway.mjs:141`). A second launch
+  path would split the state contract.
 
 ## Verify
 
-```
-sh -n bin/uniterra
-node scripts/check-shell-handover.mjs
-node testing/bench/run.mjs testing/bench/samples/desktop-verb-without-checkout.json
+```sh
+node --check bin/uniterra
+/opt/homebrew/bin/node --test bin/lib/help.test.mjs bin/lib/lifecycle.test.mjs packages/uniterra-gateway/src/state.test.mjs
+node scripts/check-cli-lifecycle.mjs
+DSH_HOME=/tmp/uniterra-scratch ./bin/uniterra --help
+DSH_HOME=/tmp/uniterra-scratch ./bin/uniterra status; echo $?   # 3 when stopped
 ```
 
-The bench sample with `launch: 'shell'` spawns `bin/uniterra` against a scratch `DSH_HOME` (`testing/bench/README.md:54`), so the entry's own sync and handover are what runs — the same route a user takes.
+The lifecycle was exercised on 2026-12-03 against a scratch home: install (both registration paths),
+start (detached, health route, state record), second start (`already-running`), stop (`gateway stopped`),
+status (0 running / 3 stopped), update, uninstall (refused while running, removed while stopped), and the
+desktop verb's external-gateway arm (Electron reached; the renderer cannot start in this agent's sandbox).
+The F5 harness passed all eight cells on 2026-12-03, both on the host with the installed `dsh` and in the
+Docker image (`testing/docker/run.sh`, F5 only), which is the check that the shell word mapping survived
+the CLI.
 
 ## Nested package roots
 
-None — `bin/` holds one file; no deeper unit owns an entry point.
+None — `bin/` holds the entry and four modules; `bin/lib/` has no manifest and no entry of its own.
 
 ## Provenance
 
-- generated: `9bd074d5b6281d66df23e4f9a46309372e469af3` @ `2026-12-02`
-- re-check: at the home-isolation change (2026-12-02) — `B03` reworded, `B08` added, every `bin/uniterra:` citation re-mapped by hunk, and the observation recorded: an isolated home (`$HOME/.uniterra`) is seeded and installed on a first start while `~/.dsh` keeps its three profile manifests at their pre-change checksums.
-- re-check: at the isolated-dependency-environment change (2026-12-02, committed in `9bd074d5`) — `B09` added; every `bin/uniterra:` citation re-mapped from `git diff -U0`'s hunks (74 → 88 lines); the excluded paragraph's stale shorthand citations for the assignments corrected to the lines they name; `B09` verified against its guard, its one PATH entry and both gates (`node scripts/check-shell-handover.mjs`, `node scripts/check-runtime-environment.mjs`, both exit 0).
-- by: `pdd-study` round `1`
+- generated: `9bd074d5b6281d66df23e4f9a46309372e469af3` @ `2026-12-02`, refreshed 2026-12-03 for the
+  gateway-split change; every `bin/uniterra:` and `bin/lib/*.mjs:` citation was read from the working tree,
+  not re-mapped by hunk.
+- unit: `bin/` — the CLI entry and its modules.
+- by: the gateway-split change; the previous map (a POSIX shell with one sync and one handover) is replaced,
+  not amended, because the boundary it described no longer exists.
 <!-- study:end -->

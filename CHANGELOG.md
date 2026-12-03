@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The product has a headless gateway and a CLI that owns its lifecycle.** `uniterra-gateway` is a sixth
+  own bundle, mounted only by the new generated `gateway` profile. On the activation that makes the
+  profile ready it publishes one owner-only record — listening origin, authenticated URL, process id,
+  start time, version and boot injections — and removes it on disposal. A health route answers whether
+  the process the record names still answers; the CLI asks before it signals a pid.
+- **`bin/uniterra` is a CLI, not a two-job shell.** It provides `install`, `update`, `uninstall`, `doctor`,
+  `start`, `gateway`, `stop`, `restart`, `status`, `logs`, `desktop`, `tui`, `plugin`, `help` and `version`.
+  `help` and `version` answer without touching the home; every command that needs a profile prepares it
+  first. `install` registers a symlink this tree owns, bash and zsh completions, and — on request — a
+  per-user launch agent. `status` exits 0 running and 3 stopped. The default home is still
+  `~/.uniterra`, and an explicit `~/.dsh` is refused.
+- **The desktop attaches to an external gateway when one is running.** A recorded vendored divergence in
+  `apps/desktop/src/main.ts` selects `DesktopRemoteHost` when the CLI supplies a gateway record; the shell
+  no longer spawns a backend of its own in that mode, and closing the window leaves the gateway running.
+  Update handoff is refused, quit inspection is unknown (the shell asks), and file drag is not authorized —
+  named limits in `VENDOR.md`. With no gateway, `uniterra desktop` keeps the embedded mode; `--start`
+  starts one first.
+- **An isolated Linux suite.** `testing/docker/` builds a Node 24 image with pnpm, git, the C toolchain and
+  a built vendored dsh, runs the architecture gates, the installer/CLI and F1–F5/F7 on scratch homes, and
+  fails if a real product home appears. `.github/workflows/verify.yml` runs it on Linux and F6 on macOS.
+- **`scripts/check-cli-lifecycle.mjs`** replaces the shell-handover gate: one CLI entry, every help command
+  dispatched, one installer path, the gateway profile on loopback, one state writer, one owned registration,
+  the product home, and the external-gateway seam.
+
+### Changed
+
+- `manifests/bundled.json` declares three profiles and six own members; the generated
+  `profiles/gateway/package.json` mirrors the desktop set minus the Electron-specific app icon.
+- `scripts/check-runtime-environment.mjs` judges the CLI's one environment resolution (`bin/lib/paths.mjs`)
+  instead of the shell's guarded PATH block.
+
 ## [0.21.0] — 2026-12-03
 
 ### Changed

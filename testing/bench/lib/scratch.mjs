@@ -44,7 +44,11 @@ export function createScratch(sampleId) {
           temporaryRoot,
         });
       }
-      rmSync(root, { recursive: true, force: true });
+      // A boot the bench just killed can still be flushing a log or a link when
+      // the sample is discarded; the retries let that write finish instead of
+      // failing the whole model on ENOTEMPTY. The guard above still decides what
+      // may be removed.
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       return true;
     },
   };

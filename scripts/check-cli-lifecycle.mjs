@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+/**
+ * Check the product's lifecycle boundary: one CLI owns install, update, start,
+ * stop and the two frontends, and it does so through named surfaces rather than
+ * through a second launcher.
+ *
+ * The previous boundary was a POSIX shell that synced and then `exec`'d one
+ * profile. The lifecycle moved into `bin/uniterra` with this change, so the
+ * rules moved with it:
+ *
+ *   entry        `bin/uniterra` is a Node entry with the product's shebang, it
+ *                delegates to `bin/lib/`, and it names the home guard.
+ *   commands     every command the help lists is dispatched, and `help` /
+ *                `version` answer before the guard.
+ *   installer    only `prepareHome` runs `scripts/install-uniterra.mjs`; no
+ *                command spells the installer path itself.
+ *   gateway      the manifest declares the `gateway` profile, the generated
+ *                profile lists the gateway bundle, `start` selects that profile
+ *                on loopback with no browser, the record name is shared by the
+ *                writer and the reader, and `stop` asks the record's process
+ *                before it signals it.
+ *   desktop      the CLI hands the Electron shell a gateway record instead of
+ *                letting it start a second backend.
+ *   registration the launcher is a symlink this tree owns; a foreign file is
+ *                refused rather than replaced.
+ *   home         the default is the product's own home and an explicit
+ *                `~/.dsh` is refused.
+ *
+ *   node scripts/check-cli-lifecycle.mjs
+ *
+ * Exit 0: pass. Exit 1: a rule is broken, and the failure names the file and
+ * line. The check is read-only.
+ */
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const label = '[cli-lifecycle]';
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const entryPath = join(repoRoot, 'bin', 'uniterra');
+const pathsPath = join(repoRoot, 'bin', 'lib', 'paths.mjs');
+const gatewayPath = join(repoRoot, 'bin', 'lib', 'gateway.mjs');
+const registerPath = join(repoRoot, 'bin', 'lib', 'register.mjs');
+const helpPath = join(repoRoot, 'bin', 'lib', 'help.mjs');
+const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
+const gatewayProfilePath = join(repoRoot, 'profiles', 'gateway', 'package.json');
+const statePath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'state.js');
+const gatewayIndexPath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'index.js');
+const vendorMainPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'src', 'main.ts');
+
+const commands = [
+  'start', 'stop', 'restart', 'status', 'logs', 'gateway',
+  'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
+  'plugin', 'help', 'version',
+];
+
+const violations = [];
+
+function rel(path) {
+  return relative(repoRoot, path).split('\\').join('/');
+}
+
+function read(path, { required = true } = {}) {
+  if (!existsSync(path)) {
+    if (required) violations.push({ file: rel(path), line: 0, rule: 'missing', message: 'the file this rule reads does not exist' });
+    return '';
+  }
+  return readFileSync(path, 'utf8');
+}
+
+function lineOf(source, needle) {
+  const index = source.indexOf(needle);
+  return index < 0 ? 0 : source.slice(0, index).split('\n').length;
+}
+
+function require(source, needle, file, rule, message) {
+  if (!source.includes(needle)) {
+    violations.push({ file: rel(file), line: 0, rule, message });
+    return false;
+  }
+  return true;
+}
+
+function forbid(source, needle, file, rule, message) {
+  const line = lineOf(source, needle);
+  if (line > 0) violations.push({ file: rel(file), line, rule, message });
+}
+
+function checkEntry() {
+  const source = read(entryPath);
+  if (source === '') return;
+  if (!source.startsWith('#!/usr/bin/env node\n')) {
+    violations.push({ file: rel(entryPath), line: 1, rule: 'entry-shebang', message: 'the entry is not a Node program' });
+  }
+  try {
+    const mode = statSync(entryPath).mode;
+    if ((mode & 0o111) === 0) violations.push({ file: rel(entryPath), line: 1, rule: 'entry-executable', message: 'the entry is not executable' });
+  } catch {
+    violations.push({ file: rel(entryPath), line: 0, rule: 'entry-executable', message: 'the entry mode cannot be read' });
+  }
+  require(source, "from './lib/", entryPath, 'entry-delegation', 'the entry does not delegate to bin/lib');
+  require(source, 'assertProductHome', entryPath, 'home-guard', 'the entry does not call the home guard');
+  require(source, 'unknown-command', entryPath, 'unknown-command', 'an unknown command is not refused by name');
+  forbid(source, 'exec dsh', entryPath, 'second-launcher', 'the entry hands over to a second launcher with exec');
+}
+
+function checkCommands() {
+  const source = read(entryPath);
+  const helpSource = read(helpPath);
+  if (source === '' || helpSource === '') return;
+  for (const command of commands) {
+    require(helpSource, `'${command}'`, helpPath, 'command-help', `the help list omits ${command}`);
+    if (command === 'help' || command === 'version') continue;
+    require(source, `case '${command}':`, entryPath, 'command-dispatch', `the entry does not dispatch ${command}`);
+  }
+}
+
+function checkInstaller() {
+  const source = read(gatewayPath);
+  const entry = read(entryPath);
+  if (source === '' || entry === '') return;
+  require(source, 'install-uniterra.mjs', gatewayPath, 'installer-owner', 'prepareHome no longer runs the installer');
+  require(entry, 'prepareHome', entryPath, 'installer-owner', 'the entry does not prepare the home through prepareHome');
+  forbid(entry, 'install-uniterra.mjs', entryPath, 'installer-owner', 'a command spells the installer path instead of calling prepareHome');
+}
+
+function checkGateway() {
+  const manifest = JSON.parse(read(manifestPath) || '{}');
+  if (!Array.isArray(manifest.profiles) || !manifest.profiles.includes('gateway')) {
+    violations.push({ file: rel(manifestPath), line: 0, rule: 'gateway-profile', message: 'the manifest does not declare the gateway profile' });
+  }
+  const member = Array.isArray(manifest.members) ? manifest.members.find(entry => entry.id === 'gateway') : undefined;
+  if (member === undefined || member.bundle !== 'uniterra-gateway') {
+    violations.push({ file: rel(manifestPath), line: 0, rule: 'gateway-member', message: 'the manifest does not declare uniterra-gateway as the gateway member' });
+  }
+  const profile = read(gatewayProfilePath);
+  require(profile, 'uniterra-gateway', gatewayProfilePath, 'gateway-profile', 'the generated gateway profile does not mount the gateway bundle');
+
+  const gateway = read(gatewayPath);
+  if (gateway !== '') {
+    require(gateway, "'--profile', 'gateway'", gatewayPath, 'gateway-launch', 'start does not select the gateway profile');
+    require(gateway, "'--no-open'", gatewayPath, 'gateway-launch', 'start does not suppress the browser handoff');
+    require(gateway, "'--host'", gatewayPath, 'gateway-launch', 'start does not pass a bind address');
+    require(gateway, 'probeGateway', gatewayPath, 'gateway-probe', 'the CLI does not ask the gateway before trusting its record');
+    require(gateway, 'isGatewayCommand', gatewayPath, 'gateway-probe', 'the CLI does not refuse a reused pid');
+    require(gateway, 'statePathOf', gatewayPath, 'gateway-state', 'the CLI does not read the shared state path');
+  }
+
+  const writer = read(statePath);
+  require(writer, 'state.json', statePath, 'gateway-state', 'the state module no longer names the record');
+  require(writer, 'writeState', statePath, 'gateway-state', 'the state module no longer writes the record');
+  const plugin = read(gatewayIndexPath);
+  require(plugin, 'writeState', gatewayIndexPath, 'gateway-writer', 'the gateway plugin no longer publishes the record');
+  require(plugin, 'removeStateOf', gatewayIndexPath, 'gateway-writer', 'the gateway plugin no longer removes its own record on disposal');
+
+  const entry = read(entryPath);
+  require(entry, 'UNITERRA_GATEWAY_STATE', entryPath, 'desktop-attach', 'desktop does not hand the shell the gateway record');
+}
+
+function checkRegistration() {
+  const source = read(registerPath);
+  if (source === '') return;
+  require(source, 'pointsAt', registerPath, 'registration-owner', 'registration does not check who owns the path');
+  require(source, 'refusing to replace', registerPath, 'registration-conflict', 'registration does not refuse a foreign file');
+}
+
+function checkHome() {
+  const source = read(pathsPath);
+  const entry = read(entryPath);
+  require(source, "'.uniterra'", pathsPath, 'home-default', 'the CLI no longer defaults to the product home');
+  require(entry, "'.dsh'", entryPath, 'home-guard', 'the CLI does not name the other installation home it refuses');
+}
+
+function checkVendorSeam() {
+  const main = read(vendorMainPath, { required: false });
+  if (main === '') return;
+  require(main, 'DesktopRemoteHost', vendorMainPath, 'desktop-seam', 'the Electron shell has no external-gateway host');
+  require(main, 'UNITERRA_GATEWAY_STATE', vendorMainPath, 'desktop-seam', 'the Electron shell does not read the gateway record');
+}
+
+checkEntry();
+checkCommands();
+checkInstaller();
+checkGateway();
+checkRegistration();
+checkHome();
+checkVendorSeam();
+
+if (violations.length > 0) {
+  for (const violation of violations) {
+    console.error(`${label} ${violation.file}:${String(violation.line)}: ${violation.rule}: ${violation.message}`);
+  }
+  console.error(`${label} FAIL (${String(violations.length)} violation${violations.length === 1 ? '' : 's'})`);
+  process.exit(1);
+}
+
+console.log(`${label} read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle and the Electron seam`);
+console.log(`${label} ok — one CLI entry, ${String(commands.length)} commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam`);

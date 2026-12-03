@@ -12,6 +12,8 @@
     "node": ">=24.9.0"
   },
   "scripts": {
-    "build:vendored-dsh": "node scripts/build-vendored-dsh.mjs"
+    "build:vendored-dsh": "node scripts/build-vendored-dsh.mjs",
+    "test:unit": "node --test bin/lib/*.test.mjs packages/uniterra-gateway/src/state.test.mjs",
+    "verify:linux": "testing/docker/run.sh"
   }
 }

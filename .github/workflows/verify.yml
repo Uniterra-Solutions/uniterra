@@ -1,0 +1,65 @@
+name: Verify
+
+# The isolated verification. Linux runs the surfaces a container can judge:
+# architecture gates, the installer and CLI, and F1–F5/F7 on a scratch home.
+# macOS runs the surfaces a Linux container cannot: F6's Electron build/launch,
+# the app icon, and the launch-agent registration.
+#
+# The release workflow is separate. A tag can still be published without this
+# workflow; this exists so a change can be verified before one is pushed.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the isolated suite
+        run: testing/docker/run.sh
+      - name: Keep the generated arrays
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-linux
+          path: testing/generated/
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS (Electron and F6)
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@11.28.5 --activate
+      - name: Install and build the vendored tree
+        run: node scripts/build-vendored-dsh.mjs
+      - name: Architecture gates
+        run: |
+          node scripts/check-cli-lifecycle.mjs
+          node scripts/check-runtime-environment.mjs
+          node scripts/check-bench-monopoly.mjs
+      - name: F6 — build and launch the desktop
+        env:
+          UNITERRA_BENCH_DSH: ${{ github.workspace }}/vendor/dsh-harness/apps/cli/lib/bin.js
+        run: node testing/flows/F6.harness.mjs
+      - name: Keep the generated arrays
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-macos
+          path: testing/generated/
+          if-no-files-found: ignore

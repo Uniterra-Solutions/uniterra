@@ -57,10 +57,23 @@ here.
 | ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `package.json`                                        | `"postinstall": "node scripts/install-lefthook.mjs"` | `"postinstall": "node scripts/install-vendored-nopostinstall.mjs"` | Upstream's postinstall configures Git for the repository it runs in: it writes `extensions.worktreeConfig` and worktree-level `core.hooksPath` into that repository's config and installs lefthook hooks. This copy lives INSIDE the uniterra worktree, so the upstream script would reconfigure OUR Git hooks. | **STILL APPLIED.** The 0.2.2-rc.5 installer still writes those keys (`scripts/install-lefthook.mjs` sets `extensions.worktreeConfig` and `core.hooksPath`). |
 | `scripts/install-vendored-nopostinstall.mjs`          | (absent)                                        | added: prints one line and exits                             | The no-op the row above points at. Keeps `pnpm install` in the vendored tree from mutating the parent repository.                                                                                                                                                            | **STILL APPLIED.**                                                                                                             |
+| `apps/desktop/src/main.ts`                             | the Electron shell always spawns its own `dsh-desktop-host` child before any profile plugin loads | when the launcher supplies a gateway record, mount `DesktopRemoteHost` instead of `DesktopHostProcess`; the rest of the shell is unchanged | The product's CLI owns the headless backend, and the desktop must attach to it rather than start a second one. The seam is one `const` in `createHost`; no other Electron behaviour changes. | **STILL APPLIED at this pin.** Re-apply if the host construction moves. |
+| `apps/desktop/src/remote-host.ts`                      | (absent)                                        | added: a host-shaped adapter for an external gateway                        | It reports readiness from the gateway's owner-only record and health route, owns no stop, refuses update handoff, reports quit inspection as unknown, authorizes no file drag, and does not forward the platform-session IPC. These are the named limits of an external backend, not silent successes. | **STILL APPLIED at this pin.** |
 | `packages/*/*/AGENTS.md`, `packages/*/*/src/*/AGENTS.md`, `apps/*/AGENTS.md`, `apps/*/*/AGENTS.md`, `apps/*/src/*/AGENTS.md` | (absent)                                        | added: a `pdd-study` study block per workspace member and nested root; 391 files                             | Branch inventories an agent reads before editing that package. Upstream has no `AGENTS.md` at member level; its 30 files live at group/root paths and are untouched.                                                                                                          | **STILL APPLIED at this pin.** A re-pin invalidates them; see Study output.                                                    |
 
 Ours, not upstream (excluded from the audit below): this `VENDOR.md` and the study files
 listed in the row above.
+
+### Changed vendored files
+
+A divergence that modifies an upstream file is pinned by the SHA-256 of the
+vendored bytes, so the audit can verify the change it records without carrying a
+second copy of the file. The table is checked against the fenced exception
+above: every `changed` exception other than `package.json` needs a row here.
+
+| File | SHA-256 |
+| --- | --- |
+| `apps/desktop/src/main.ts` | `18e99db8946407431d7e668a5b881b6ca1f268e89343640c628fab3f6b5760a9` |
 
 ### Not applied at this pin
 
@@ -109,16 +122,20 @@ outside its excludes. It does **not** compare the target of a symlink that alrea
 exists in the destination (this platform's `openrsync`), file modes, or anything
 under an excluded directory, and it skips every `AGENTS.md`. The check measures
 those classes itself; read 1 is the only byte-level rsync comparison, read 1b is
-byte-level `package.json`, and read 1c is JSON-level `package.json`. At this pin
-the dry run reports exactly two entries:
+byte-level `package.json`, and read 1c is JSON-level `package.json` plus the digest of the other
+changed file. At this pin
+the dry run reports exactly four entries:
 
 ```
 *deleting scripts/install-vendored-nopostinstall.mjs
+>f.st...... apps/desktop/src/main.ts
+*deleting apps/desktop/src/remote-host.ts
 >fcsT.... package.json
 ```
 
 The deletion is our added no-op script; `package.json` differs by the single
-`postinstall` line shown above. `diff -rq` reports the same two differences
+`postinstall` line shown above; the two `apps/desktop/src/` entries are the
+external-gateway seam and its adapter. `diff -rq` reports the same two differences
 (its `Directory loop detected` lines are the `.claude/skills -> ../.agents/skills`
 symlink, present on both sides, not a difference).
 
@@ -133,14 +150,15 @@ The check prints each read separately:
   nothing else. A reformat or a duplicate key fails here even though it parses to
   the same JSON.
 - read 1c is JSON-level `package.json`: every leaf except `scripts.postinstall`
-  equals upstream.
+  equals upstream. The same read verifies the SHA-256 of `apps/desktop/src/main.ts`
+  against the changed-file table above.
 - read 2 is `git diff --stat <import-commit> HEAD -- <the 30 paths>` and against
   the working tree.
 - read 3 compares all 13 symlink targets with `readlink` on both sides.
 - read 4 compares the executable bit of every regular file; 10 are executable.
 - read 5 binds the study class to the five globs above and the measured count of
   391; any other `AGENTS.md` fails by name.
-- read 6 counts the divergence table: exactly three rows, whose literal paths are
+- read 6 counts the divergence table: exactly five rows, whose literal paths are
   the two fenced exceptions and whose `AGENTS.md` row is the five globs. Adding a
   fourth exception row fails.
 

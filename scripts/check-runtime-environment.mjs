@@ -31,11 +31,10 @@
  * must judge `<home>/runtime/bin/node` beside the record, so the entry
  * directory name is a layout literal too.
  *
- * The shell's copy is the one `bin/uniterra` repeats: `runtime/bin` appears
- * exactly twice — the `-x` test and the one PATH entry it guards — and the two
- * must sit in the same `if` block. A third mention, or a mention outside that
- * block, is a second copy and is refused. The shell gate's `environment-prefix`
- * rule judges the same block's shape, value and position.
+ * The CLI's copy is the one `bin/lib/paths.mjs` builds: `<home>/runtime/bin/node`
+ * is constructed once, guarded by an existence check, and the PATH entry every
+ * child receives derives from that same resolution. A second construction, or a
+ * PATH entry assembled anywhere else, is a second copy and is refused.
  *
  * The check is read-only: it resolves the repository from its own URL, prints
  * what it read, exits 0 on a clean tree and 1 on a violation, in the voice of
@@ -56,7 +55,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packagesRoot = resolve(repoRoot, 'packages');
 const runtimeSourceDir = resolve(packagesRoot, 'uniterra-runtime', 'src');
 const consumerPath = resolve(packagesRoot, 'uniterra', 'src', 'index.js');
-const shellPath = resolve(repoRoot, 'bin', 'uniterra');
+const cliPath = resolve(repoRoot, 'bin', 'lib', 'paths.mjs');
 const installerPath = resolve(repoRoot, 'scripts', 'install-uniterra.mjs');
 
 // The service seam: the bundle provides it synchronously, the desktop verb
@@ -67,9 +66,9 @@ const providerCall = "ctx.provide('uniterraRuntime'";
 const consumerCall = "ctx.get('uniterraRuntime')";
 
 // The one layout each side is allowed to repeat; the bundle's `pin.js` owns
-// every other path under the home. The shell repeats the PATH entry; the
-// install step repeats the record it refuses on and the entry it checks.
-const shellLayout = 'runtime/bin';
+// every other path under the home. The CLI resolves the environment's Node
+// once and derives the PATH entry from it; the install step repeats the record
+// it refuses on and the entry it checks.
 const runtimeDirLiteral = 'runtime';
 const recordFileLiteral = 'record.json';
 const binDirLiteral = 'bin';
@@ -528,69 +527,44 @@ function checkServiceSeam() {
 }
 
 /**
- * The shell's copy of the layout. `bin/uniterra` names `runtime/bin` exactly
- * twice: the `-x` test that guards the environment and the one PATH entry that
- * test guards. The two must sit in the same `if` block; a third mention, or a
- * mention outside the block, is a second copy.
+ * The CLI's copy of the layout. `bin/lib/paths.mjs` builds
+ * `<home>/runtime/bin/node` exactly once, guards it with an existence check,
+ * and derives the PATH entry from that same resolution. A second construction,
+ * or a PATH entry assembled somewhere else, is a second owner.
  */
-function checkShellLayout() {
-  if (!existsSync(shellPath)) {
-    violation(relPath(shellPath), 0, 'layout-shell', 'the shell is missing, so it cannot name the environment\'s PATH entry');
-    return { occurrences: [], guard: undefined, entry: undefined };
+function checkCliLayout() {
+  if (!existsSync(cliPath)) {
+    violation(relPath(cliPath), 0, 'layout-cli', 'the CLI path module is missing, so it cannot name the environment\'s Node');
+    return { construction: undefined, guarded: false, derived: false };
   }
-  const lines = readSource(shellPath).split('\n');
-  const occurrences = [];
+  const source = maskComments(readSource(cliPath));
+  const lines = source.split('\n');
+  const constructions = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const code = maskShellComment(lines[index]);
-    if (!code.includes(shellLayout)) continue;
-    occurrences.push({ line: index + 1, code, text: lines[index].trim() });
-  }
-  if (occurrences.length !== 2) {
-    const extra = occurrences[2];
-    violation(
-      relPath(shellPath),
-      extra === undefined ? 0 : extra.line,
-      'layout-shell',
-      'names `' + shellLayout + '` ' + occurrences.length + ' time' + (occurrences.length === 1 ? '' : 's') +
-        '; the shell repeats one guarded block — the `-x` test and the PATH entry — so exactly twice and nowhere else',
-    );
-    return { occurrences, guard: undefined, entry: undefined };
-  }
-  const guard = occurrences.find(entry => /^\s*if\b/.test(entry.code) && /-x\b/.test(entry.code) && entry.code.includes(shellLayout + '/node'));
-  const pathEntry = occurrences.find(entry => /\bPATH\s*=/.test(entry.code));
-  if (guard === undefined || pathEntry === undefined) {
-    violation(
-      relPath(shellPath),
-      0,
-      'layout-shell',
-      'the two `' + shellLayout + '` mentions are not the `-x` test and the PATH entry; the shell repeats one guarded block, nothing else',
-    );
-    return { occurrences, guard, entry: pathEntry };
-  }
-  if (guard.line >= pathEntry.line) {
-    violation(relPath(shellPath), guard.line, 'layout-shell', 'the `' + shellLayout + '` test does not open the block that holds the PATH entry');
-    return { occurrences, guard, entry: pathEntry };
-  }
-  const guardIndent = /^\s*/.exec(lines[guard.line - 1])[0].length;
-  let closeLine = 0;
-  for (let index = guard.line; index < lines.length; index += 1) {
-    const indent = /^\s*/.exec(lines[index])[0].length;
-    if (indent === guardIndent && /^\s*fi\s*$/.test(lines[index])) {
-      closeLine = index + 1;
-      break;
+    if (/join\(\s*home\s*,\s*'runtime'\s*,\s*'bin'\s*,\s*'node'\s*\)/u.test(lines[index])) {
+      constructions.push({ line: index + 1, text: lines[index].trim() });
     }
   }
-  if (closeLine === 0) {
-    violation(relPath(shellPath), guard.line, 'layout-shell', 'the guarded block that holds the `' + shellLayout + '` PATH entry is never closed');
-  } else if (pathEntry.line >= closeLine) {
+  if (constructions.length !== 1) {
     violation(
-      relPath(shellPath),
-      pathEntry.line,
-      'layout-shell',
-      'the second `' + shellLayout + '` mention is outside the `if` block opened on line ' + guard.line + '; the two must be one guarded block',
+      relPath(cliPath),
+      constructions[1]?.line ?? 0,
+      'layout-cli',
+      'builds `<home>/runtime/bin/node` ' + constructions.length + ' time' + (constructions.length === 1 ? '' : 's') +
+        '; the environment\'s Node is resolved once and every PATH entry derives from it',
     );
   }
-  return { occurrences, guard, entry: pathEntry };
+  const nodeFunction = /function\s+runtimeNodeOf[\s\S]*?\n\}/u.exec(source);
+  const guarded = nodeFunction !== null && /existsSync\(\s*candidate\s*\)/u.test(nodeFunction[0]);
+  if (!guarded) {
+    violation(relPath(cliPath), constructions[0]?.line ?? 0, 'layout-cli', 'the resolved Node is not guarded by an existence check, so a first start would name a binary it does not have');
+  }
+  const derived = /function\s+runtimeBinOf[\s\S]*?runtimeNodeOf\(\s*home\s*\)/u.test(source)
+    && /function\s+childEnvironment[\s\S]*?runtimeBinOf\(\s*home\s*\)/u.test(source);
+  if (!derived) {
+    violation(relPath(cliPath), 0, 'layout-cli', 'the PATH entry does not derive from the one Node resolution; the CLI assembled a second environment path');
+  }
+  return { construction: constructions[0], guarded, derived };
 }
 
 /**
@@ -664,7 +638,7 @@ function checkInstallerLayout() {
 function main() {
   const ambient = checkAmbientReads();
   const seam = checkServiceSeam();
-  const shell = checkShellLayout();
+  const cli = checkCliLayout();
   const installer = checkInstallerLayout();
 
   if (violations.length > 0) {
@@ -689,9 +663,8 @@ function main() {
   if (seam.consumer !== undefined) {
     console.log(label + '   ' + relPath(consumerPath) + ':' + seam.consumer.line + '  consumes  ctx.get(\'uniterraRuntime\')');
   }
-  for (const entry of shell.occurrences) {
-    const role = shell.guard === entry ? 'guard' : shell.entry === entry ? 'layout' : 'copy';
-    console.log(label + '   ' + relPath(shellPath) + ':' + entry.line + '  ' + role.padEnd(8) + '`' + shellLayout + '` ' + entry.text);
+  if (cli.construction !== undefined) {
+    console.log(label + '   ' + relPath(cliPath) + ':' + cli.construction.line + '  env-node ' + cli.construction.text);
   }
   for (const declaration of installer.declarations) {
     for (const site of installer.found.get(declaration.kind)) {
@@ -706,7 +679,7 @@ function main() {
   }
   console.log(
     label + ' ok — the environment is owned once: ' + ambient.files.length + ' bundle files read, ' +
-      'ambient reads only in the environment bundle, one provider, one consumer, one shell layout, one install layout',
+      'ambient reads only in the environment bundle, one provider, one consumer, one CLI layout, one install layout',
   );
 }
 

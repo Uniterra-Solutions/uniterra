@@ -1,0 +1,118 @@
+/** A gateway the CLI owns: this shell attaches to it and never starts or stops it. */
+
+import { readFileSync } from 'node:fs'
+import type { DesktopQuitInspection } from './host-process.ts'
+
+/** The subset of the gateway's owner-only record this shell trusts. */
+interface GatewayRecord {
+  readonly pid: number
+  readonly home: string
+  readonly origin: string
+  readonly url: string
+  readonly injections: readonly unknown[]
+  readonly startedAt: string
+  readonly version: string
+}
+
+function isLoopback(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1'
+}
+
+/**
+ * Read and validate the record the CLI handed this shell.
+ * @param statePath - the record path named by the CLI.
+ * @returns the record.
+ */
+function readRecord(statePath: string): GatewayRecord {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(statePath, 'utf8'))
+  } catch (error) {
+    throw new Error(`desktop: cannot read the gateway record at ${statePath}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`desktop: the gateway record at ${statePath} is not an object`)
+  }
+  const candidate = parsed as Record<string, unknown>
+  const { pid, home, origin: originText, url, injections, startedAt, version } = candidate
+  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) {
+    throw new Error(`desktop: the gateway record at ${statePath} names no process`)
+  }
+  if (typeof home !== 'string' || typeof originText !== 'string' || typeof url !== 'string') {
+    throw new Error(`desktop: the gateway record at ${statePath} names no address`)
+  }
+  if (!Array.isArray(injections)) throw new Error(`desktop: the gateway record at ${statePath} carries no boot injections`)
+  if (typeof startedAt !== 'string' || typeof version !== 'string') {
+    throw new Error(`desktop: the gateway record at ${statePath} is incomplete`)
+  }
+  let origin: URL
+  try {
+    origin = new URL(originText)
+  } catch {
+    throw new Error(`desktop: the gateway record names an invalid origin ${JSON.stringify(originText)}`)
+  }
+  // This version attaches to a loopback backend only; a remote address would be
+  // a different trust decision this shell has not been given.
+  if (!isLoopback(origin.hostname)) throw new Error(`desktop: the gateway at ${origin.hostname} is not a loopback address`)
+  return { pid, home, origin: originText, url, injections, startedAt, version }
+}
+
+/**
+ * A backend this shell did not start. It reports readiness, and owns no stop.
+ * Operations that need the Host process's private IPC answer conservatively:
+ * an update is refused, a quit inspection is unknown (the shell asks), and a
+ * file drag has no local resource. Those are named limits of the split, not
+ * silent successes.
+ */
+export class DesktopRemoteHost {
+  readonly #record: GatewayRecord
+
+  /**
+   * @param statePath - the gateway record named by the CLI.
+   */
+  constructor(statePath: string) {
+    this.#record = readRecord(statePath)
+  }
+
+  /**
+   * Confirm the gateway still answers for this record, then report readiness.
+   * @returns the address and boot injections the Web document needs.
+   */
+  async start(): Promise<{ url: string; injections: readonly unknown[] }> {
+    let response: Response
+    try {
+      response = await fetch(`${this.#record.origin}/uniterra/gateway/health`, {
+        signal: AbortSignal.timeout(2_000),
+        headers: { accept: 'application/json' },
+      })
+    } catch (error) {
+      throw new Error(`desktop: the gateway at ${this.#record.origin} is not reachable: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (!response.ok) throw new Error(`desktop: the gateway at ${this.#record.origin} answered ${String(response.status)}`)
+    const body = await response.json() as { pid?: unknown; startedAt?: unknown }
+    if (body.pid !== this.#record.pid || body.startedAt !== this.#record.startedAt) {
+      throw new Error(`desktop: the address ${this.#record.origin} no longer belongs to the gateway this shell was told to attach to`)
+    }
+    return { url: this.#record.url, injections: this.#record.injections }
+  }
+
+  /** The gateway belongs to the CLI; closing this shell detaches and stops nothing. */
+  async stop(_requireGraceful = false): Promise<void> {}
+
+  /** Refuse an update handoff: an update would replace a backend this shell does not own. */
+  async updateTasks(_action: 'inspect' | 'lock' | 'unlock'): Promise<boolean> {
+    throw new Error('desktop update: the backend is owned by the CLI; update it with `uniterra update`')
+  }
+
+  /** Unknown, so the shell asks before quitting rather than claiming no work is running. */
+  async inspectQuit(): Promise<DesktopQuitInspection> {
+    throw new Error('desktop quit: the external gateway cannot report the work this window would interrupt')
+  }
+
+  /** No local file resource is authorized by a gateway this shell did not start. */
+  async resolveDragResource(_address: string, _signal?: AbortSignal): Promise<
+    { readonly path: string; readonly sha256: string; readonly size: number } | null
+  > {
+    return null
+  }
+}

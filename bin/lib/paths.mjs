@@ -1,0 +1,137 @@
+/**
+ * The facts every CLI command starts from: where the installation lives, which
+ * product home this run owns, which launcher carries the profiles, and which
+ * Node and package manager the home's environment provides.
+ *
+ * This module reads and resolves; it does not write, start or stop anything.
+ */
+
+import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+/** The installation root: the directory above `bin/`, with every symlink followed. */
+export function installationRootOf(entry) {
+  return resolve(dirname(resolve(entry)), '..');
+}
+
+/**
+ * The product version: the version the manifest pins for the published CLI
+ * package, which is the version this tree delivers.
+ * @param {string} root - the installation root.
+ * @returns {string} the version, or `0.0.0` when the package is not readable.
+ */
+export function productVersionOf(root) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(root, 'packages', 'uniterra', 'package.json'), 'utf8'));
+    return typeof manifest.version === 'string' && manifest.version !== '' ? manifest.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+/**
+ * The product's home. An explicit `DSH_HOME` wins — it is how a caller points
+ * the product at a scratch home — otherwise the home belongs to the product.
+ * @param {NodeJS.ProcessEnv} env - the process environment.
+ * @returns {string} the home.
+ */
+export function homeOf(env) {
+  const explicit = env.DSH_HOME;
+  if (typeof explicit === 'string' && explicit !== '') return resolve(explicit);
+  return join(homedir(), '.uniterra');
+}
+
+/**
+ * The environment's Node, when the home carries one.
+ * @param {string} home - the product home.
+ * @returns {string | undefined} the provisioned Node, or undefined on a first start.
+ */
+export function runtimeNodeOf(home) {
+  const candidate = join(home, 'runtime', 'bin', 'node');
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+/**
+ * The environment's bin directory, when the home carries one.
+ * @param {string} home - the product home.
+ * @returns {string | undefined} the directory, or undefined.
+ */
+export function runtimeBinOf(home) {
+  const node = runtimeNodeOf(home);
+  return node === undefined ? undefined : dirname(node);
+}
+
+/**
+ * The first executable named `command` on PATH.
+ * @param {string} command - the name.
+ * @returns {string | undefined} the absolute path, or undefined.
+ */
+function onPath(command) {
+  for (const directory of (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':')) {
+    if (directory === '') continue;
+    const candidate = join(directory, command);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // keep looking
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The launcher this tree uses: an explicit `UNITERRA_DSH` wins, then a `dsh`
+ * already on PATH — the launcher an installation carries and the bench's
+ * readiness shim intercepts — then the vendored CLI this checkout built.
+ * @param {string} root - the installation root.
+ * @param {string} home - the product home.
+ * @returns {{command: string, args: string[]}} the command and the arguments that precede an invocation.
+ */
+export function launcherOf(root, home) {
+  const explicit = process.env.UNITERRA_DSH;
+  if (typeof explicit === 'string' && explicit !== '') return { command: explicit, args: [] };
+  const installed = onPath('dsh');
+  if (installed !== undefined) return { command: installed, args: [] };
+  const vendored = join(root, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js');
+  if (existsSync(vendored)) return { command: runtimeNodeOf(home) ?? process.execPath, args: [vendored] };
+  return { command: 'dsh', args: [] };
+}
+
+/**
+ * The child environment every launcher, installer and gateway gets: the home is
+ * named before anything starts, and the environment's bin precedes the
+ * machine's when the home carries one.
+ * @param {string} home - the product home.
+ * @param {Record<string, string | undefined>} [extra] - caller additions, merged last.
+ * @returns {NodeJS.ProcessEnv} the environment.
+ */
+export function childEnvironment(home, extra = {}) {
+  const bin = runtimeBinOf(home);
+  return {
+    ...process.env,
+    DSH_HOME: home,
+    ...(bin === undefined ? {} : { PATH: `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH ?? ''}` }),
+    ...extra,
+  };
+}
+
+/**
+ * The state record's path, duplicated here so the CLI can name it before the
+ * gateway package is resolvable from the profile.
+ * @param {string} home - the product home.
+ * @returns {string} the record path.
+ */
+export function statePathOf(home) {
+  return join(home, 'gateway', 'state.json');
+}
+
+/**
+ * The gateway log's path.
+ * @param {string} home - the product home.
+ * @returns {string} the log path.
+ */
+export function logPathOf(home) {
+  return join(home, 'gateway', 'gateway.log');
+}

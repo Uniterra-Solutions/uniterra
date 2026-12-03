@@ -12,7 +12,7 @@ name: Release
 # reaches users. Run them yourself before you tag:
 #
 #   node testing/flows/F1.harness.mjs … F7.harness.mjs
-#   node scripts/check-vendor-audit.mjs && node scripts/check-shell-handover.mjs
+#   node scripts/check-vendor-audit.mjs && node scripts/check-cli-lifecycle.mjs
 #   node scripts/check-bench-monopoly.mjs
 
 on:

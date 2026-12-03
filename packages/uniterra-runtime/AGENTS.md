@@ -386,7 +386,7 @@ node --check packages/uniterra-runtime/src/index.js packages/uniterra-runtime/sr
 
 # the one-owner gates
 node scripts/check-runtime-environment.mjs    # packs/*/src reads of process.env/execPath, the seam, the shell and install layouts
-node scripts/check-shell-handover.mjs         # the shell's one sync, one environment prefix, one handover per run
+node scripts/check-cli-lifecycle.mjs         # the CLI entry, the gateway profile, one record writer, one owned registration
 
 # the scrub, with no filesystem and no network: the environment's bin first, the machine's overrides gone
 node --input-type=module -e "import { environment } from './packages/uniterra-runtime/src/environment.js'; const e = environment('/tmp/h', { EXTRA: '1' }); console.log(e.PATH.split(':')[0], e.EXTRA, e.ELECTRON_RUN_AS_NODE === undefined)"

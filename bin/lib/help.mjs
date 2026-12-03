@@ -1,0 +1,250 @@
+/**
+ * The CLI's own help. The launcher's flags are not the product's vocabulary, so
+ * `uniterra help` is printed here and never forwarded: a person asking what the
+ * product can do must not need a home, a gateway or a network.
+ */
+
+/** Every command, in the order the product presents them. */
+export const COMMANDS = [
+  'start', 'stop', 'restart', 'status', 'logs', 'gateway',
+  'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
+  'plugin', 'help', 'version',
+];
+
+const TOP_LEVEL = `uniterra — run the product from the terminal
+
+Usage:
+  uniterra [command] [options]
+  uniterra                     enter the terminal interface (the TUI)
+  uniterra help <command>      print one command's help
+
+Lifecycle:
+  install       register the command on this machine and prepare the home
+  update        bring the home in line with this delivery
+  uninstall     remove the registration (the home stays unless --purge)
+  doctor        check the installation, home and gateway
+
+Gateway:
+  start         start the gateway in the background and print its address
+  gateway       run the gateway in this terminal
+  stop          stop the gateway
+  restart       stop, then start
+  status        report whether the gateway is running
+  logs          print or follow the gateway log
+
+Frontends:
+  desktop       open the desktop shell against the gateway
+  tui           enter the terminal interface (the default)
+
+Other:
+  plugin        manage a profile's plugins (forwarded to the launcher)
+  help          print this help, or one command's help
+  version       print the product version
+
+Run \`uniterra help <command>\` for options and exit codes.
+`;
+
+const DETAILS = {
+  start: `Usage: uniterra start [--foreground] [--host ADDRESS] [--port PORT]
+
+Start the gateway. With no flags it detaches, waits until the backend publishes
+its address, prints the URL, and returns. The gateway keeps running after this
+command exits.
+
+Options:
+  --foreground     run in this terminal until interrupted
+  --host ADDRESS   bind address; default 127.0.0.1
+  --port PORT      bind port; default 0 (the operating system chooses)
+
+Exit codes:
+  0  the gateway is running
+  1  it is already running, or it did not become ready
+`,
+  gateway: `Usage: uniterra gateway [--host ADDRESS] [--port PORT]
+
+Run the gateway in this terminal. This is the foreground form of \`start\`; the
+terminal owns the process, its output and its exit status.
+
+Exit codes:
+  0  the gateway ended gracefully
+  1  it refused to start, or ended non-zero
+`,
+  stop: `Usage: uniterra stop
+
+Stop the gateway this home records. Graceful first; a process that misses the
+grace deadline is terminated and the command says so.
+
+Exit codes:
+  0  the gateway is stopped (or was not running)
+  1  the recorded process could not be stopped
+`,
+  restart: `Usage: uniterra restart
+
+Stop the recorded gateway, then start a fresh one. The home's sessions and
+credentials are not touched.
+
+Exit codes:
+  0  one gateway is running
+  1  the stop or the start failed
+`,
+  status: `Usage: uniterra status [--json]
+
+Report what this home records about its gateway, and whether that is still true.
+This command starts nothing and writes nothing.
+
+Exit codes:
+  0  running
+  3  stopped
+  1  the record is unreadable
+`,
+  logs: `Usage: uniterra logs [--follow] [--lines N]
+
+Print the gateway log, or follow it. The log does not exist until the gateway
+has been started at least once.
+
+Options:
+  -f, --follow   keep printing new lines
+  --lines N      how many lines to print first (default 80)
+
+Exit codes:
+  0  the log was printed or followed
+  1  the log is unreadable
+`,
+  desktop: `Usage: uniterra desktop [--start]
+
+Open the desktop shell. When a gateway is running, the window attaches to it and
+closing the window leaves it running. Without one, the desktop starts its own
+backend, as it always did; --start starts a gateway first and always attaches.
+
+Options:
+  --start   start a gateway before opening the window
+
+Exit codes:
+  0  the window closed cleanly
+  1  the gateway, the build or the application failed
+`,
+  tui: `Usage: uniterra tui [arguments...]
+
+Enter the terminal interface. The TUI still runs in this process this version;
+it does not attach to a gateway. Extra arguments reach the launcher.
+
+Exit codes:
+  the TUI's own status
+`,
+  install: `Usage: uniterra install [--bin-dir DIR] [--service]
+
+Prepare the product home and register the command on this machine: a symlink in
+a PATH directory, bash and zsh completion, and optionally a launch agent that
+starts the gateway at login.
+
+Options:
+  --bin-dir DIR   where to put the command (default: $XDG_BIN_HOME or ~/.local/bin)
+  --data-dir DIR  where completions are written (default: $XDG_DATA_HOME or ~/.local/share)
+  --service       also write and load the macOS launch agent
+
+Exit codes:
+  0  the command and completions are registered
+  1  the home could not be prepared, or the path is occupied
+`,
+  update: `Usage: uniterra update
+
+Bring the home in line with this delivery: stop the gateway if it is running,
+sync the bundled list, keep user-installed plugins, then start the gateway again
+if it was running. The delivery tree itself is not replaced.
+
+Exit codes:
+  0  the home is in line and the gateway state is as it was
+  1  the sync failed; the home is left as it was
+`,
+  uninstall: `Usage: uniterra uninstall [--purge] [--bin-dir DIR]
+
+Remove the registration this installation owns: the launcher symlink, both
+completion files, and the launch agent. The home, sessions and credentials stay
+unless --purge is given.
+
+Options:
+  --purge         remove the product home as well
+  --bin-dir DIR   where the command was registered
+  --data-dir DIR  where completions were written
+
+Exit codes:
+  0  removed
+  1  the gateway is running, or the home could not be removed
+`,
+  doctor: `Usage: uniterra doctor
+
+Check the Node version, the built launcher, the home and its profiles, the
+command registration, the gateway record and the isolation test prerequisites.
+This command only reads.
+
+Options:
+  --bin-dir DIR   check a registration outside the default directory
+  --data-dir DIR  check completions outside the default directory
+
+Exit codes:
+  0  every required check passed
+  1  at least one required check failed
+`,
+  plugin: `Usage: uniterra plugin [arguments...]
+
+Manage a profile's plugins. The arguments are forwarded to the launcher's own
+plugin command; the product does not interpret them.
+
+Exit codes:
+  the launcher's status
+`,
+  help: `Usage: uniterra help [command]
+
+Print the command list, or one command's usage, options and exit codes.
+`,
+  version: `Usage: uniterra version
+
+Print the product version.
+`,
+};
+
+/**
+ * The full command list.
+ * @returns {string} the text.
+ */
+export function topLevelHelp() {
+  return TOP_LEVEL;
+}
+
+/**
+ * One command's help, or the list when the command is unknown.
+ * @param {string} command - the command.
+ * @returns {string} the text.
+ */
+export function commandHelp(command) {
+  return DETAILS[command] ?? `${TOP_LEVEL}\nuniterra: no help for ${JSON.stringify(command)}\n`;
+}
+
+/**
+ * The nearest command names to a typo, for a refusal that can be acted on.
+ * @param {string} word - the unknown word.
+ * @param {number} [limit] - how many suggestions.
+ * @returns {string[]} nearest names, possibly empty.
+ */
+export function suggestCommands(word, limit = 3) {
+  const scored = COMMANDS.map(command => ({ command, distance: distanceOf(word.toLowerCase(), command) }))
+    .sort((a, b) => a.distance - b.distance || a.command.localeCompare(b.command))
+    .filter(entry => entry.distance <= Math.max(2, Math.floor(word.length / 2)));
+  return scored.slice(0, limit).map(entry => entry.command);
+}
+
+function distanceOf(a, b) {
+  if (a === b) return 0;
+  const rows = Array.from({ length: a.length + 1 }, (_, index) => [index]);
+  for (let column = 1; column <= b.length; column += 1) rows[0][column] = column;
+  for (let row = 1; row <= a.length; row += 1) {
+    for (let column = 1; column <= b.length; column += 1) {
+      rows[row][column] = Math.min(
+        rows[row - 1][column] + 1,
+        rows[row][column - 1] + 1,
+        rows[row - 1][column - 1] + (a[row - 1] === b[column - 1] ? 0 : 1),
+      );
+    }
+  }
+  return rows[a.length][b.length];
+}

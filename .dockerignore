@@ -1,0 +1,13 @@
+.git
+.plan
+.worktrees
+node_modules
+.pnpm-store
+testing/generated
+**/*.log
+vendor/dsh-harness/node_modules
+vendor/dsh-harness/**/node_modules
+vendor/dsh-harness/.dsh-build
+vendor/dsh-harness/**/.desktop-build
+vendor/dsh-harness/**/lib
+vendor/dsh-harness/**/dist

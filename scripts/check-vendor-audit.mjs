@@ -43,8 +43,8 @@
  *            391 study files the ledger's five recorded globs describe. A tree
  *            `AGENTS.md` outside both sets fails by name, so the study class is
  *            measured rather than excluded wholesale.
- *   read 6   The ledger's divergence table: exactly three rows, whose literal
- *            paths equal the two fenced audit exceptions and whose `AGENTS.md`
+ *   read 6   The ledger's divergence table: exactly five rows, whose literal
+ *            paths equal the four fenced audit exceptions and whose `AGENTS.md`
  *            row records the five measured study globs. Counting only the
  *            fenced block let a table row be added silently.
  *
@@ -89,11 +89,11 @@ const vendoredTree = join(repoRoot, vendoredTreeRelative);
 /** The ledger states the second read covers this many upstream-owned `AGENTS.md` files. */
 const upstreamOwnedAgentsCount = 30;
 
-/** `VENDOR.md` reports "exactly two entries"; any other count means the ledger itself moved. */
-const recordedExceptionCount = 2;
+/** `VENDOR.md` reports "exactly four entries"; any other count means the ledger itself moved. */
+const recordedExceptionCount = 4;
 
-/** The divergence table has one row per exception class: `package.json`, the no-op script, the study globs. */
-const recordedDivergenceRowCount = 3;
+/** The divergence table has one row per exception class: `package.json`, the no-op script, the two desktop seam files, the study globs. */
+const recordedDivergenceRowCount = 5;
 
 /** `VENDOR.md` records 391 study files: 374 members, 9 nested package roots, 5 apps and 3 app sub-roots. */
 const recordedStudyFileCount = 391;
@@ -459,6 +459,42 @@ function readDivergenceTable(text, exceptions) {
 }
 
 /**
+ * Read the digest table for changed upstream files.
+ *
+ * A modified file cannot be pinned by a line rule the way `package.json` can,
+ * so the ledger records the SHA-256 of the vendored bytes. The audit checks
+ * that every `changed` exception other than `package.json` has one row, and
+ * that the bytes in the tree still hash to it.
+ *
+ * @param {string} text The ledger.
+ * @returns {Map<string, string>} file path to SHA-256.
+ */
+function readChangedDigests(text) {
+  const lines = text.split('\n');
+  const header = lines.findIndex((line) => /^\|\s*File\s*\|\s*SHA-256\s*\|/.test(line));
+  const digests = new Map();
+  if (header === -1) return digests;
+  for (let index = header + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.startsWith('|')) break;
+    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    if (cells.length < 2 || cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
+    const file = /^`([^`]+)`$/.exec(cells[0]);
+    const digest = /^`([a-f0-9]{64})`$/.exec(cells[1]);
+    if (file === null || digest === null) {
+      throw instrumentFailure('ledger-unreadable', [
+        `the changed-file digest table has a row this check cannot read: ${line}`,
+      ]);
+    }
+    if (digests.has(file[1])) {
+      throw instrumentFailure('ledger-unreadable', [`the changed-file digest table names ${file[1]} twice`]);
+    }
+    digests.set(file[1], digest[1]);
+  }
+  return digests;
+}
+
+/**
  * Read the two `postinstall` values the divergence table quotes for `package.json`.
  *
  * @param {string} text The ledger.
@@ -497,6 +533,7 @@ function readLedger() {
     recordedExceptions,
     table: readDivergenceTable(text, recordedExceptions),
     divergence: readPostinstallDivergence(text),
+    digests: readChangedDigests(text),
   };
 }
 
@@ -1115,13 +1152,25 @@ function readOneBytes(upstream, ledger) {
  */
 function readOneJson(upstream, ledger) {
   const changed = ledger.recordedExceptions.filter((entry) => entry.kind === 'changed');
-  const unsupported = changed.filter((entry) => entry.path !== 'package.json');
-  if (unsupported.length > 0) {
+  const digestPaths = [...ledger.digests.keys()].sort();
+  const otherChanged = changed.filter((entry) => entry.path !== 'package.json').map((entry) => entry.path).sort();
+  if (digestPaths.join('\n') !== otherChanged.join('\n')) {
     throw instrumentFailure('ledger-divergence-unverifiable', [
-      'the ledger records a content divergence this check does not know how to verify:',
-      ...unsupported.map((entry) => `  ${entry.raw}`),
-      'a decision is needed: record the expected content of that file, or extend this check',
+      'the changed-file digest table and the fenced exceptions name different files:',
+      `  digest table: ${digestPaths.join(', ') || '(none)'}`,
+      `  exceptions:   ${otherChanged.join(', ') || '(none)'}`,
+      'a decision is needed: record the expected content of that file, or remove the exception',
     ]);
+  }
+  for (const entry of changed.filter((candidate) => candidate.path !== 'package.json')) {
+    const actual = createHash('sha256').update(readFileSync(join(vendoredTree, entry.path))).digest('hex');
+    const recorded = ledger.digests.get(entry.path);
+    if (actual !== recorded) {
+      throw ruleViolation('unrecorded-difference', [
+        `read 1c (digest): ${entry.path}: vendored bytes hash ${actual}, but the ledger records ${recorded}`,
+        'a change to a vendored file must update its ledger digest in the same commit',
+      ]);
+    }
   }
   const upstreamPackage = readJson(join(upstream.srcRoot, 'package.json'), 'archive package.json');
   const vendoredPackage = readJson(join(vendoredTree, 'package.json'), 'vendored package.json');
@@ -1266,7 +1315,7 @@ async function main() {
     const second = await readTwo(study.agents, ledger);
     const lines = [
       'vendor-audit: PASS',
-      `  ledger:   ${ledgerRelative} (${ledger.recordedExceptions.length} fenced exceptions, ${ledger.table.rows.length} divergence-table rows, ${ledger.table.studyGlobs.length} study globs)`,
+      `  ledger:   ${ledgerRelative} (${ledger.recordedExceptions.length} fenced exceptions, ${ledger.table.rows.length} divergence-table rows, ${ledger.digests.size} changed-file digest(s), ${ledger.table.studyGlobs.length} study globs)`,
       `  pin:      ${ledger.pin.tag} (${ledger.pin.commit})`,
       `  archive:  ${ledger.archive.url}`,
       `  sha256:   ${upstream.sha256} (${upstream.bytes} bytes, ${upstream.source})`,

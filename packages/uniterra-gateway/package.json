@@ -1,0 +1,22 @@
+{
+  "name": "uniterra-gateway",
+  "version": "0.0.0",
+  "description": "The headless gateway of the uniterra product: it records the running backend's address, boot injections and process identity so the CLI and the desktop shell can attach without spawning a second backend",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./state": "./src/state.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

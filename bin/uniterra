@@ -1,88 +1,450 @@
-#!/bin/sh
-#
-# uniterra — the terminal entry.
-#
-# Two words, one profile. `uniterra` boots the `uniterra` profile; `uniterra
-# desktop` boots the same profile and hands `desktop` to it as the first inner
-# argument — the launcher reads only its own flags and gives everything after
-# the first token it does not recognise to the booted tree, so the word reaches
-# the profile untouched. Any other first word goes to the launcher as it stands
-# (`uniterra plugin --profile uniterra add <package>` stays plugin management),
-# because the shell does not interpret what it does not own.
-#
-# The home is this product's own, never the one a dsh the user installed owns.
-# `dsh` resolves $DSH_HOME first (~/.dsh only when it is unset), so supplying a
-# home here is what keeps every write — the two profiles, their packages,
-# sessions, credentials, the desktop build record — out of `~/.dsh`. An explicit
-# $DSH_HOME still wins, which is how a caller points the product at a scratch
-# home; the installer reads the same value, so the two never disagree.
-#
-# Before the handover the installer makes that home usable. A home that does not
-# exist yet is a first start, not a broken one: the installer seeds the bundled
-# profiles and links the own bundles this tree carries. A home that already has
-# a profile has its bundle list reconciled with manifests/bundled.json — a
-# member the manifest dropped leaves, a user-installed bundle stays. An install
-# that fails refuses the boot.
-#
-# The environment the app runs on is the product's own, installed into the same
-# home. The shell only puts it first on the path: when the home carries a
-# runtime, its `bin` precedes the machine's directories, so every start after
-# the first runs on the environment's node. The first start is the one that
-# provisions it and runs on whatever node the machine gives.
-#
-# The shell does nothing else: it does not look for a build output, judge build
-# state, or decide compatibility — the booted profile reports those.
-#
-# See docs/history/decisions.md (D007 — verbs from a profile name; D018 — the
-# shell syncs, then hands over; D023 — desktop is the only verb).
+#!/usr/bin/env node
+/**
+ * uniterra — the product's terminal entry and the one owner of its lifecycle.
+ *
+ * The command surface is the product's, not the launcher's: `install`, `update`,
+ * `uninstall` and `doctor` manage the machine; `start`, `gateway`, `stop`,
+ * `restart`, `status` and `logs` manage the headless backend; `desktop` and `tui`
+ * are the two frontends; `plugin` is the one verb forwarded to the launcher.
+ *
+ * `help` and `version` answer before the home is touched, so a first use can ask
+ * what the product does without paying for an install. Every command that needs
+ * a profile prepares the home first, then hands one profile name to the
+ * launcher, matching the shell this entry replaces.
+ *
+ * Exit codes are the command's own; a refusal prints `code: sentence` on stderr
+ * and names the next step. See `bin/lib/help.mjs` for the per-command contract.
+ */
 
-set -u
+import { existsSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-profile=uniterra
+import { CliError } from './lib/errors.mjs';
+import { COMMANDS, commandHelp, suggestCommands, topLevelHelp } from './lib/help.mjs';
+import {
+  childEnvironment, homeOf, installationRootOf, launcherOf, logPathOf,
+  productVersionOf, runtimeNodeOf, statePathOf,
+} from './lib/paths.mjs';
+import { isAlive, readTail, runInherit, which } from './lib/process.mjs';
+import {
+  prepareHome, readGateway, restartGateway, startGateway, stopGateway, gatewayStatus,
+} from './lib/gateway.mjs';
+import {
+  binDirOf, register, registrationOf, unregister,
+} from './lib/register.mjs';
 
-# The home every write of this run goes into. Exported, so the installer's child
-# and the launcher's boot resolve the same directory this shell named.
-DSH_HOME=${DSH_HOME:-$HOME/.uniterra}
-export DSH_HOME
+const entry = fileURLToPath(import.meta.url);
+const root = installationRootOf(entry);
+const home = homeOf(process.env);
+const version = productVersionOf(root);
 
-# The installation root: the directory above this script, with a symlink chain
-# followed so a `bin` link still finds the repository.
-self=$0
-while [ -L "$self" ]; do
-  target=$(readlink "$self")
-  case $target in
-    /*) self=$target ;;
-    *) self=${self%/*}/$target ;;
-  esac
-done
-root=$(cd -P "${self%/*}/.." 2>/dev/null && pwd -P)
-if [ -z "$root" ]; then
-  echo "uniterra: cannot locate the installation root of $self" >&2
-  exit 1
-fi
+/**
+ * The product writes into a home of its own. `~/.dsh` belongs to an
+ * independently installed dsh, and a run that lands there would seed, sync and
+ * serve another installation's profiles and credentials.
+ * @param {string} candidate - the resolved home.
+ */
+function assertProductHome(candidate) {
+  if (resolve(candidate) === resolve(join(homedir(), '.dsh'))) {
+    throw new CliError('home-isolation', 'this run would use ~/.dsh, the home an independently installed dsh owns', {
+      hint: 'unset DSH_HOME to use ~/.uniterra, or point DSH_HOME at a scratch directory',
+    });
+  }
+}
 
-# The one install, then the one handover: the installer owns every write into
-# the home, and the shell reports its failure as a refusal to start rather than
-# booting a profile it could not make usable.
-status=0
-node "$root/scripts/install-uniterra.mjs" || status=$?
-if [ "$status" -ne 0 ]; then
-  echo "uniterra: installer failed (exit $status); no profile was started" >&2
-  exit "$status"
-fi
+/**
+ * Print one command's help when the command was asked for it.
+ * @param {string} command - the command.
+ * @param {string[]} args - the arguments after the command.
+ * @returns {boolean} whether help was printed.
+ */
+function wantsHelp(command, args) {
+  if (!args.some(argument => argument === '-h' || argument === '--help')) return false;
+  process.stdout.write(commandHelp(command));
+  return true;
+}
 
-# Put the product's own environment first on the path when the home carries
-# one. The presence of `runtime/bin/node` is the whole test: the environment
-# bundle owns the claim, and the shell judges nothing.
-if [ -x "$DSH_HOME/runtime/bin/node" ]; then
-  PATH="$DSH_HOME/runtime/bin:$PATH"
-  export PATH
-fi
+/**
+ * Read one `--name value` option.
+ * @param {string[]} args - the arguments.
+ * @param {string} name - the option name without dashes.
+ * @param {string} [fallback] - the value when absent.
+ * @returns {string | undefined} the value.
+ */
+function optionValue(args, name, fallback) {
+  const index = args.indexOf(`--${name}`);
+  if (index < 0) return fallback;
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith('--')) {
+    throw new CliError('missing-value', `--${name} needs a value`, { hint: `run \`uniterra help ${args[0] ?? 'help'}\`` });
+  }
+  return value;
+}
 
-# Hand over with exec so stdin, signals and the exit code belong directly to
-# the booted process.
-case ${1:-} in
-  desktop) exec dsh --profile "$profile" "$@" ;;
-  '') exec dsh --profile "$profile" ;;
-  *) exec dsh "$@" ;;
-esac
+function hasFlag(args, name) {
+  return args.includes(`--${name}`) || (name === 'follow' && args.includes('-f'));
+}
+
+/**
+ * Run the launcher with one profile and this terminal, returning its status.
+ * @param {string[]} args - launcher arguments, profile flags included.
+ * @param {Record<string, string>} [extraEnv] - caller additions.
+ * @returns {number} the status.
+ */
+function runLauncher(args, extraEnv = {}) {
+  const launcher = launcherOf(root, home);
+  const result = runInherit(launcher.command, [...launcher.args, ...args], {
+    cwd: root,
+    env: childEnvironment(home, extraEnv),
+  });
+  if (result.error !== undefined) {
+    throw new CliError('launcher-unavailable', `cannot run the launcher: ${result.error.message}`);
+  }
+  return result.status ?? 1;
+}
+
+/**
+ * Refuse with a launcher status when the child ended by a signal.
+ * @param {number} status - the child's status.
+ * @returns {number} the status.
+ */
+function statusOf(status) {
+  return status === 0 ? 0 : status;
+}
+
+/** `uniterra install` */
+function commandInstall(args) {
+  if (wantsHelp('install', args)) return 0;
+  const binDir = optionValue(args, 'bin-dir');
+  const dataDir = optionValue(args, 'data-dir');
+  const service = hasFlag(args, 'service');
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  let result;
+  try {
+    result = register({ root, home, ...(binDir === undefined ? {} : { binDir }), ...(dataDir === undefined ? {} : { dataDir }), service });
+  } catch (error) {
+    throw new CliError('registration-conflict', error?.message ?? String(error));
+  }
+  process.stdout.write(`uniterra: registered ${result.launcher}\n`);
+  process.stdout.write(`uniterra: completion ${result.bash}\n`);
+  process.stdout.write(`uniterra: completion ${result.zsh}\n`);
+  if (result.service !== undefined) process.stdout.write(`uniterra: launch agent ${result.service}\n`);
+  if (which('uniterra') === undefined) {
+    process.stderr.write(`uniterra: ${binDir ?? binDirOf()} is not on PATH; add it to use the command from a new shell\n`);
+  }
+  process.stdout.write('uniterra: next, run `uniterra start` or `uniterra tui`\n');
+  return 0;
+}
+
+/** `uniterra start` and `uniterra gateway` */
+async function commandStart(args, { foreground = false } = {}) {
+  const command = foreground ? 'gateway' : 'start';
+  if (wantsHelp(command, args)) return 0;
+  const host = optionValue(args, 'host', '127.0.0.1');
+  const portText = optionValue(args, 'port', '0');
+  // A running gateway needs no install and no second process; answer before the
+  // home is prepared so the refusal is the only thing the user sees.
+  const before = await readGateway(home);
+  if (before.kind === 'running') {
+    throw new CliError('already-running', `a gateway is already serving this home at ${before.state.origin}`, {
+      hint: 'run `uniterra status` to inspect it, or `uniterra restart` to replace it',
+    });
+  }
+  const port = Number(portText);
+  if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) {
+    throw new CliError('invalid-port', `--port must be an integer from 0 through 65535, got ${JSON.stringify(portText)}`);
+  }
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  const outcome = await startGateway({
+    root, home, version, host, port,
+    foreground: foreground || hasFlag(args, 'foreground'),
+  });
+  if (outcome.kind === 'exited') return statusOf(outcome.status);
+  process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
+  process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
+  process.stdout.write('uniterra: stop it with `uniterra stop`\n');
+  return 0;
+}
+
+/** `uniterra stop` */
+async function commandStop(args) {
+  if (wantsHelp('stop', args)) return 0;
+  const outcome = await stopGateway({ home });
+  if (outcome.kind === 'absent') {
+    process.stdout.write('uniterra: no gateway is running\n');
+    return 0;
+  }
+  if (outcome.kind === 'stale') {
+    process.stdout.write(`uniterra: cleared a stale record (${outcome.detail})\n`);
+    return 0;
+  }
+  process.stdout.write(outcome.kind === 'forced'
+    ? 'uniterra: the gateway did not stop gracefully and was terminated\n'
+    : 'uniterra: gateway stopped\n');
+  return 0;
+}
+
+/** `uniterra restart` */
+async function commandRestart(args) {
+  if (wantsHelp('restart', args)) return 0;
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  const outcome = await restartGateway({ root, home, version });
+  process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
+  process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
+  return 0;
+}
+
+/** `uniterra status` */
+async function commandStatus(args) {
+  if (wantsHelp('status', args)) return 0;
+  const status = await gatewayStatus(home);
+  if (hasFlag(args, 'json')) {
+    process.stdout.write(JSON.stringify(status, null, 2) + '\n');
+  } else if (status.state === 'running') {
+    process.stdout.write(`running  pid ${String(status.pid)}  ${status.origin}\n`);
+    process.stdout.write(`          version ${status.version}  since ${status.startedAt}\n`);
+    process.stdout.write(`          open ${status.url}\n`);
+  } else if (status.state === 'unreadable') {
+    process.stderr.write(`uniterra: the gateway record is unreadable: ${status.detail}\n`);
+    return 1;
+  } else if (status.state === 'unverified') {
+    process.stdout.write(`unverified  ${status.detail}\n`);
+    return 1;
+  } else {
+    process.stdout.write(`stopped  ${home}\n`);
+    if (status.stale === true) process.stdout.write(`          ${status.detail}\n`);
+  }
+  return status.state === 'running' ? 0 : status.state === 'stopped' ? 3 : 1;
+}
+
+/** `uniterra logs` */
+function commandLogs(args) {
+  if (wantsHelp('logs', args)) return 0;
+  const linesText = optionValue(args, 'lines', '80');
+  const lines = Number(linesText);
+  if (!Number.isSafeInteger(lines) || lines <= 0) {
+    throw new CliError('invalid-lines', `--lines must be a positive integer, got ${JSON.stringify(linesText)}`);
+  }
+  const path = logPathOf(home);
+  const tail = readTail(path, lines);
+  if (tail.kind === 'absent') {
+    process.stdout.write('uniterra: no gateway log yet; the gateway has not been started on this home\n');
+    return 0;
+  }
+  if (tail.kind === 'unreadable') throw new CliError('log-unreadable', tail.detail);
+  process.stdout.write(tail.lines.join('\n') + '\n');
+  if (!hasFlag(args, 'follow')) return 0;
+  const result = runInherit('tail', ['-n', '0', '-f', path]);
+  return result.status ?? 0;
+}
+
+/** `uniterra desktop` */
+async function commandDesktop(args) {
+  if (wantsHelp('desktop', args)) return 0;
+  const current = await readGateway(home);
+  if (current.kind === 'unverified') {
+    throw new CliError('gateway-unverified', current.detail);
+  }
+  let attach = current.kind === 'running';
+  if (!attach && hasFlag(args, 'start')) {
+    const prepared = prepareHome(root, home);
+    if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+    await startGateway({ root, home, version });
+    attach = true;
+  }
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (!attach) {
+    process.stderr.write('uniterra: no gateway is running; the desktop will start its own backend (run `uniterra start` to attach one)\n');
+  }
+  // The verb owns the words after `desktop`; `--start` is the CLI's one flag
+  // and never reaches the profile.
+  const inner = args.filter(argument => argument !== '--start');
+  return statusOf(runLauncher(['--profile', 'uniterra', 'desktop', ...inner], attach ? {
+    UNITERRA_GATEWAY_STATE: statePathOf(home),
+    UNITERRA_VERSION: version,
+  } : {}));
+}
+
+/** `uniterra tui` — and the bare command */
+function commandTui(args) {
+  if (wantsHelp('tui', args)) return 0;
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  return statusOf(runLauncher(['--profile', 'uniterra', ...args]));
+}
+
+/** `uniterra plugin` */
+function commandPlugin(args) {
+  if (wantsHelp('plugin', args)) return 0;
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  return statusOf(runLauncher(['plugin', ...args]));
+}
+
+/** `uniterra update` */
+async function commandUpdate(args) {
+  if (wantsHelp('update', args)) return 0;
+  const before = await readGateway(home);
+  if (before.kind === 'unverified') {
+    throw new CliError('gateway-unverified', before.detail);
+  }
+  let wasRunning = false;
+  let address;
+  if (before.kind === 'running') {
+    wasRunning = true;
+    address = new URL(before.state.origin);
+    await stopGateway({ home });
+  }
+  const prepared = prepareHome(root, home);
+  if (prepared !== 0) throw new CliError('update-failed', `the home at ${home} could not be synced (installer exit ${String(prepared)})`);
+  if (wasRunning && address !== undefined) {
+    await startGateway({
+      root, home, version,
+      host: address.hostname,
+      port: Number(address.port || (address.protocol === 'https:' ? 443 : 80)),
+    });
+    process.stdout.write(`uniterra: gateway restarted at ${address.origin}\n`);
+  }
+  process.stdout.write('uniterra: home is in line with this delivery\n');
+  return 0;
+}
+
+/** `uniterra uninstall` */
+async function commandUninstall(args) {
+  if (wantsHelp('uninstall', args)) return 0;
+  const current = await readGateway(home);
+  if (current.kind === 'unverified') {
+    throw new CliError('gateway-unverified', current.detail);
+  }
+  if (current.kind === 'running') {
+    throw new CliError('gateway-running', 'the gateway is running; stop it before uninstalling', {
+      hint: 'run `uniterra stop` first',
+    });
+  }
+  const removed = unregister({ root, binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
+  if (removed.length === 0) process.stdout.write('uniterra: nothing was registered for this installation\n');
+  else for (const path of removed) process.stdout.write(`uniterra: removed ${path}\n`);
+  if (hasFlag(args, 'purge')) {
+    const target = resolve(home);
+    if (target === resolve('/') || target === resolve(homedir())) {
+      throw new CliError('refused-purge', `refusing to remove ${target}`);
+    }
+    rmSync(target, { recursive: true, force: true });
+    process.stdout.write(`uniterra: removed ${target}\n`);
+  }
+  return 0;
+}
+
+/** `uniterra doctor` */
+async function commandDoctor(args) {
+  if (wantsHelp('doctor', args)) return 0;
+  const rows = [];
+  const check = (name, ok, detail, required = true) => {
+    rows.push({ name, ok, detail, required });
+  };
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  check('node', (major > 24 || (major === 24 && minor >= 9)), `${process.versions.node} (needs >= 24.9.0)`);
+  const launcher = launcherOf(root, home);
+  const launcherReady = launchable(launcher);
+  check('launcher', launcherReady, launcherReady ? `${launcher.command}${launcher.args.length > 0 ? ` ${launcher.args[0]}` : ''}` : 'no built vendored CLI and no dsh on PATH');
+  check('home', existsSync(home), home, false);
+  check('runtime', runtimeNodeOf(home) !== undefined, runtimeNodeOf(home) ?? 'not provisioned yet (first start provisions it)', false);
+  for (const profile of ['uniterra', 'desktop', 'gateway']) {
+    check(`profile ${profile}`, existsSync(join(home, 'profiles', profile, 'package.json')), join(home, 'profiles', profile), false);
+  }
+  const registration = registrationOf(root, { binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
+  check('command', registration.launcher, registration.command);
+  check('bash completion', registration.bash, registration.bash ? 'installed' : 'not installed', false);
+  check('zsh completion', registration.zsh, registration.zsh ? 'installed' : 'not installed', false);
+  check('launch agent', registration.service, registration.service ? 'registered' : 'not registered', false);
+  const status = await gatewayStatus(home);
+  check('gateway', status.state !== 'unreadable', status.state === 'running' ? `running at ${status.origin}` : status.state, false);
+  check('docker', which('docker') !== undefined, which('docker') ?? 'not installed (not required for the product)', false);
+  for (const row of rows) {
+    const tag = row.ok ? 'ok  ' : row.required ? 'FAIL' : 'warn';
+    process.stdout.write(`${tag}  ${row.name}: ${row.detail}\n`);
+  }
+  return rows.some(row => row.required && !row.ok) ? 1 : 0;
+}
+
+/**
+ * Whether a launcher resolution names something runnable.
+ * @param {{command: string, args: string[]}} launcher - the resolution.
+ * @returns {boolean} whether it can be run.
+ */
+function launchable(launcher) {
+  if (launcher.args.length > 0) return existsSync(launcher.args[0]);
+  return which(launcher.command) !== undefined || existsSync(launcher.command);
+}
+
+/**
+ * Dispatch one invocation.
+ * @param {string[]} argv - the arguments after the program name.
+ * @returns {Promise<number>} the exit code.
+ */
+async function dispatch(argv) {
+  const [first, ...rest] = argv;
+  if (first === undefined) return commandTui([]);
+  if (first === '-h' || first === '--help') {
+    process.stdout.write(topLevelHelp());
+    return 0;
+  }
+  if (first === '-v' || first === '--version') {
+    process.stdout.write(`${version}\n`);
+    return 0;
+  }
+  if (first !== 'help' && first !== 'version' && first !== '-h' && first !== '--help' && first !== '-v' && first !== '--version') {
+    assertProductHome(home);
+  }
+  switch (first) {
+    case 'help':
+      process.stdout.write(rest.length === 0 ? topLevelHelp() : commandHelp(rest[0]));
+      return 0;
+    case 'version':
+      process.stdout.write(`${version}\n`);
+      return 0;
+    case 'install': return commandInstall(rest);
+    case 'update': return commandUpdate(rest);
+    case 'uninstall': return commandUninstall(rest);
+    case 'doctor': return commandDoctor(rest);
+    case 'start': return commandStart(rest);
+    case 'gateway': return commandStart(rest, { foreground: true });
+    case 'stop': return commandStop(rest);
+    case 'restart': return commandRestart(rest);
+    case 'status': return commandStatus(rest);
+    case 'logs': return commandLogs(rest);
+    case 'desktop': return commandDesktop(rest);
+    case 'tui': return commandTui(rest);
+    case 'plugin': return commandPlugin(rest);
+    default: {
+      const near = suggestCommands(first);
+      throw new CliError('unknown-command', `unknown command ${JSON.stringify(first)}`, {
+        hint: near.length === 0
+          ? 'run `uniterra help` for the command list'
+          : `did you mean ${near.map(name => `\`${name}\``).join(', ')}? run \`uniterra help\``,
+      });
+    }
+  }
+}
+
+try {
+  process.exitCode = await dispatch(process.argv.slice(2));
+} catch (error) {
+  if (error instanceof CliError) {
+    process.stderr.write(`uniterra: ${error.code}: ${error.message}\n`);
+    if (error.detail !== undefined && error.detail !== '') process.stderr.write(`${error.detail}\n`);
+    if (error.hint !== undefined) process.stderr.write(`uniterra: ${error.hint}\n`);
+    process.exitCode = error.exitCode;
+  } else if (error?.code === 'EPIPE') {
+    process.exitCode = 0;
+  } else {
+    process.stderr.write(`uniterra: ${error?.stack ?? String(error)}\n`);
+    process.exitCode = 1;
+  }
+}
