@@ -230,7 +230,7 @@ One boot:
   "source": "profiles/uniterra/package.json · dsh.profile.bundles, dependencies and uniterra.ownVersions, read after boot A",
   "bundles": ["@deepseek-ai/dsh-base", "uniterra-startup-check", "…"],
   "dependencies": { "dshmarket": "1.85.1", "…": "…" },
-  "ownVersions": { "@uniterra-solutions/uniterra": "0.22.0", "…": "…" }
+  "ownVersions": { "@uniterra-solutions/uniterra": "0.23.0", "…": "…" }
 }
 ```
 
