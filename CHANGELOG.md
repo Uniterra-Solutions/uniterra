@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.2] — 2026-12-03
+
+### Fixed
+
+- **A home that is missing a declared bundle is repaired, not just reported.** `0.23.1` reconciled a
+  profile whose declared bundles were at the wrong version, but a bundle that was *gone* still failed:
+  the launcher refuses to run its own `plugin install` forwarder when it cannot resolve the profile, so
+  the install that would restore the bundle never ran, and a plain `pnpm install` over a hoisted tree
+  answered "up to date" without touching the missing package. Such a profile now gets `pnpm install
+  --force` in its own directory — the invocation the forwarder would have run, forced, because pnpm
+  does not re-check a package its own record says is installed. The reconcile then reads the home back
+  and fails by name if the bundle is still absent.
+
 ## [0.23.1] — 2026-12-03
 
 ### Fixed

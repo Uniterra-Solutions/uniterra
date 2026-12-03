@@ -637,9 +637,20 @@ function findLauncher() {
 function runProfileInstall(plan, work, home) {
   const reserved = launcherReservedProfiles.has(plan.name);
   const launcher = launcherInvocation();
-  const command = reserved
+  // The launcher's own forwarder refuses to run when a declared bundle does not
+  // resolve from the profile (it cannot load the profile it is asked to install
+  // into), and a missing bundle is exactly the state this step repairs. That
+  // profile gets the invocation the forwarder would have run; one that is only
+  // behind on versions still resolves, so it keeps the forwarder.
+  const direct = reserved || work.missing.length > 0;
+  const command = direct
     ? 'pnpm install'
     : launcher.display + ' plugin --profile ' + plan.name + ' install';
+  const because = reserved
+    ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile'
+    : direct
+      ? ' in the profile directory, because a missing declared bundle cannot be resolved for the launcher\'s forwarder'
+      : '';
   const reasons = [];
   if (work.missing.length > 0) {
     reasons.push(String(work.missing.length) + ' declared bundle(s) not installed (' + work.missing.join(', ') + ')');
@@ -654,15 +665,19 @@ function runProfileInstall(plan, work, home) {
   console.log(
     label + ' ' + profilesDirName + '/' + plan.name + ': ' + reasons.join('; ') +
       "; running '" + command + '\'' +
-      (reserved ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile' : ''),
+      because,
   );
   // `--config.confirmModulesPurge=false`: reconciling a profile whose modules
   // were installed by an earlier layout makes pnpm want to remove that
   // directory, and it asks a terminal first. The start this repair exists for
   // may be a detached one, so the run answers for the user instead of hanging.
   const confirmPurge = '--config.confirmModulesPurge=false';
-  const result = reserved
-    ? spawnSync('pnpm', ['install', confirmPurge], { cwd: plan.dir, stdio: 'inherit' })
+  // A package that is gone from a hoisted tree is not what `pnpm install`
+  // checks: its own record still says the lockfile is satisfied. `--force` makes
+  // the repair real instead of a 200 ms "up to date" over a missing bundle.
+  const installArgs = ['install', confirmPurge, ...(work.missing.length > 0 ? ['--force'] : [])];
+  const result = direct
+    ? spawnSync('pnpm', installArgs, { cwd: plan.dir, stdio: 'inherit' })
     : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install', confirmPurge], {
       stdio: 'inherit',
       env: { ...process.env, DSH_HOME: home },

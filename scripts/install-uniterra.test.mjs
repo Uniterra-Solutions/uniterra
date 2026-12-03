@@ -9,7 +9,7 @@
  * right alone, and relinked the own bundle that pointed at the other tree.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -126,6 +126,64 @@ test('an existing profile is reconciled with the manifest, and an own bundle fro
 
     // The own bundle now resolves to this delivery, not to the other tree.
     assert.equal(realpathSync(link), realpathSync(join(repoRoot, 'packages', 'uniterra')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a missing declared bundle is restored with the invocation the launcher forwarder would have run', () => {
+  const root = mkdtempSync(join(tmpdir(), 'uniterra-missing-'));
+  const home = join(root, 'home');
+  const marker = join(root, 'pnpm-ran');
+  const bin = join(root, 'bin');
+  try {
+    for (const name of manifest.profiles) writeProfile(home, name);
+    const missing = memberOf('dshmarket');
+    rmSync(join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket'), { recursive: true, force: true });
+
+    // The launcher refuses to run its forwarder when a declared bundle does not
+    // resolve, so this profile must get `pnpm install` itself. The shim below is
+    // the pnpm the installer finds on PATH.
+    const pnpmStub = join(root, 'pnpm-stub.mjs');
+    writeFileSync(pnpmStub, `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const manifest = JSON.parse(readFileSync(process.env.STUB_MANIFEST, 'utf8'));
+const dir = process.cwd();
+const declared = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies ?? {};
+for (const member of manifest.members) {
+  if (member.origin !== 'third-party' || !(member.bundle in declared)) continue;
+  const pkg = join(dir, 'node_modules', member.bundle);
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: member.bundle, version: member.version }, null, 2) + '\\n');
+}
+writeFileSync(process.env.STUB_MARKER, 'pnpm ' + process.argv.slice(2).join(' '));
+`);
+    mkdirSync(bin, { recursive: true });
+    const pnpmShim = join(bin, 'pnpm');
+    writeFileSync(pnpmShim, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(pnpmStub)} "$@"\n`);
+    chmodSync(pnpmShim, 0o755);
+
+    const stub = writeStub(root);
+    const run = spawnSync(process.execPath, [installer, '--home', home], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        DSH_HOME: home,
+        UNITERRA_DSH: stub,
+        STUB_MARKER: marker,
+        STUB_MANIFEST: manifestPath,
+        PATH: [bin, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(':'),
+      },
+    });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.match(run.stdout, /1 declared bundle\(s\) not installed \(dshmarket\)/u);
+    assert.match(run.stdout, /running 'pnpm install'/u);
+    assert.match(readFileSync(marker, 'utf8'), /pnpm install --config\.confirmModulesPurge=false --force/u);
+    assert.equal(
+      JSON.parse(readFileSync(join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket', 'package.json'), 'utf8')).version,
+      missing.version,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
