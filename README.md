@@ -36,7 +36,7 @@ repositories and are installed from them at first start.
 | `.github/workflows/release.yml` | The release: a `v*` tag publishes `packages/uniterra` to npm as `@uniterra-solutions/uniterra` and creates the GitHub Release. |
 | `vendor/dsh-harness/` | The complete, pinned DeepSeek Harness monorepo at `dsh-v0.2.2-rc.5`. Not a workspace member; never edited except as recorded in `VENDOR.md`. |
 | `docs/study-index.md` | The per-member index of the vendored tree's study. |
-| `.plan/03-12-2026/gateway-split/` | The plan of record for the split and the CLI. |
+| `docs/history/eras/13-the-backend-is-a-gateway.md` | The archived gateway-split plan: decisions D048–D060, the requirements it stated, and the limits it left open. |
 | `CHANGELOG.md` | Release history. |
 
 ## Toolchain

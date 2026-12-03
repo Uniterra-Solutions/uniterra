@@ -20,9 +20,9 @@
  * A hand boot publishes the same address the CLI would read; the CLI is the one
  * caller that also writes the launch fact beside it.
  *
- * See docs/history/decisions.md and the plan at
- * `.plan/03-12-2026/gateway-split/PRD.md` (D1 — a profile plus this bundle;
- * D5 — the gateway's lifetime belongs to the CLI, never to a window).
+ * See docs/history/decisions.md and the archived plan in
+ * `docs/history/eras/13-the-backend-is-a-gateway.md` (D1 — a profile plus this
+ * bundle; D5 — the gateway's lifetime belongs to the CLI, never to a window).
  */
 
 import { readFileSync, rmSync } from 'node:fs';

@@ -182,7 +182,7 @@ editing that member; the vendor study is a different map with a different pin an
 | `packages/uniterra-plugin-manager/AGENTS.md` | The surface that carries the two plugin classes apart | the two HTTP routes; the `uniterraPlugins` service; the bundle mount | 35 |
 | `packages/uniterra-startup-check/AGENTS.md` | The judgement that lets a start happen or refuses it by name | the start; `runStartupCheck`; `judgePlugin`; `evaluateRange` | 74 |
 | `packages/uniterra-runtime/AGENTS.md` | The environment: the record, the lock, the provisioning, and the variables every child gets | the bundle row; `apply`; `ensure`; `assertConfigured`; `provision`; `environment` | 52 |
-| `scripts/AGENTS.md` | The executables: generator, installer, vendored build, and the gates | one invocation per executable | 62 |
+| `scripts/AGENTS.md` | The executables: generator, installer, vendored build, and the gates | one invocation per executable | 64 |
 | `testing/bench/AGENTS.md` | The instrument every flow model samples through | `takeSample`; the `run.mjs` CLI | 47 |
 | `testing/flows/AGENTS.md` | How a run becomes a verdict: pass, fail, untested, or a bench fault | the seven harnesses | 44 |
 
@@ -201,14 +201,13 @@ the gitignored `testing/generated/`. The shared fixtures live in `testing/bench/
 own is refused by `check-bench-monopoly.mjs`. `manifests/bundled.json` is the single authority for bundled
 membership and versions — adding a member edits it and reruns the generator, never the profile.
 
-**The plans are historical, except the live one.** The current change's plan is
-`.plan/03-12-2026/gateway-split/`; `PRD §N`, `PRD D<N>` and `PRD.md` citations in the new gateway, CLI and
-desktop-seam code and study name that directory. Every other such citation — the older member files, the
-flow models' `clause` data, the READMEs and the source comments — names an archived plan of record, not a
-file that sits beside the code. `docs/history/index.md` lists each plan with its first and deletion commits,
-`docs/history/decisions.md` is the decision register, and `docs/history/eras/` holds the phase detail; a plan
-resolves at the commit its index row names (`git show <commit>:<path>`). The two 2026-12-02 plans' requirement
-text is transcribed in `eras/10-the-environment-is-ours.md` and `eras/12-the-mark-rides-the-bundle.md`.
+**The plans are historical.** Every `PRD §N`, `PRD D<N>` and `PRD.md` citation — in the gateway, CLI and
+desktop-seam code and study included — names an archived plan of record, not a file that sits beside the code.
+`docs/history/index.md` lists each plan with its first and deletion commits, `docs/history/decisions.md` is the
+decision register, and `docs/history/eras/` holds the phase detail; a plan resolves at the commit its index row
+names (`git show <commit>:<path>`). The requirement text of the three most recent plans is transcribed in
+`eras/10-the-environment-is-ours.md`, `eras/12-the-mark-rides-the-bundle.md` and
+`eras/13-the-backend-is-a-gateway.md`.
 
 ## Provenance
 
@@ -237,13 +236,19 @@ text is transcribed in `eras/10-the-environment-is-ours.md` and `eras/12-the-mar
   in `packages/uniterra/AGENTS.md` was corrected to the current `12 machines, 22 boots, ~211 s`. The `PRD`
   shorthand that survives in the tree is covered by "the plans are historical" above.
 - re-check: at the gateway-split change (2026-12-03) `bin/AGENTS.md` was replaced (the POSIX shell it mapped no
-  longer exists), `packages/uniterra-gateway/AGENTS.md` was written, and the root table gained that member.
-  `scripts/AGENTS.md` and `testing/flows/AGENTS.md` are pending a delta refresh; their shell-gate rows describe
-  the deleted `check-shell-handover.mjs`.
-- verified: every `path:line` in the new and re-mapped branch files opens, and every quoted trigger in their
-  trigger cells resolves to a line the cell cites (46 rows, 109 backtick-quoted fragments, 0 unresolved — the
-  count is a script over the seven-column rows; the nine product files together hold 369 rows and 589 such
-  fragments); every row id appears as a node in a mermaid block and as an edge end. Every mermaid block in the
-  nine member files (32) was rendered with `npx @mermaid-js/mermaid-cli@11.4.2` this round, and every row id was
-  found inside at least one block.
+  longer exists) and `packages/uniterra-gateway/AGENTS.md` was written. `scripts/AGENTS.md` was refreshed as a
+  delta: `B36`–`B41`, `B56` and `B58` retired with the shell gate, `scripts/check-cli-lifecycle.mjs` entered as
+  `B63`–`B72`, and `B59`–`B62` rewritten against the runtime gate's `layout-cli` rule. `testing/flows/AGENTS.md`
+  needed no row change: the F5 harness's `why` text named the new gate, and no cited line moved.
+- re-check: at the archive of the gateway-split plan (2026-12-03) the plan citations in `AGENTS.md`, `README.md`
+  and the gateway bundle's header were repointed into `docs/history/eras/13-the-backend-is-a-gateway.md`; two
+  pre-existing unqualified citations in `packages/uniterra-plugin-manager/AGENTS.md` (`README.md:147`,
+  `profile.js:5`) were made member-relative.
+- verified: every `path:line` in the ten branch files opens (819 references, 0 unresolved), and every row id
+  appears as a node in a mermaid block and as an edge end. The ten files hold 395 rows and 553 backtick-quoted
+  trigger fragments; the triggers of `scripts/AGENTS.md`'s 64 rows were re-checked verbatim against the lines
+  they cite (`0` unresolved). The seven mermaid blocks in `scripts/AGENTS.md` and the three in
+  `bin/AGENTS.md` were rendered with `npx @mermaid-js/mermaid-cli@11.4.2` before this note was written (the
+  `bin` file's dispatch graph was expanded so every row is its own node); the other members' blocks were not
+  re-rendered this round because no graph in them changed.
 <!-- study:end -->

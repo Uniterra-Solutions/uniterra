@@ -71,15 +71,20 @@ flowchart TD
   B02["B02 help/version: print, exit 0"]
   B03["B03 home-isolation refusal"]
   B04["B04 unknown-command refusal with a suggestion"]
-  C1["B05 install"]
-  C2["B06–B08 start/gateway"]
-  C3["B09–B10 stop/restart"]
-  C4["B11–B12 status/logs"]
-  C5["B13 desktop"]
-  C6["B14 tui/plugin"]
-  C7["B15 update"]
-  C8["B16 uninstall"]
-  C9["B17 doctor"]
+  P5{"start: already running, or foreground?<br/>bin/lib/gateway.mjs:154"}
+  B05["B05 install"]
+  B06["B06 start: already running"]
+  B07["B07 start: detached"]
+  B08["B08 start: foreground"]
+  B09["B09 stop"]
+  B10["B10 restart"]
+  B11["B11 status"]
+  B12["B12 logs"]
+  B13["B13 desktop"]
+  B14["B14 tui/plugin"]
+  B15["B15 update"]
+  B16["B16 uninstall"]
+  B17["B17 doctor"]
   E1 --> P1
   P1 -- "no" --> B01
   P1 -- "yes" --> P2
@@ -88,15 +93,20 @@ flowchart TD
   P3 -- "yes" --> B03
   P3 -- "no" --> P4
   P4 -- "no" --> B04
-  P4 -- "install" --> C1
-  P4 -- "start/gateway" --> C2
-  P4 -- "stop/restart" --> C3
-  P4 -- "status/logs" --> C4
-  P4 -- "desktop" --> C5
-  P4 -- "tui/plugin" --> C6
-  P4 -- "update" --> C7
-  P4 -- "uninstall" --> C8
-  P4 -- "doctor" --> C9
+  P4 -- "install" --> B05
+  P4 -- "start" --> P5
+  P5 -- "already running" --> B06
+  P5 -- "detached" --> B07
+  P5 -- "foreground" --> B08
+  P4 -- "stop" --> B09
+  P4 -- "restart" --> B10
+  P4 -- "status" --> B11
+  P4 -- "logs" --> B12
+  P4 -- "desktop" --> B13
+  P4 -- "tui/plugin" --> B14
+  P4 -- "update" --> B15
+  P4 -- "uninstall" --> B16
+  P4 -- "doctor" --> B17
 ```
 
 The gateway reading decides every lifecycle command that depends on "is it running?".

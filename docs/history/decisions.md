@@ -1,17 +1,20 @@
 # Decisions
 
-- **decisions**: 47
-- **eras**: 12
-- **register**: `D001`–`D047`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02
-- **source plans**: three, one per batch —
+- **decisions**: 60
+- **eras**: 13
+- **register**: `D001`–`D060`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02, `D048`–`D060`
+  dated 2026-12-03
+- **source plans**: four, one per batch —
   `.plan/01-12-2026/bundled-vs-user-installed-plugins` (deleted; resolves at `869b58ac`),
-  `.plan/02-12-2026/isolated-dependency-environment` (deleted; `d1f60347`), and
-  `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`)
+  `.plan/02-12-2026/isolated-dependency-environment` (deleted; `d1f60347`),
+  `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`), and
+  `.plan/03-12-2026/gateway-split` (deleted; resolves at `6a7975b4`)
 - **id convention**: `D001`–`D015` mirror the first plan's own labels in `PRD.md` §7 (`D1`–`D15`), so that plan's
   internal cross-references still read correctly here; `D016`–`D026` continue from its `AMENDMENTS.md`;
   `D027`–`D034` mirror the environment plan's `PRD.md` §7 (`D1`–`D8`), `D035`–`D036` come from its
   `AMENDMENTS.md` (A1–A2), and `D037` from A3; `D038`–`D047` mirror the app-icon plan's `PRD.md` §7
-  (`D1`–`D10`). Ids are never renumbered.
+  (`D1`–`D10`); `D048`–`D057` mirror the gateway plan's `PRD.md` §7 (`D1`–`D10`) and `D058`–`D060` are the
+  three defaulted decisions of its §10 that §7 did not already state. Ids are never renumbered.
 
 `evidence` is `<file>:<line>` **inside** the plan directory named in the row's `source`. None of the three plans is
 on disk; each row's `commit` is the commit that still holds every line quoted here, so
@@ -43,7 +46,7 @@ on disk; each row's `commit` is the commit that still holds every line quoted he
 | `D020` | `own-bundle-resolution` | 2026-12-01 | accepted | own bundles leave `dependencies` and resolve through the installer's symlinks, rebuilt before every handover | keep own members as `file:` dependencies | "A6 把 own 成員寫成 `file:` 依賴，正好把我們自己的五個（校驗、管理器、CLI、兩個技能）送進那個清單——`REQ-F-F1-2` 在那個表面因此不成立。" | `AMENDMENTS.md:136` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E6 |
 | `D021` | `market-removal-non-durable` | 2026-12-01 | accepted | the requirement states three things — our and in-box members have no action, third-party members may be offered removal, removal is not durable — plus a restore invariant before every start | turn the red row green by weakening the model | "這一列**留紅**，因為模型測的是需求，不是現狀。" | `AMENDMENTS.md:176` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E5 |
 | `D022` | `disappearance-semantics` | 2026-12-01 | accepted | "disappears before start" means the user's list and loading, not the disk; a follow-up increment removes the package directory too | count the on-disk half as passed | "把「消失」讀成使用者的清單與載入，不讀成磁碟；同時補一個增量把套件目錄一起移除（它是我方 bundled，目錄內容不是使用者的資料）。" | `AMENDMENTS.md:195` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E7 |
-| `D023` | `shell-word-mapping` | 2026-12-01 | accepted | `desktop` is the only verb; every other first word goes to the launcher unchanged, and the mapping becomes a requirement | the shell guesses which words belong to the launcher | "殼層若要去猜哪些詞屬於啟動器（`plugin`、`--profile`、`-h`…），就變成第二個啟動器——那正是 `REQ-A-C-2` 禁止的「第三件事」。" | `AMENDMENTS.md:208` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E8 |
+| `D023` | `shell-word-mapping` | 2026-12-01 | **superseded by `D056`** | (no longer governing) `desktop` was the only verb and every other first word went to the launcher unchanged | the shell guesses which words belong to the launcher | "殼層若要去猜哪些詞屬於啟動器（`plugin`、`--profile`、`-h`…），就變成第二個啟動器——那正是 `REQ-A-C-2` 禁止的「第三件事」。" | `AMENDMENTS.md:208` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E8 |
 | `D024` | `dependency-install-scope` | 2026-12-01 | accepted | the installer runs the host's dependency install once, on the run that creates the profile, and never on an existing one | install on every handover | "因為佈署器每次轉交前都跑，於是「刪掉一個 bundled 成員 → 下一次啟動」變成「被裝回來 → 啟動成功」。" | `AMENDMENTS.md:275` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E7 |
 | `D025` | `third-party-dependencies` | 2026-12-01 | accepted | keep the six third-party bundled members in `dependencies` and rewrite `REQ-F-F1-2` to describe the delivered tree (option B, owner's ruling) | option A: strip the six and let the installer place them — the first-install path must be redone, and pnpm may later prune unreferenced packages | "使它描述交付樹真正的行為，而不是斷言一個交付樹不具備的「任何表面都沒有移除」。" | `AMENDMENTS.md:283` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E5 |
 | `D026` | `disable-granularity` | 2026-12-01 | accepted | disabling means removing the bundle's name from `dsh.profile.bundles` while keeping it in `dependencies`; row-level `disabled` stays with the profile's patch layer | row-level disable | "`T03` 讀了 host 的兩種表達並選了 bundle 層（名字移出 `dsh.profile.bundles`、留在 `dependencies`），因為產品裡的用戶插件就是 bundle。" | `AMENDMENTS.md:98` | `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `869b58ac` | E9 |
@@ -68,16 +71,31 @@ on disk; each row's `commit` is the commit that still holds every line quoted he
 | `D045` | `app-icon-fixed-asset` | 2026-12-02 | accepted | the icon is a fixed asset of the bundle, not fetched and not user-configurable | fetching it or making it a user preference | "The product's own mark is not a user preference; a fetch would import a network dependency into a launch." | `PRD.md:124` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 | `D046` | `app-icon-platform` | 2026-12-02 | accepted | the staging is macOS-only and refuses by name elsewhere | supporting Windows and Linux development icons | "The development application bundle exists only on macOS" | `PRD.md:125` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 | `D047` | `app-icon-scope` | 2026-12-02 | accepted | the packaged app, About panel, in-app brand, favicon and display name stay out of this change | bringing those surfaces into the change | "Each is a different surface with a different owner" | `PRD.md:126` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D048` | `gateway-implementation` | 2026-12-03 | accepted | the gateway is a new own bundle, `uniterra-gateway`, mounted by a manifest-declared `gateway` profile; the vendored tree gains no app | writing the gateway as a new vendored app | "每次升 dsh 都要重放，且違反 `REQ-A-C-1`。" | `PRD.md:233` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D049` | `desktop-seam` | 2026-12-03 | accepted | the one vendored change is a seam in `apps/desktop/src/main.ts`: a supplied gateway record selects `DesktopRemoteHost` instead of `DesktopHostProcess` | a host shim of our own replacing the built artefact | "長期要追蹤 upstream IPC 契約，且更難審查。" | `PRD.md:234` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D050` | `tui-embedded` | 2026-12-03 | accepted | the TUI keeps its embedded launch, gains no remote mode, and a bare `uniterra` does not start a gateway | changing the upstream TUI in the same round | "TUI 不是本樹的程式，改動無法由本樹的測試守住。" | `PRD.md:235` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D051` | `daemon-ownership` | 2026-12-03 | accepted | a user-level background gateway whose pid and record the CLI owns; launchd is an optional `install --service` registration | always running under launchd | "把系統服務變成必要條件。" | `PRD.md:236` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D052` | `stop-authority` | 2026-12-03 | accepted | only the CLI stops the gateway; closing the window detaches. A running gateway is attached to by default, no gateway keeps the embedded mode, and `--start` starts one first | the desktop always starting a gateway, or stopping it on quit | "一個唯讀的「開視窗」動作會在背後 provision 一個後端" | `PRD.md:237` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D053` | `control-token` | 2026-12-03 | accepted | a fresh control secret per start, stored only in the owner-only record and used only on the control surface | a fixed token, or writing it into the log | "本機的其他程序可以重放。" | `PRD.md:238` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D054` | `update-scope` | 2026-12-03 | accepted | `update` syncs the home's bundled list and own links, stopping or asking before restarting a gateway; it never pulls or reinstalls the delivery tree | letting `update` also run `git pull` or reinstall npm packages | "把交付與執行中的程式綁在一起，失敗不可逆。" | `PRD.md:239` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D055` | `test-boundary` | 2026-12-03 | accepted | F1–F5, F7, the installer and the gates run in the Linux container; F6's Electron build, the icon and launchd stay on macOS | putting everything in the container | "Linux 容器無法驗證 macOS Electron 行為。" | `PRD.md:240` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D056` | `command-surface` | 2026-12-03 | accepted | fifteen verbs are dispatched by the CLI and every other word goes to the launcher unchanged | only `start`/`stop` | "使用者仍要記住安裝與更新。" | `PRD.md:241` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D057` | `help-owner` | 2026-12-03 | accepted | the CLI prints the command list, usage and exit codes itself, without preparing a home or starting a process | forwarding help to dsh | "使用者看到的是啟動器的旗標，不是產品的生命週期。" | `PRD.md:242` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D058` | `uninstall-scope` | 2026-12-03 | accepted (defaulted) | uninstall removes the registration and completions; the home stays unless the user confirms its deletion, and a running gateway is refused first | deleting the sessions with the installation | "連 sessions 一起刪，對使用者不可逆。" | `PRD.md:273` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D059` | `doctor-read-only` | 2026-12-03 | accepted (defaulted) | `doctor` reports the registration, home, gateway state and toolchain and repairs nothing | letting diagnosis also repair | "順便修復，會讓診斷與變更混在一起。" | `PRD.md:274` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D060` | `gateway-member-list` | 2026-12-03 | accepted (defaulted) | the gateway profile declares its own member list instead of sharing the desktop profile's | sharing one list | "desktop 的 Electron 專屬成員不該進 gateway。" | `PRD.md:275` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 
-No two accepted rows share a subject. `D012` is the one superseded row; `D011` is accepted with its counting clause
-replaced. `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or design sentence)
-recorded in their `conflict:` field — they are not superseded rows, and no second row stands for the older claim.
+No two accepted rows share a subject. `D012` and `D023` are the superseded rows; `D011` is accepted with its
+counting clause replaced. `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or
+design sentence) recorded in their `conflict:` field — they are not superseded rows, and no second row stands for
+the older claim.
 
 ## Conflicts, and how each was collapsed
 
-Five places across the three plans decide the same subject twice. Each kept one row; this section is the trace of
+Five places across the four plans decide the same subject twice. Each kept one row; this section is the trace of
 what was overwritten, because the register cannot show it. The first three were collapsed when the 2026-12-01 plan
-was archived; 4 and 5 were collapsed when the environment plan was archived.
+was archived, 4 and 5 when the environment plan was archived; the gateway plan added no sixth place — its only
+replacement (`D023` by `D056`) is stated in both rows.
 
 **1 · Which surfaces does the no-control rule cover — two or three?** `D003` keeps the three-surface reading.
 `D003` and §3's invariant name 管理器、已安裝清單、CLI (`PRD.md:272`, `PRD.md:54`); `REQ-F-F1-2`'s quantifier names
@@ -151,7 +169,7 @@ flowchart LR
   D020["D020 · own bundles resolve by symlink"]
   D021["D021 · market removal is not durable"]
   D022["D022 · disappears means list and load"]
-  D023["D023 · desktop is the only verb"]
+  D023["D023 · desktop is the only verb<br/>superseded"]
   D024["D024 · dependencies install on creation"]
   D025["D025 · the six stay in dependencies"]
   D026["D026 · disable is bundle-level"]
@@ -176,7 +194,21 @@ flowchart LR
   D045["D045 · fixed asset, never fetched"]
   D046["D046 · staging is macOS only"]
   D047["D047 · other icon surfaces stay out"]
+  D048["D048 · gateway is a profile and our bundle"]
+  D049["D049 · one seam in Electron main"]
+  D050["D050 · the TUI stays embedded"]
+  D051["D051 · a user-level daemon"]
+  D052["D052 · only the CLI stops it"]
+  D053["D053 · a per-start control token"]
+  D054["D054 · update syncs the home"]
+  D055["D055 · Linux container, macOS F6"]
+  D056["D056 · fifteen verbs<br/>replaces the shell's word mapping"]
+  D057["D057 · help belongs to the CLI"]
+  D058["D058 · uninstall keeps the home"]
+  D059["D059 · doctor only diagnoses"]
+  D060["D060 · the gateway has its own list"]
   D012 -- "superseded by" --> D015
+  D023 -- "superseded by" --> D056
   D008 --> D011
   D003 --> D010
   D015 --> D021
@@ -184,15 +216,17 @@ flowchart LR
   D007 --> D018
   D007 --> D023
   D013 --> D038
+  D013 --> D048
   D029 --> D037
   D033 --> D037
   D039 --> D040
   D042 --> D043
   classDef dead fill:#f6f8fa,stroke:#8c959f,color:#57606a
-  class D012 dead
+  class D012,D023 dead
 ```
 
-`D012` is shaded because its status is superseded; the shading is decoration, the register row is the claim.
+`D012` and `D023` are shaded because their status is superseded; the shading is decoration, the register row is
+the claim.
 
 Read the graph as: the eight-member set (`D008`) grew the check and the manager (`D011`); the refusal to fake a
 market block (`D015`) is why a removable third-party member could only be answered by restore-and-refuse
@@ -212,6 +246,12 @@ without the bundle is named too (`D043`). `D035` and `D037` each carry a collaps
 plan sentence) in the register, not a superseded row — so each has one node, and there is no second node for the
 claim it replaced.
 
+The 2026-12-03 round: the manifest's authority over membership (`D013`) is why the gateway entered as a member of
+a declared profile (`D048`) rather than as a new app, and the shell's word mapping (`D023`) could not survive a
+fifteen-verb surface, so `D056` replaced it. The one vendored seam (`D049`) is only as safe as the audit that
+records it (`REQ-A-C-5`), and `D052` applies the prior rule "a frontend does not stop a backend it did not start"
+to the window. `D058`–`D060` are the plan's defaulted rulings, none of which `D001`–`D057` already stated.
+
 ## Era detail
 
 | era | date | one clause | decisions | file |
@@ -228,7 +268,9 @@ claim it replaced.
 | E10 | 2026-12-02 | the product provisions the runtime it runs on | D027 D028 D029 D030 D031 D032 D033 D034 D035 D036 | [`eras/10-the-environment-is-ours.md`](eras/10-the-environment-is-ours.md) |
 | E11 | 2026-12-02 | provisioning moves from mount to first need | D037 | [`eras/11-provisioning-on-first-need.md`](eras/11-provisioning-on-first-need.md) |
 | E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 | [`eras/12-the-mark-rides-the-bundle.md`](eras/12-the-mark-rides-the-bundle.md) |
+| E13 | 2026-12-03 | the backend is a gateway the CLI owns | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 | [`eras/13-the-backend-is-a-gateway.md`](eras/13-the-backend-is-a-gateway.md) |
 
 The full block for each decision — statement, rejected alternative, quoted reason, source and commit — is in its
 era file. `D012` is filed under E3, where its membership was decided; `D027`–`D036` under E10, `D037` under E11,
-and `D038`–`D047` under E12.
+`D038`–`D047` under E12, and `D048`–`D060` under E13. `D023` is filed under E8, where the shell's word mapping was
+decided, and is marked superseded by `D056` from E13.
