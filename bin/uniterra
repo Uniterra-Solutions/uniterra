@@ -32,7 +32,7 @@ import {
   prepareHome, readGateway, restartGateway, startGateway, stopGateway, gatewayStatus,
 } from './lib/gateway.mjs';
 import {
-  binDirOf, register, registrationOf, unregister,
+  binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
 
 const entry = fileURLToPath(import.meta.url);
@@ -120,6 +120,8 @@ function commandInstall(args) {
   const binDir = optionValue(args, 'bin-dir');
   const dataDir = optionValue(args, 'data-dir');
   const service = hasFlag(args, 'service');
+  const conflict = registrationConflict(root, binDir === undefined ? {} : { binDir });
+  if (conflict !== undefined) throw new CliError('registration-conflict', conflict);
   const prepared = prepareHome(root, home);
   if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
   let result;

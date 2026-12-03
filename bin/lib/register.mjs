@@ -5,12 +5,13 @@
  *
  * Registration only ever touches the three paths it names. It refuses to replace
  * a file it does not own, so an unrelated `uniterra` already on PATH is reported
- * rather than overwritten.
+ * rather than overwritten. A link to an *earlier delivery of this product* is
+ * not foreign: that is the registration an upgrade is meant to replace.
  */
 
-import { existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { runInherit } from './process.mjs';
 import { childEnvironment, logPathOf } from './paths.mjs';
 
@@ -159,6 +160,64 @@ function pointsAt(path, launcher) {
 }
 
 /**
+ * The installation root a link's target names, when that tree is a delivery of
+ * this product: a `bin/uniterra` beside the published package's manifest. A
+ * link to such a tree is the registration an earlier delivery wrote, which this
+ * tree's install replaces; a link to anything else is foreign.
+ * @param {string} target - the link's target, resolved against the link's directory.
+ * @returns {string | undefined} the tree, or undefined when it is not this product's.
+ */
+function deliveryTreeOf(target) {
+  if (basename(target) !== 'uniterra') return undefined;
+  const tree = resolve(dirname(target), '..');
+  if (!existsSync(join(tree, 'bin', 'uniterra'))) return undefined;
+  try {
+    const manifest = JSON.parse(readFileSync(join(tree, 'packages', 'uniterra', 'package.json'), 'utf8'));
+    return manifest?.name === '@uniterra-solutions/uniterra' ? tree : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the command path is a registration this product owns: this tree's
+ * launcher, or an earlier delivery's launcher. The second arm is how an upgrade
+ * arrives — `npx` fetches the new version, and its install has to take the
+ * command over — while a regular file or a link somewhere else stays foreign.
+ * @param {string} command - the command path.
+ * @param {string} launcher - this tree's launcher.
+ * @returns {boolean} true when the path is ours to replace.
+ */
+function ownsRegistration(command, launcher) {
+  if (pointsAt(command, launcher)) return true;
+  let target;
+  try {
+    if (!lstatSync(command).isSymbolicLink()) return false;
+    target = resolve(dirname(command), readlinkSync(command));
+  } catch {
+    return false;
+  }
+  return deliveryTreeOf(target) !== undefined;
+}
+
+/**
+ * The reason the command path cannot be taken over, or undefined when it can.
+ * The install reads this before the home is prepared, so a foreign file refuses
+ * the run before any profile is rewritten.
+ * @param {string} root - the installation root.
+ * @param {{binDir?: string}} [options] - the registration directory.
+ * @returns {string | undefined} the refusal, or undefined.
+ */
+export function registrationConflict(root, options = {}) {
+  const launcher = join(root, 'bin', 'uniterra');
+  const command = join(binDirOf(options.binDir), 'uniterra');
+  const existing = lstatSync(command, { throwIfNoEntry: false });
+  if (existing === undefined) return undefined;
+  if (ownsRegistration(command, launcher)) return undefined;
+  return `${command} already exists and is not this product's launcher; refusing to replace it`;
+}
+
+/**
  * Register the launcher and completions, refusing a file this tree does not own.
  * @param {object} options - the registration facts.
  * @param {string} options.root - the installation root.
@@ -173,15 +232,17 @@ export function register(options) {
   if (!existsSync(launcher)) {
     throw new Error(`the installation carries no launcher at ${launcher}`);
   }
+  const conflict = registrationConflict(options.root, { binDir: options.binDir });
+  if (conflict !== undefined) throw new Error(conflict);
   const binDir = binDirOf(options.binDir);
   const command = join(binDir, 'uniterra');
   const created = [];
   mkdirSync(binDir, { recursive: true });
-  if (existsSync(command) || lstatSync(command, { throwIfNoEntry: false }) !== undefined) {
-    if (!pointsAt(command, launcher)) {
-      throw new Error(`${command} already exists and is not this installation's launcher; refusing to replace it`);
-    }
-  } else {
+  if (!pointsAt(command, launcher)) {
+    // Absent, or an earlier delivery's registration: either way the command
+    // becomes this tree's link. `force` only removes a path this function has
+    // already accepted as ours (`registrationConflict` refused everything else).
+    rmSync(command, { force: true });
     symlinkSync(launcher, command);
     created.push(command);
   }

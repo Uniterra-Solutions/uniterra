@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.3] — 2026-12-04
+
+### Fixed
+
+- **A new delivery takes over the command the previous one registered.** `npx @uniterra-solutions/uniterra`
+  over an existing installation fetched and built the new version, reconciled the home, and then failed at
+  the last step: `register` refused `~/.local/bin/uniterra` because the symlink named the *previous*
+  delivery's tree, not this one. The process exited 1, never wrote `<home>/source.json`, and left the
+  machine running the old CLI against a home the new one had just rewritten. The refusal is meant for a
+  foreign file; a link to another installation of this product is exactly the registration an upgrade
+  replaces. `registrationConflict` now recognises a link whose target carries this product's package
+  manifest and replaces it, while a regular file or a link elsewhere is still refused.
+- **A foreign command refuses before the home is touched.** The install reads `registrationConflict` before
+  `prepareHome`; previously the home was reconciled first and the refusal arrived after it, so a refused
+  registration could leave the profile records of one delivery beside the bundles of another.
+
 ## [0.23.2] — 2026-12-03
 
 ### Fixed
