@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] — 2026-12-03
+
+### Fixed
+
+- **A home that already exists is reconciled with the delivery, instead of being refused by it.** The
+  install step now makes an existing profile carry the bundles the manifest declares at the versions it
+  pins: an absent bundle is installed, a bundle installed at another version (a skills pin the manifest
+  moved, a profile outliving the delivery that made it) is replaced, and an own bundle linked from an
+  earlier tree is relinked to this one. Until now only a profile the run created was installed, so a fresh
+  `npx` delivery over an old home stopped at the startup check with `member-version-mismatch` — the state
+  found on this machine on 2026-12-03 (`pdd-software-development` at 1.18.2 while the manifest pins 3.1.0).
+  A non-interactive reconcile passes `--config.confirmModulesPurge=false`, because replacing the modules
+  an earlier layout installed is exactly the step pnpm would otherwise ask a terminal about.
+- **The launcher is the delivery's, not the machine's.** `bin/lib/paths.mjs` used to prefer a `dsh` on
+  `PATH` over the vendored CLI this tree built. A `dsh` is an installation of its own: it resolves a
+  profile's bundles from *its* install directory before the profile, so an unrelated copy of one of this
+  product's bundles beside that installation was loaded in place of the one the tree ships — on this
+  machine a global `@uniterra-solutions/uniterra@0.21.0` shadowed the freshly installed 0.23.0 and the
+  startup check refused the start. The vendored CLI now wins; `UNITERRA_DSH` stays the explicit seam (the
+  bench's readiness shim sets it), and a `dsh` on `PATH` remains the fallback for a tree that has not been
+  built yet. The installer is told the same launcher the run will boot, so the two cannot disagree.
+
 ## [0.23.0] — 2026-12-03
 
 ### Added

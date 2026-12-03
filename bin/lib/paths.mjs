@@ -100,9 +100,22 @@ function onPath(command) {
 }
 
 /**
- * The launcher this tree uses: an explicit `UNITERRA_DSH` wins, then a `dsh`
- * already on PATH — the launcher an installation carries and the bench's
- * readiness shim intercepts — then the vendored CLI this checkout built.
+ * The launcher this tree uses: an explicit `UNITERRA_DSH` wins, then the
+ * vendored CLI this delivery built, and only a tree that carries no build falls
+ * back to a `dsh` on PATH.
+ *
+ * The tree's own launcher goes first because a `dsh` from PATH is an
+ * installation of its own: it resolves a profile's bundles from *its* install
+ * directory before the profile, so an unrelated copy of one of this product's
+ * bundles sitting beside that installation is loaded in place of the one the
+ * tree ships. That is how a machine's stale global install shadowed a fresh
+ * `npx` delivery (2026-12-03). The vendored CLI has no such neighbour: its
+ * installation is this tree.
+ *
+ * The `dsh` on PATH stays the last arm because the first start on a machine
+ * whose `node` predates the vendored tree's floor still has to boot something,
+ * and `UNITERRA_DSH` stays the first because the bench's readiness shim and a
+ * caller-named launcher are explicit facts, not machine defaults.
  * @param {string} root - the installation root.
  * @param {string} home - the product home.
  * @returns {{command: string, args: string[]}} the command and the arguments that precede an invocation.
@@ -110,10 +123,10 @@ function onPath(command) {
 export function launcherOf(root, home) {
   const explicit = process.env.UNITERRA_DSH;
   if (typeof explicit === 'string' && explicit !== '') return { command: explicit, args: [] };
-  const installed = onPath('dsh');
-  if (installed !== undefined) return { command: installed, args: [] };
   const vendored = join(root, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js');
   if (existsSync(vendored)) return { command: runtimeNodeOf(home) ?? process.execPath, args: [vendored] };
+  const installed = onPath('dsh');
+  if (installed !== undefined) return { command: installed, args: [] };
   return { command: 'dsh', args: [] };
 }
 

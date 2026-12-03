@@ -119,13 +119,13 @@ export async function readGateway(home) {
  * @returns {number} the installer's status.
  */
 export function prepareHome(root, home) {
-  // The installer delegates a first profile's dependency install to the
-  // launcher, so it needs one before any profile exists. A `dsh` on `PATH` is
-  // the installation's launcher and stays the default; when there is none, this
-  // tree's built vendored CLI is named explicitly instead of failing a probe the
-  // CLI can already answer.
+  // The installer delegates a profile's dependency install to the launcher, so
+  // it must be the very launcher this run will boot. Naming it explicitly keeps
+  // the installer and the start on one installation even when PATH also carries
+  // an independent `dsh` — the installer never gets to prefer a different one
+  // than the process that will run the profiles (`launcherOf` in paths.mjs).
   const launcher = launcherOf(root, home);
-  const explicit = launcher.args.length > 0 ? { UNITERRA_DSH: launcher.args[0] } : {};
+  const explicit = { UNITERRA_DSH: launcher.args.length > 0 ? launcher.args[0] : launcher.command };
   const result = runInherit(process.execPath, [`${root}/scripts/install-uniterra.mjs`], {
     cwd: root,
     env: childEnvironment(home, explicit),

@@ -28,7 +28,7 @@ that is not the product's, and an Electron shell without the external-gateway se
 | `assertProductHome` | every command that uses the home | `bin/uniterra:49` |
 | Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:148`, `:231`, `:272`, `:282`, `:95` |
 | Registration | `register`, `unregister`, `registerService`, `registrationOf` | `bin/lib/register.mjs:162`, `:258`, `:200`, `:280` |
-| Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:50`, `:60`, `:72`, `:88` |
+| Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:68`, `:78`, `:123`, `:141` |
 | Process facts | `isAlive`, `commandOf`, `readTail`, `spawnDetached` | `bin/lib/process.mjs:28`, `:43`, `:147`, `:102` |
 
 ## Branches
@@ -39,7 +39,7 @@ that is not the product's, and an Electron shell without the external-gateway se
 | `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:427`, `:431` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:417` excludes `help` and `version` from `assertProductHome` |
 | `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:50` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
 | `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command', …)` | `bin/uniterra:440` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:178` |
-| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote | `function commandInstall(args) {` | `bin/uniterra:118` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | a path that already holds a foreign file is refused as `registration-conflict` (`bin/lib/register.mjs:169`); the installer is `prepareHome` (`bin/lib/gateway.mjs:122`), which names the built vendored CLI as `UNITERRA_DSH` when `PATH` supplies no `dsh` (`bin/lib/gateway.mjs:131`) |
+| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote | `function commandInstall(args) {` | `bin/uniterra:118` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | a path that already holds a foreign file is refused as `registration-conflict` (`bin/lib/register.mjs:169`); the installer is `prepareHome` (`bin/lib/gateway.mjs:121`), which names the launcher this run resolved as `UNITERRA_DSH` — the tree's vendored CLI first, a `dsh` on `PATH` only when the tree has no build (`bin/lib/paths.mjs:123`; `bin/lib/gateway.mjs:127`–`:128`) |
 | `B06` | start, gateway already running | `already-running`, the existing origin and a hint, exit 1; no install runs and no second process starts | `if (before.kind === 'running') {` | `bin/uniterra:151` | `uniterra start` twice | `startGateway` repeats the check under a start lock (`bin/lib/gateway.mjs:95`, `:68`) |
 | `B07` | start, detached | waits for the gateway to publish its record, then prints the origin, the authenticated URL and the stop hint; the child keeps running | `const ready = await waitFor(() => {` | `bin/lib/gateway.mjs:202` | `uniterra start` on a fresh home | the wait budget is 300 s (`startGateway` default); a child that exits early is `gateway-exited`, a silent one `gateway-not-ready`, both with the log tail |
 | `B08` | start, foreground | runs the gateway in this terminal; the terminal owns its output and exit status | `if (foreground) {` | `bin/lib/gateway.mjs:191` | `uniterra gateway` | the launchd agent runs this arm |
@@ -55,6 +55,7 @@ that is not the product's, and an Electron shell without the external-gateway se
 | `B18` | registration ownership | a path that is not this installation's launcher symlink is refused rather than replaced | `if (!pointsAt(command, launcher)) {` | `bin/lib/register.mjs:181` | a real `uniterra` file in `~/.local/bin` | `pointsAt` follows the link and compares its real target (`bin/lib/register.mjs:144`) |
 | `B19` | gateway record reading | a record is running only when its pid is alive, its home matches, and either the health route answers for that pid/start time or the command line names `--profile gateway` | `const answered = await probeGateway(state);` | `bin/lib/gateway.mjs:105` | a reused pid after a crash | the health route is the gateway's own (`packages/uniterra-gateway/src/index.js`); the command-line fallback is for a host whose health route is unreachable |
 | `B20` | gateway launch | writes `launch.json` beside the record, spawns `dsh --profile gateway --no-open --host … --port …`, and waits for the gateway itself to write `state.json` | `const args = [` | `bin/lib/gateway.mjs:184` | a fresh start at port 0 | the CLI never writes `state.json`; `acquireStartLock` keeps two starts from both deciding the home is idle (`bin/lib/gateway.mjs:68`) |
+| `B28` | launcher resolution | an explicit `UNITERRA_DSH` wins; otherwise the vendored CLI this delivery built runs on the home's provisioned node (or this process's node before the first provision); a `dsh` on `PATH` is the last arm, for a tree that carries no build | `if (typeof explicit === 'string' && explicit !== '')` | `bin/lib/paths.mjs:124` | `uniterra start` on a machine whose global npm install also carries `@uniterra-solutions/uniterra` | a `dsh` from `PATH` resolves a profile's bundles from *its* install directory first, so a stale copy beside that installation shadows the delivery (2026-12-03: a global 0.21.0 shadowed a fresh 0.23.0); the bench names its shim explicitly (`testing/bench/lib/boot.mjs:286`); `prepareHome` passes the same resolution to the installer (`bin/lib/gateway.mjs:128`) |
 
 ## Selection paths
 
@@ -162,6 +163,9 @@ flowchart TD
   P22 -- "any" --> B19
   E3 --> P23
   P23 -- "yes" --> B20
+  E3 --> P21L
+  P21L{"explicit UNITERRA_DSH, else the tree's built CLI, else dsh on PATH?<br/>bin/lib/paths.mjs:123"}
+  P21L -- "any" --> B28
 ```
 
 ## Invariants and traps
@@ -220,4 +224,8 @@ None — `bin/` holds the entry and four modules; `bin/lib/` has no manifest and
 - unit: `bin/` — the CLI entry and its modules.
 - by: the gateway-split change; the previous map (a POSIX shell with one sync and one handover) is replaced,
   not amended, because the boundary it described no longer exists.
+- re-check: at the launcher-ownership change (2026-12-03) `B05`'s note and the home row were re-read; `B21`
+  is new and numbered `B28` (the vendored CLI now precedes a `dsh` on `PATH`), and the `launcherOf` row in the helper graph was
+  added. The installer call is one line moved (`bin/lib/gateway.mjs:121`).
 <!-- study:end -->
+

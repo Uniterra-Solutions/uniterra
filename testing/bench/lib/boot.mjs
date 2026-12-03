@@ -277,7 +277,14 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
     ...process.env,
     DSH_HOME: home,
     DSH_TELEMETRY_DISABLED: '1',
-    ...(shimDirectory === undefined ? {} : { PATH: [shimDirectory, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(delimiter) }),
+    ...(shimDirectory === undefined ? {} : {
+      PATH: [shimDirectory, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(delimiter),
+      // The shell resolves its launcher itself, and it prefers the delivery's
+      // own vendored CLI to a name on PATH. Naming the shim explicitly keeps
+      // this sample's launcher the bench's: the shim is the launcher seam, not
+      // a machine default (`bin/lib/paths.mjs` `launcherOf`).
+      UNITERRA_DSH: join(shimDirectory, 'dsh'),
+    }),
   };
   const child = launch === 'shell'
     ? spawn(shellEntryPath, args, { cwd: scratchRoot, env, stdio: ['pipe', 'pipe', 'pipe'] })

@@ -36,16 +36,14 @@
  *      profile gets the invocation its forwarder would have run — `pnpm install`
  *      in the profile directory.
  *
- *      This install runs **only when this run created the profile**, the first
- *      install of that profile on the machine. A profile that was already
- *      installed is never repaired, not even when a declared bundled member is
- *      gone from its `node_modules`: installing on every handover would undo a
- *      removal and start an application whose set the check must refuse
- *      (`REQ-F-F4-1`: never silently replace or restore a bundled member while
- *      the check is failing). An existing profile with a declared bundle missing
- *      therefore runs no install and says so plainly — `declared bundle(s)
- *      missing; not repaired, the startup check will refuse` — and the run
- *      still succeeds, so the launcher can refuse the start itself;
+ *      This install runs whenever the profile's tree is not what the manifest
+ *      declares: for the profile this run creates, and for a profile an earlier
+ *      run left behind whose declared bundles are absent or installed at
+ *      another version. The product owns a clean start, so `install` and
+ *      `update` reconcile an existing home instead of leaving it for the
+ *      startup check to refuse — a stale skills pin and a stale launcher each
+ *      refused a fresh `npx` delivery on 2026-12-03. Refusing a mismatch stays
+ *      the check's job; making the home match is this step's.
  *   4. every own bundle this tree carries is linked from `packages/<bundle>`
  *      into `<profile>/node_modules/<bundle>`. `resolveBundleDir` in
  *      `@deepseek-ai/dsh-app-boot` (`packages/boot/app-boot/src/profile.ts`)
@@ -82,7 +80,7 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync,
-  realpathSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync,
+  realpathSync, rmSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -111,12 +109,14 @@ const generatorPath = join(repoRoot, generatorEntry);
 const launcherName = 'dsh';
 
 /**
- * The launcher this run uses. An explicit `UNITERRA_DSH` — the CLI the remote
- * entry built from this tree — wins over the `dsh` an independent installation
- * put on `PATH`: the remote entry runs on a machine that has no `dsh` at all,
- * so probing `PATH` there would refuse an install this tree can carry out with
- * its own launcher. The explicit path is run on this process's Node, because
- * the vendored `lib/bin.js` is a script, not a binary the caller installed.
+ * The launcher this run uses. An explicit `UNITERRA_DSH` — the CLI's resolved
+ * launcher, or the one the remote entry built from this tree — wins over the
+ * `dsh` an independent installation put on `PATH`: the remote entry runs on a
+ * machine that has no `dsh` at all, so probing `PATH` there would refuse an
+ * install this tree can carry out with its own launcher. A vendored
+ * `lib/bin.js` is a script, not a binary the caller installed, so it is run on
+ * this process's node; an executable named explicitly (`dsh`, or the bench's
+ * shim) is run as it is.
  * @returns {{command: string, prefix: string[], display: string}} the invocation.
  */
 function launcherInvocation() {
@@ -124,7 +124,10 @@ function launcherInvocation() {
   if (typeof explicit !== 'string' || explicit === '') {
     return { command: launcherName, prefix: [], display: launcherName };
   }
-  return { command: process.execPath, prefix: [explicit], display: explicit };
+  if (/\.(?:c|m)?js$/u.test(explicit)) {
+    return { command: process.execPath, prefix: [explicit], display: explicit };
+  }
+  return { command: explicit, prefix: [], display: explicit };
 }
 
 /**
@@ -229,8 +232,8 @@ function installFailed(message) {
   console.error(
     label + ' the profile is left in place and incomplete (nothing was rolled back): fix the cause named above, ' +
       "then finish its install with the host's own install ('dsh plugin --profile <name> install', or 'pnpm " +
-      "install' in the launcher-reserved desktop profile directory) — this installer only installs a profile it " +
-      'creates, so a re-run over the now existing profile will not repair it',
+      "install' in the launcher-reserved desktop profile directory) — a re-run of this command reconciles a " +
+      'profile that already exists, so the same command is the one to run again',
   );
   process.exit(1);
 }
@@ -288,7 +291,7 @@ function isPlainObject(value) {
  * Read the bundled manifest far enough to know which profiles exist and which
  * members are ours. The generator validates the manifest in full before it
  * writes a profile; this reader only refuses a manifest it cannot act on.
- * @returns {{ profiles: string[], members: { bundle: string, origin: string, profiles: string[] }[] }}
+ * @returns {{ profiles: string[], members: { bundle: string, version: string, origin: string, profiles: string[] }[] }}
  *   the declared profile names and every member with its bundle, origin and profiles.
  */
 function readManifest() {
@@ -332,6 +335,9 @@ function readManifest() {
           JSON.stringify(entry.origin),
       );
     }
+    if (typeof entry.version !== 'string' || entry.version.trim() === '') {
+      fail(at + ' (' + JSON.stringify(bundle) + '): "version" must be the one version this delivery pins');
+    }
     if (!Array.isArray(entry.profiles) || entry.profiles.length === 0) {
       fail(at + ' (' + JSON.stringify(bundle) + '): "profiles" must be a non-empty list of profile names');
     }
@@ -343,7 +349,7 @@ function readManifest() {
         );
       }
     }
-    read.push({ bundle, origin: entry.origin, profiles: [...entry.profiles] });
+    read.push({ bundle, version: entry.version, origin: entry.origin, profiles: [...entry.profiles] });
   }
   return { profiles: [...profiles], members: read };
 }
@@ -547,6 +553,52 @@ function missingBundles(plan, members) {
 }
 
 /**
+ * The version a profile has one declared bundle installed at, read from the
+ * package the profile resolves it to; `undefined` when nothing is there.
+ * @param plan - the profile to read.
+ * @param bundle - the bundle package name.
+ * @returns {string | undefined} the installed version.
+ */
+function installedVersionAt(plan, bundle) {
+  try {
+    const manifest = JSON.parse(readFileSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename), 'utf8'));
+    return isPlainObject(manifest) && typeof manifest.version === 'string' ? manifest.version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The declared bundles a profile has at a version other than the one
+ * `manifests/bundled.json` pins.
+ *
+ * This is the reading a home outlives its delivery by: a profile created by an
+ * earlier version keeps the skills and third-party members that version
+ * installed, while the manifest of the delivery now in the tree pins the new
+ * ones. The startup check refuses such a profile by name
+ * (`member-version-mismatch`), so the install step reconciles it instead of
+ * letting the next start fail.
+ * @param plan - the profile to read.
+ * @param members - the manifest's validated members.
+ * @returns {{bundle: string, installed: string, pinned: string}[]} the stale rows.
+ */
+function staleBundles(plan, members) {
+  const declared = declaredDependencyNames(plan.dir);
+  const stale = [];
+  for (const member of members) {
+    if (
+      member.origin !== 'third-party'
+      || !member.profiles.includes(plan.name)
+      || !declared.includes(member.bundle)
+    ) continue;
+    const installed = installedVersionAt(plan, member.bundle);
+    if (installed === undefined || installed === member.version) continue;
+    stale.push({ bundle: member.bundle, installed, pinned: member.version });
+  }
+  return stale;
+}
+
+/**
  * Prove the host's launcher answers on PATH, and read the version it reports.
  * The profile install is delegated to that launcher, so a launcher that is
  * absent or broken is named here rather than replaced by pnpm flags this
@@ -577,38 +629,55 @@ function findLauncher() {
  * called for a profile that was already installed: an install there would
  * repair exactly what the startup check must refuse.
  * @param plan - the profile to install.
- * @param missing - the declared bundles that do not resolve yet.
+ * @param work - what the profile's tree lacks: `missing` bundles and `stale`
+ *   ones (installed at another version than the manifest pins).
  * @param home - the absolute Harness home this run resolved, handed to the
  *   launcher so it installs into the same home even when `--home` named it.
  */
-function runProfileInstall(plan, missing, home) {
+function runProfileInstall(plan, work, home) {
   const reserved = launcherReservedProfiles.has(plan.name);
   const launcher = launcherInvocation();
   const command = reserved
     ? 'pnpm install'
     : launcher.display + ' plugin --profile ' + plan.name + ' install';
+  const reasons = [];
+  if (work.missing.length > 0) {
+    reasons.push(String(work.missing.length) + ' declared bundle(s) not installed (' + work.missing.join(', ') + ')');
+  }
+  if (work.stale.length > 0) {
+    reasons.push(
+      String(work.stale.length) + ' at another version (' +
+        work.stale.map(entry => entry.bundle + ' ' + entry.installed + ' -> ' + entry.pinned).join(', ') + ')',
+    );
+  }
+  const unaccounted = [...work.missing, ...work.stale.map(entry => entry.bundle)].join(', ');
   console.log(
-    label + ' ' + profilesDirName + '/' + plan.name + ': ' + String(missing.length) +
-      ' declared bundle(s) not installed (' + missing.join(', ') + '); running \'' + command + '\'' +
+    label + ' ' + profilesDirName + '/' + plan.name + ': ' + reasons.join('; ') +
+      "; running '" + command + '\'' +
       (reserved ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile' : ''),
   );
+  // `--config.confirmModulesPurge=false`: reconciling a profile whose modules
+  // were installed by an earlier layout makes pnpm want to remove that
+  // directory, and it asks a terminal first. The start this repair exists for
+  // may be a detached one, so the run answers for the user instead of hanging.
+  const confirmPurge = '--config.confirmModulesPurge=false';
   const result = reserved
-    ? spawnSync('pnpm', ['install'], { cwd: plan.dir, stdio: 'inherit' })
-    : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install'], {
+    ? spawnSync('pnpm', ['install', confirmPurge], { cwd: plan.dir, stdio: 'inherit' })
+    : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install', confirmPurge], {
       stdio: 'inherit',
       env: { ...process.env, DSH_HOME: home },
     });
   if (result.error !== undefined) {
     installFailed(
       profilesDirName + '/' + plan.name + ": could not run '" + command + "': " + result.error.message +
-        '; declared bundles not installed: ' + missing.join(', '),
+        '; declared bundles not reconciled: ' + unaccounted,
     );
   }
   if (result.status !== 0) {
     installFailed(
       profilesDirName + '/' + plan.name + ": '" + command + "' failed (" +
         (result.status === null ? 'killed by ' + String(result.signal) : 'exit ' + String(result.status)) +
-        '); declared bundles not installed: ' + missing.join(', '),
+        '); declared bundles not reconciled: ' + unaccounted,
     );
   }
 }
@@ -646,12 +715,28 @@ function planLink(profileDir, bundle, packageDir) {
     if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir)) {
       return { action: 'present', bundle, path, packageDir };
     }
-    return { action: 'present-other', bundle, path, reason: 'already resolvable from ' + target };
+    if (packageDir === undefined) {
+      return { action: 'present-other', bundle, path, reason: 'already resolvable from ' + target };
+    }
+    // A link to another checkout or another delivery is exactly the state that
+    // let a stale tree shadow a fresh one: the profile would load that tree's
+    // bundle while this delivery is the one the home belongs to.
+    return {
+      action: 'replace', bundle, path, packageDir, remove: 'link',
+      reason: 'it resolved from ' + target + ', not this tree',
+    };
   }
   if (entry.isDirectory() && packageNameAt(path) === bundle) {
-    return packageDir !== undefined && realpathSync(path) === realpathSync(packageDir)
-      ? { action: 'present', bundle, path, packageDir }
-      : { action: 'present-other', bundle, path, reason: 'already installed at ' + path };
+    if (packageDir !== undefined && realpathSync(path) === realpathSync(packageDir)) {
+      return { action: 'present', bundle, path, packageDir };
+    }
+    if (packageDir === undefined) {
+      return { action: 'present-other', bundle, path, reason: 'already installed at ' + path };
+    }
+    return {
+      action: 'replace', bundle, path, packageDir, remove: 'tree',
+      reason: 'it held ' + bundle + ' from elsewhere, not this tree',
+    };
   }
   return { action: 'conflict', bundle, path, reason: 'occupied by something that is not a package named ' + bundle };
 }
@@ -837,20 +922,32 @@ function install(home) {
     console.log(label + ' profiles/' + plan.name + ': the sync rewrote its bundle list');
   }
 
-  // 3. Install the declared dependencies of the profile **this run created**,
-  //    with the host's own install. A profile that was already installed is
-  //    never repaired: an install there would put a removed member back and let
-  //    a start the check must refuse succeed (REQ-F-F4-1), so this run only
-  //    says what is missing and leaves the refusal to the startup check.
+  // 3. Reconcile every profile's declared dependencies with the manifest, with
+  //    the host's own install. A profile this run created and a profile an
+  //    earlier run left behind are the same question here: the home must carry
+  //    the bundles this delivery declares, at the versions it pins, or the
+  //    start is refused after the user already asked for one. The generator
+  //    has just rewritten the dependency list; this step makes the tree under
+  //    it match — an absent bundle is installed, and a bundle installed at
+  //    another version (a skills pin that moved, a profile outliving the
+  //    delivery that made it) is replaced. The startup check still owns the
+  //    refusal; this step exists so that a home the user already has is not a
+  //    reason for that refusal.
   const missingByProfile = new Map(plans.map(plan => [plan.name, missingBundles(plan, members)]));
+  const staleByProfile = new Map(plans.map(plan => [plan.name, staleBundles(plan, members)]));
+  const workOf = plan => ({
+    missing: missingByProfile.get(plan.name),
+    stale: staleByProfile.get(plan.name),
+  });
+  const needsWork = plan => workOf(plan).missing.length > 0 || workOf(plan).stale.length > 0;
   const firstInstalls = plans.filter(plan => !plan.installed);
-  const needingInstall = firstInstalls.filter(plan => missingByProfile.get(plan.name).length > 0);
+  const needingInstall = plans.filter(needsWork);
   if (needingInstall.length > 0) {
     const launcher = findLauncher();
     if (launcher === undefined) {
       installFailed(
         'profiles/' + needingInstall.map(plan => plan.name).join(', profiles/') +
-          ' are created by this run and declare bundles that are not installed, and this run will not ' +
+          ' declare bundles that are not installed at the pinned version, and this run will not ' +
           're-implement the install without the dsh launcher',
       );
     }
@@ -858,51 +955,69 @@ function install(home) {
   }
   let installActions = 0;
   for (const plan of plans) {
-    const missing = missingByProfile.get(plan.name);
-    if (plan.installed) {
-      if (missing.length === 0) {
-        console.log(label + ' profiles/' + plan.name + ': already installed; declared dependencies present, no install run');
-        continue;
-      }
+    const work = workOf(plan);
+    const created = !plan.installed;
+    if (!needsWork(plan)) {
       console.log(
-        label + ' profiles/' + plan.name + ': already installed; ' + String(missing.length) +
-          ' declared bundle(s) missing; not repaired, the startup check will refuse (missing: ' +
-          missing.join(', ') + ')',
+        label + ' profiles/' + plan.name + ': ' + (created ? 'created' : 'already installed') +
+          '; declared dependencies present at the pinned versions, no install run',
       );
       continue;
     }
-    if (missing.length === 0) {
-      console.log(
-        label + ' profiles/' + plan.name + ': created; declared dependencies already installed, no install run',
-      );
-      continue;
-    }
-    runProfileInstall(plan, missing, home);
+    runProfileInstall(plan, work, home);
     const stillMissing = missingBundles(plan, members);
     if (stillMissing.length > 0) {
       installFailed(
-        'profiles/' + plan.name + ': the first install finished, but these declared bundles still do not resolve: ' +
+        'profiles/' + plan.name + ': the install finished, but these declared bundles still do not resolve: ' +
           stillMissing.join(', '),
+      );
+    }
+    const stillStale = staleBundles(plan, members);
+    if (stillStale.length > 0) {
+      installFailed(
+        'profiles/' + plan.name + ': the install finished, but these declared bundles are still not at the ' +
+          'version manifests/bundled.json pins: ' +
+          stillStale.map(entry => entry.bundle + ' ' + entry.installed + ' (pinned ' + entry.pinned + ')').join(', '),
       );
     }
     installActions += 1;
     console.log(
-      label + ' profiles/' + plan.name + ': first install put ' + String(missing.length) +
-        ' declared bundle(s) on disk; every declared bundle resolves',
+      label + ' profiles/' + plan.name + ': ' + (created ? 'first install' : 'reconcile') +
+        ' finished; every declared bundle resolves at the pinned version',
     );
   }
 
-  // 4. Link the own bundles this tree carries; skip the ones it does not.
+  // 4. Link the own bundles this tree carries; skip the ones it does not. The
+  //    plan is taken again here, after step 3: an install rebuilds the profile's
+  //    node_modules, so a decision read before it can name a path that no longer
+  //    exists (or one the install just created). Step 0's plan is still the one
+  //    that refuses a conflict before the first write.
   let linkActions = 0;
   let removedDangling = 0;
   const skipped = [];
   for (const plan of plans) {
     const buckets = { create: [], replace: [], present: [], other: [], removed: [], skip: [] };
-    for (const link of plan.links) {
+    const links = ownMembers
+      .filter(member => member.profiles.includes(plan.name))
+      .map(member => planLink(plan.dir, member.bundle, ownPackages.get(member.bundle)));
+    const conflicted = links.filter(link => link.action === 'conflict');
+    if (conflicted.length > 0) {
+      abort(
+        'a profile package path is occupied by something that is not that package, so the profile would look ' +
+        'installed while resolving elsewhere:\n' + conflicted.map(link => '  ' + link.path + ': ' + link.reason).join('\n'),
+      );
+    }
+    for (const link of links) {
       switch (link.action) {
         case 'create':
         case 'replace': {
-          if (link.action === 'replace') unlinkSync(link.path);
+          if (link.action === 'replace') {
+            // A link is unlinked; a copy of the package a profile installed from
+            // somewhere else is a directory tree this run replaces with the
+            // delivery's own link. `force` covers the path the install in step
+            // 3 already removed or rebuilt.
+            rmSync(link.path, { force: true, recursive: link.remove === 'tree' });
+          }
           ensureDir(dirname(link.path));
           try {
             // An absolute target: a relative one would be resolved from the
@@ -962,23 +1077,24 @@ function install(home) {
     );
   }
 
-  // A created profile cannot reach here with a declared bundle missing (step 3
-  // fails instead), so this summary is the installed profile the install rule
-  // leaves alone — and the second reading of the plain sentence step 3 prints.
-  const thirdPartyMissing = [];
+  // The home is usable only when it now carries what the manifest declares, at
+  // the version it pins — for the profile this run created and for the one an
+  // earlier run left behind alike. Step 3 fails per profile; this is the one
+  // reading over the finished home, so a bundle that survived a "successful"
+  // install at the wrong version is still named instead of left for a start.
+  const unpinned = [];
   for (const plan of plans) {
     for (const member of members) {
       if (member.origin !== 'third-party' || !member.profiles.includes(plan.name)) continue;
-      if (!existsSync(join(packagePathIn(plan.dir, member.bundle), profileManifestFilename))
-        && !thirdPartyMissing.includes(member.bundle)) {
-        thirdPartyMissing.push(member.bundle);
+      const installed = installedVersionAt(plan, member.bundle);
+      if (installed !== undefined && installed !== member.version) {
+        unpinned.push(plan.name + '/' + member.bundle + ' ' + installed + ' (pinned ' + member.version + ')');
       }
     }
   }
-  if (thirdPartyMissing.length > 0) {
-    console.log(
-      label + ' third-party bundles not installed under these profiles: ' + thirdPartyMissing.join(', ') +
-        ' (this installer repairs no profile that was already installed; the startup check will refuse the start)',
+  if (unpinned.length > 0) {
+    installFailed(
+      'these declared bundles are still at another version after this run: ' + unpinned.join(', '),
     );
   }
 

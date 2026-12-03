@@ -11,9 +11,11 @@ installed (`<home>/profiles/<name>/`), with an existing environment either honou
 `environment-broken`; a built `vendor/dsh-harness` and a regenerated profile pair; or a pass/fail exit
 code from a tree scan. Every command is a Node ESM file that resolves the repository root from its own
 URL, never from the working directory, so a run is independent of where the repository sits.
-`build-bundled.mjs` is the only writer of a profile; `install-uniterra.mjs` is the only first-start writer
-of a home, delegates every installed-list rewrite back to the generator and refuses a broken environment
-without provisioning or repairing it; `build-vendored-dsh.mjs` is the only entry into the vendored tree's
+`build-bundled.mjs` is the only writer of a profile; `install-uniterra.mjs` is the only writer of a home's
+profiles: it seeds a missing profile, reconciles an existing one with the manifest (an absent declared
+bundle, a bundle installed at another version, an own link from another tree), and delegates every
+installed-list rewrite back to the generator; it refuses a broken environment without provisioning or
+repairing it; `build-vendored-dsh.mjs` is the only entry into the vendored tree's
 own install and build lifecycle. The four `check-*.mjs` write nothing, import nothing under test, and
 decide one verdict per run: the CLI's lifecycle (one entry, fifteen commands, one installer path, the
 gateway profile, one record writer, one registration, the product home, the Electron seam), the
@@ -24,7 +26,7 @@ environment's single owner, the vendored tree's recorded divergences, and the be
 | Entry point | Invocation | Site |
 | --- | --- | --- |
 | Profile generator / sync | `node scripts/build-bundled.mjs [--sync --home DIR]` | `scripts/build-bundled.mjs:720` |
-| Home installer | `node scripts/install-uniterra.mjs [--home DIR]` (`$DSH_HOME`, else `~/.uniterra`); it judges an existing environment before it plans a write | `scripts/install-uniterra.mjs:991` |
+| Home installer | `node scripts/install-uniterra.mjs [--home DIR]` (`$DSH_HOME`, else `~/.uniterra`); it judges an existing environment before it plans a write | `scripts/install-uniterra.mjs:1107` |
 | Vendored build | `node scripts/build-vendored-dsh.mjs [--no-install] [--host-only]` | `scripts/build-vendored-dsh.mjs:27` |
 | CLI-lifecycle gate | `node scripts/check-cli-lifecycle.mjs` | `scripts/check-cli-lifecycle.mjs:200` |
 | Runtime-environment gate | `node scripts/check-runtime-environment.mjs` | `scripts/check-runtime-environment.mjs:686` |
@@ -44,27 +46,26 @@ Seven entries, seven executables: the generator's two modes share one argv parse
 | `B05` | generator: member field refusal | exits 1 naming the member and the unknown or missing field; a package name with surrounding whitespace is refused here too | `if (!memberFields.includes(field))` | `scripts/build-bundled.mjs:326` | a member carrying `"url"` instead of `"source"` | accepted fields `scripts/build-bundled.mjs:112`; missing required field `scripts/build-bundled.mjs:334`; whitespace in `bundle` `scripts/build-bundled.mjs:340` |
 | `B06` | generator: unknown origin | exits 1: `"origin" must be "own", "third-party" or "installation"` | `origin === 'own'` and `origin === 'third-party' \|\| origin === 'installation'`, `else` (`scripts/build-bundled.mjs:346`, `scripts/build-bundled.mjs:356`, `scripts/build-bundled.mjs:368`) | `scripts/build-bundled.mjs:368` | `"origin": "forge"` | message at `scripts/build-bundled.mjs:370` |
 | `B07` | generator: own member not built yet | prints `not built yet: "<id>" (<bundle>) — this tree carries no package named <bundle> …`; the bundle stays in the profile list, no `ownVersions` entry is written, exit 0 | `if (carried === undefined)` | `scripts/build-bundled.mjs:223` | an own member whose `packages/<bundle>/` has not landed | `ownState = 'not-built'` at `scripts/build-bundled.mjs:224`; reported at `scripts/build-bundled.mjs:765-771`; omission from `ownVersions` at `scripts/build-bundled.mjs:521` |
-| `B08` | generator: own version disagreement | exits 1 naming the member, the manifest's version and the package's; no profile is touched | `if (member.version !== carried.version)` | `scripts/build-bundled.mjs:243` | `"version": "0.0.0-workspace"` while `packages/uniterra/package.json` declares `0.23.0` | sentinel with the package on disk `scripts/build-bundled.mjs:237`; package declaring no `version` `scripts/build-bundled.mjs:234` |
+| `B08` | generator: own version disagreement | exits 1 naming the member, the manifest's version and the package's; no profile is touched | `if (member.version !== carried.version)` | `scripts/build-bundled.mjs:243` | `"version": "0.0.0-workspace"` while `packages/uniterra/package.json` declares `0.23.1` | sentinel with the package on disk `scripts/build-bundled.mjs:237`; package declaring no `version` `scripts/build-bundled.mjs:234` |
 | `B09` | generator: unpinned version | exits 1 with `"version" must be one pinned version`; a range, tag, protocol or the `0.0.0-workspace` sentinel never reaches a profile | `if (!pinnedVersion.test(version))` | `scripts/build-bundled.mjs:363` | `"version": "^1.85.1"` on `dshmarket` | shape regex `scripts/build-bundled.mjs:98`; the sentinel is refused first for non-own origins `scripts/build-bundled.mjs:357`; own arm `scripts/build-bundled.mjs:350` |
 | `B10` | generator: source rule | exits 1 unless a third-party member carries an `https://` source; a `source` on an own or installation member is refused rather than ignored | `if (!/^https:\/\/\S+$/.test(source))` | `scripts/build-bundled.mjs:376` | `"source": "github.com/dsh-market/dsh-market"` | source on a non-third-party member `scripts/build-bundled.mjs:379`; required before the URL test `scripts/build-bundled.mjs:375` |
 | `B11` | generator: spec rule | exits 1 unless `spec` is `github:<owner>/<repo>#<40-hex>` and the member is third-party; when it is present it becomes the dependency value instead of the bare version | `if (!pinnedGitSpec.test(spec))` | `scripts/build-bundled.mjs:394` | `"spec": "github:Uniterra-Solutions/pdd-software-development#main"` | shape regex `scripts/build-bundled.mjs:106`; spec on a non-third-party member `scripts/build-bundled.mjs:387`; `spec ?? version` at `scripts/build-bundled.mjs:548` |
 | `B12` | generator: duplicate identity | exits 1 naming both members | `if (seenOrders.has(entry.order))` | `scripts/build-bundled.mjs:432` | two members with `"order": 60` | non-integer order `scripts/build-bundled.mjs:402`, duplicate id `scripts/build-bundled.mjs:423`, duplicate bundle `scripts/build-bundled.mjs:426` |
 | `B13` | generator: profile composition | exits 1 when a declared profile has no member, does not list the base layer, does not put it first, does not list the startup check, or puts it anywhere but second | `if (ordered[1].id !== startup.id)` | `scripts/build-bundled.mjs:491` | `desktop` listing `dshmarket` before `startup-check` | empty profile `scripts/build-bundled.mjs:473`, base missing `scripts/build-bundled.mjs:476`, base not first `scripts/build-bundled.mjs:479`, startup missing `scripts/build-bundled.mjs:485`; base identity `scripts/build-bundled.mjs:449` and carrier `scripts/build-bundled.mjs:457`; startup resolution `scripts/build-bundled.mjs:465` |
 | `B14` | generator: `--sync` change | bundles the manifest no longer carries leave `dsh.profile.bundles` and `dependencies`; their package directories are deleted before the manifest is written; bundles the user installed stay; a stale own or installation dependency entry is pruned; prints `added […]`, `removed […]`, `pruned […]` and `N user-installed kept` | `const dropped = removeDroppedPackages(dirname(install.path), install.removed);` | `scripts/build-bundled.mjs:807` | delete the `desktop-pet` member from the manifest, then `--sync` a home that has it | `removed`/`keptUser`/`pruned` `scripts/build-bundled.mjs:625-631`; delete before write `scripts/build-bundled.mjs:804-808`; a failed removal leaves the manifest as it was `scripts/build-bundled.mjs:707-714`; a name escaping `node_modules` is refused `scripts/build-bundled.mjs:677` |
-| `B15` | installer: usage refusal | stderr names the rejected option, exits 1; nothing under the home is read or written | `if (argument !== '--home')` | `scripts/install-uniterra.mjs:995` | `node scripts/install-uniterra.mjs --sync` | missing value `scripts/install-uniterra.mjs:999`, repeated flag `scripts/install-uniterra.mjs:1003` |
-| `B16` | installer: which home | the home is `--home`, else a non-blank `$DSH_HOME` (what `bin/uniterra` exports), else `~/.uniterra` — this product's own home, never the `~/.dsh` an independently installed dsh owns; a leading `~` expands and the result is absolute; prints `home: <abs>` | `const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);` | `scripts/install-uniterra.mjs:428` | `DSH_HOME=/tmp/h node scripts/install-uniterra.mjs` | explicit arm `scripts/install-uniterra.mjs:427`; `~` expansion `scripts/install-uniterra.mjs:413–417`; default name `scripts/install-uniterra.mjs:186` |
-| `B17` | installer: path shape | exits 1 before the first write when the home or a profile path exists as a non-directory | `if (existsSync(home) && !statSync(home).isDirectory())` | `scripts/install-uniterra.mjs:751` | `--home` pointing at a regular file | profile path `scripts/install-uniterra.mjs:756`; both checked before any plan runs `scripts/install-uniterra.mjs:772–787` |
-| `B18` | installer: create a missing profile | writes the generated `profiles/<name>/package.json` verbatim and, where absent, `cordis.patch.yml` (an empty patch array) and `pnpm-workspace.yaml` (hoisted linker); prints `profiles/<name>: created … (N bundles), seeded …` | `writeFileSync(plan.manifest, plan.source.text);` under `if (plan.installed)` false (`scripts/install-uniterra.mjs:801`) | `scripts/install-uniterra.mjs:807` | a home with no `profiles/uniterra/` | seeding `scripts/install-uniterra.mjs:472–488`; templates `scripts/install-uniterra.mjs:160`, `scripts/install-uniterra.mjs:175`; generated source read `scripts/install-uniterra.mjs:358–375` |
-| `B19` | installer: sync delegation | shells `node scripts/build-bundled.mjs --sync --home <home>`; a non-zero exit aborts and removes what this run created; prints a line for each profile whose list the sync rewrote | `const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });` | `scripts/install-uniterra.mjs:824` | an installed profile whose `dsh.profile.bundles` differs from the manifest | failure `scripts/install-uniterra.mjs:825–834`; rewritten profiles `scripts/install-uniterra.mjs:835–838`; the generator owns every rewrite `scripts/install-uniterra.mjs:21–24` |
-| `B20` | installer: link conflict | exits 1 before the first write, listing every occupied path and why it is not that bundle; nothing is created | `if (conflicts.length > 0)` | `scripts/install-uniterra.mjs:792` | `node_modules/@uniterra-solutions/uniterra` is a regular file | conflict arms at `scripts/install-uniterra.mjs:637`, `scripts/install-uniterra.mjs:644`, `scripts/install-uniterra.mjs:656` |
-| `B21` | installer: create or replace an own link | `node_modules/<bundle>` becomes a symlink to the absolute `packages/<bundle>`; a stale link is unlinked first; the target is verified through `realpath` and a mismatch aborts; prints `linked […]` or `relinked […]` | `symlinkSync(link.packageDir, link.path);` | `scripts/install-uniterra.mjs:911` | a fresh home whose own bundles are not linked | replace unlink `scripts/install-uniterra.mjs:905`; absolute-target reason `scripts/install-uniterra.mjs:908–910`; verification `scripts/install-uniterra.mjs:917–920` |
-| `B22` | installer: already resolvable | a path that already resolves to the repository package prints `already linked […]`; a path holding the same-name package from elsewhere prints `resolvable elsewhere […]`; neither is written | `if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir))` | `scripts/install-uniterra.mjs:646` | rerun over a home the installer already linked | present-other `scripts/install-uniterra.mjs:649`, `scripts/install-uniterra.mjs:653`; printed `scripts/install-uniterra.mjs:948–949` |
-| `B23` | installer: dangling link or absent package | a dangling link under `packages/` is unlinked (`removed a dangling link […]`); an own bundle this tree does not carry is reported as `own bundles this tree does not carry yet (skipped, not faked)`; neither fails the run | `if (!existsSync(target))` | `scripts/install-uniterra.mjs:635` | rename `packages/uniterra` away and rerun | remove-dangling `scripts/install-uniterra.mjs:640`; skip `scripts/install-uniterra.mjs:630`; summary `scripts/install-uniterra.mjs:958–963`; exit still 0 `scripts/install-uniterra.mjs:988` |
-| `B24` | installer: no repair of an installed profile | on a profile that was already installed, a missing declared bundle runs no install; prints `already installed; N declared bundle(s) missing; not repaired, the startup check will refuse (missing: …)` and the run still exits 0 | `if (plan.installed)` | `scripts/install-uniterra.mjs:862` | delete `node_modules/dshmarket` from an installed profile and rerun | only `firstInstalls` are installed `scripts/install-uniterra.mjs:846`; summary `scripts/install-uniterra.mjs:978–983`; the rule (`REQ-F-F4-1`) `scripts/install-uniterra.mjs:43–48` |
-| `B25` | installer: the host's install command | a created profile with missing declared bundles runs `pnpm install` in the profile directory for `desktop`, and `dsh plugin --profile <name> install` with `DSH_HOME` set for the others; prints the command, then `first install put N declared bundle(s) on disk; every declared bundle resolves` | `const reserved = launcherReservedProfiles.has(plan.name);` | `scripts/install-uniterra.mjs:585` | a fresh home with both profiles created | command choice `scripts/install-uniterra.mjs:588–589`; spawns `scripts/install-uniterra.mjs:595–600`; created profile with nothing missing `scripts/install-uniterra.mjs:874–878` |
-| `B26` | installer: no launcher at all | `UNITERRA_DSH`, when set, is the launcher: probed with `-V` and delegated to on this process's Node, so the remote entry installs on a machine with no `dsh`; otherwise `dsh` from `PATH`; when neither answers, `[install] profile-install-failed: …`, exit 1, no rollback, no declared bundle installed | `if (launcher === undefined)` | `scripts/install-uniterra.mjs:850` | `dsh` not on `PATH` and a created profile missing its bundles | the invocation is `launcherInvocation` (`scripts/install-uniterra.mjs:122–130`): the explicit path runs through `process.execPath` because a vendored `lib/bin.js` is a script; probe `scripts/install-uniterra.mjs:560–570`; delegation `scripts/install-uniterra.mjs:586–599`; message `scripts/install-uniterra.mjs:851–856` |
-| `B27` | installer: first install failed | `[install] profile-install-failed: …`, exit 1, the seeded profile is kept (no rollback), and the command that finishes the install is printed | `if (result.error !== undefined)` | `scripts/install-uniterra.mjs:601` | pnpm exits 1 during the first install | non-zero exit `scripts/install-uniterra.mjs:607`; bundles still missing `scripts/install-uniterra.mjs:882–887`; no-rollback rationale `scripts/install-uniterra.mjs:221–237` |
-| `B28` | installer: rollback | a failure removes this run's links, then files, then directories, newest first, and prints `rolled back N link(s), N file(s) and N director(ies)`; a directory holding content this run did not create is kept | `for (const path of [...created.links].reverse())` | `scripts/install-uniterra.mjs:247` | a failure while creating the second profile after the first was written | files `scripts/install-uniterra.mjs:256`, directories `scripts/install-uniterra.mjs:264`, `ENOTEMPTY` kept `scripts/install-uniterra.mjs:271`; called from `abort` `scripts/install-uniterra.mjs:209` |
+| `B15` | installer: usage refusal | stderr names the rejected option, exits 1; nothing under the home is read or written | `if (argument !== '--home')` | `scripts/install-uniterra.mjs:1111` | `node scripts/install-uniterra.mjs --sync` | missing value `scripts/install-uniterra.mjs:1115`, repeated flag `scripts/install-uniterra.mjs:1119` |
+| `B16` | installer: which home | the home is `--home`, else a non-blank `$DSH_HOME` (what `bin/uniterra` exports), else `~/.uniterra` — this product's own home, never the `~/.dsh` an independently installed dsh owns; a leading `~` expands and the result is absolute; prints `home: <abs>` | `const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);` | `scripts/install-uniterra.mjs:440` | `DSH_HOME=/tmp/h node scripts/install-uniterra.mjs` | explicit arm `scripts/install-uniterra.mjs:439`; `~` expansion `scripts/install-uniterra.mjs:425–429`; default name `scripts/install-uniterra.mjs:192` |
+| `B17` | installer: path shape | exits 1 before the first write when the home or a profile path exists as a non-directory | `if (existsSync(home) && !statSync(home).isDirectory())` | `scripts/install-uniterra.mjs:921` | `--home` pointing at a regular file | profile path `scripts/install-uniterra.mjs:841`; both checked before any plan runs `scripts/install-uniterra.mjs:954–965` |
+| `B18` | installer: create a missing profile | writes the generated `profiles/<name>/package.json` verbatim and, where absent, `cordis.patch.yml` (an empty patch array) and `pnpm-workspace.yaml` (hoisted linker); prints `profiles/<name>: created … (N bundles), seeded …` | `writeFileSync(plan.manifest, plan.source.text);` under `if (plan.installed)` false (`scripts/install-uniterra.mjs:973`) | `scripts/install-uniterra.mjs:987` | a home with no `profiles/uniterra/` | seeding `scripts/install-uniterra.mjs:484–500`; templates `scripts/install-uniterra.mjs:166`, `scripts/install-uniterra.mjs:181`; generated source read `scripts/install-uniterra.mjs:370–387` |
+| `B19` | installer: sync delegation | shells `node scripts/build-bundled.mjs --sync --home <home>`; a non-zero exit aborts and removes what this run created; prints a line for each profile whose list the sync rewrote | `const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });` | `scripts/install-uniterra.mjs:1024` | an installed profile whose `dsh.profile.bundles` differs from the manifest | failure `scripts/install-uniterra.mjs:1025–1034`; rewritten profiles `scripts/install-uniterra.mjs:1035–1038`; the generator owns every rewrite `scripts/install-uniterra.mjs:21–24` |
+| `B20` | installer: link conflict | exits 1 before the first write, listing every occupied path and why it is not that bundle; nothing is created | `if (conflicts.length > 0)` | `scripts/install-uniterra.mjs:964` | `node_modules/@uniterra-solutions/uniterra` is a regular file | conflict arms at `scripts/install-uniterra.mjs:791`, `scripts/install-uniterra.mjs:798`, `scripts/install-uniterra.mjs:826` |
+| `B21` | installer: create or replace an own link | `node_modules/<bundle>` becomes a symlink to the absolute `packages/<bundle>`; a stale link is unlinked first; the target is verified through `realpath` and a mismatch aborts; prints `linked […]` or `relinked […]` | `symlinkSync(link.packageDir, link.path);` | `scripts/install-uniterra.mjs:1026` | a fresh home whose own bundles are not linked | replace unlink `scripts/install-uniterra.mjs:905`; absolute-target reason `scripts/install-uniterra.mjs:1023–1025`; verification `scripts/install-uniterra.mjs:1032–1035` |
+| `B22` | installer: already resolvable, or relinked | a path that already resolves to this tree's package prints `already linked […]`; a path holding the same-name package from another tree — another checkout, an earlier delivery — is relinked to this tree, because that is the state that lets a stale tree shadow a fresh one (`relinked […]`); a package this tree does not carry is left alone as `resolvable elsewhere […]` | `if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir))` | `scripts/install-uniterra.mjs:715` | rerun over a home the installer already linked, or over one whose own bundles point at another checkout | the relink arm is `scripts/install-uniterra.mjs:718`–`:726` (a link) and `:730`–`:738` (a copied package); `present-other` survives only when `packageDir === undefined` (`:718`, `:733`); printed `scripts/install-uniterra.mjs:1063`–`:1064` |
+| `B23` | installer: dangling link or absent package | a dangling link under `packages/` is unlinked (`removed a dangling link […]`); an own bundle this tree does not carry is reported as `own bundles this tree does not carry yet (skipped, not faked)`; neither fails the run | `if (!existsSync(target))` | `scripts/install-uniterra.mjs:789` | rename `packages/uniterra` away and rerun | remove-dangling `scripts/install-uniterra.mjs:794`; skip `scripts/install-uniterra.mjs:784`; summary `scripts/install-uniterra.mjs:1073–1078`; exit still 0 `scripts/install-uniterra.mjs:1104` |
+| `B25` | installer: the host's install command | a profile that needs work — this run created it, or it already existed with a declared bundle missing or at another version — runs `pnpm install --config.confirmModulesPurge=false` in the profile directory for `desktop`, and `<launcher> plugin --profile <name> install --config.confirmModulesPurge=false` with `DSH_HOME` set for the others; prints the reasons and the command | `const reserved = launcherReservedProfiles.has(plan.name);` | `scripts/install-uniterra.mjs:638` | a fresh home with both profiles created, and a home one version behind | command choice `:641`–`:642`; the purge answer `:663`–`:665`, because replacing the modules an earlier layout installed is the step pnpm would otherwise ask a terminal about (`ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`); spawns `:666`–`:671` |
+| `B26` | installer: no launcher at all | `UNITERRA_DSH`, when set, is the launcher — a `.js`/`.mjs` path runs on this process's node (the vendored `lib/bin.js` is a script), any other path or name runs as it is (the bench's shim, a `dsh` on PATH); when it does not answer `-V`, `[install] profile-install-failed: …`, exit 1, no rollback, no declared bundle installed | `if (launcher === undefined)` | `scripts/install-uniterra.mjs:947` | `dsh` not on `PATH` and a profile that needs work | the invocation is `launcherInvocation` (`:122`–`:136`); probe `:611`–`:621`; message `:948`–`:953` |
+| `B27` | installer: the host install failed, or left the bundles behind | `[install] profile-install-failed: …`, exit 1, the profile is kept (no rollback), and the same command is named as the one to run again — a re-run reconciles a profile that exists, so the same command is the way to finish it | `if (result.error !== undefined)` | `scripts/install-uniterra.mjs:670` | pnpm exits 1 during the install | non-zero exit `:676`; an install that exited 0 but left a bundle missing or at another version fails here too (`:971`–`:980`); no-rollback rationale `:227`–`:243` |
+| `B28` | installer: rollback | a failure removes this run's links, then files, then directories, newest first, and prints `rolled back N link(s), N file(s) and N director(ies)`; a directory holding content this run did not create is kept | `for (const path of [...created.links].reverse())` | `scripts/install-uniterra.mjs:253` | a failure while creating the second profile after the first was written | files `scripts/install-uniterra.mjs:262`, directories `scripts/install-uniterra.mjs:270`, `ENOTEMPTY` kept `scripts/install-uniterra.mjs:277`; called from `abort` `scripts/install-uniterra.mjs:215` |
 | `B29` | vendored build: no flags | runs `pnpm install --frozen-lockfile` then `pnpm run build` in `vendor/dsh-harness`, requires `apps/cli/lib/bin.js`, prints `vendored CLI ready` and the CLI's `--version` output when the probe answers, then regenerates the profiles; exit 0 | absence of `--no-install` and `--host-only` (`scripts/build-vendored-dsh.mjs:70`, `scripts/build-vendored-dsh.mjs:74`) | `scripts/build-vendored-dsh.mjs:74` | `node scripts/build-vendored-dsh.mjs` | this row is the `else` arm of the `--host-only` guard at `scripts/build-vendored-dsh.mjs:74`; the `--no-install` gate is `scripts/build-vendored-dsh.mjs:70`; steps `scripts/build-vendored-dsh.mjs:57-68`, `scripts/build-vendored-dsh.mjs:80-84`, `scripts/build-vendored-dsh.mjs:99-105` |
 | `B30` | vendored build: `--no-install` | the install step is skipped and the chosen build runs against the current `node_modules`; a missing install then surfaces as a build failure | `if (!args.has('--no-install'))` (false) | `scripts/build-vendored-dsh.mjs:70` | `node scripts/build-vendored-dsh.mjs --no-install` | default install arm `scripts/build-vendored-dsh.mjs:71` |
 | `B31` | vendored build: `--host-only` | runs `pnpm run build:lib:host` instead of `pnpm run build`, so no artifacts and no aggregate checks; the CLI check and the profile regeneration still run | `if (args.has('--host-only'))` | `scripts/build-vendored-dsh.mjs:74` | `node scripts/build-vendored-dsh.mjs --host-only` | full build `scripts/build-vendored-dsh.mjs:77` |
@@ -86,7 +87,7 @@ Seven entries, seven executables: the generator's two modes share one argv parse
 | `B53` | bench gate: a destination that resolves outside the two permitted roots | a `mkdir`/`writeFile*`/`rm*` whose first argument resolves under `testing/generated/**` (writes only) or to `machine.root`/`machine.home` is printed as a check; a relative path, `$TMPDIR`, `~`, `$ENV`, an unresolved expression, or a delete under `testing/generated` is a violation naming the expression and its resolution | `if (head.sym === 'scratch')` | `scripts/check-bench-monopoly.mjs:1355` | `writeFileSync('../fixture.json', …)` in a harness | resolution `scripts/check-bench-monopoly.mjs:1070-1182`; deny arms `scripts/check-bench-monopoly.mjs:1359-1378`; call sites `scripts/check-bench-monopoly.mjs:1526-1598` |
 | `B54` | bench gate: the sampling contract | a violation when the harness imports a bench-internal module other than `testing/bench/index.mjs` and `lib/bundled-manifest.mjs`, does not import `takeSample` from the entry, or imports it and never calls it | `if (namedSampling.length === 0 && namespaces.length === 0)` | `scripts/check-bench-monopoly.mjs:1513` | a harness importing `../bench/lib/machine.mjs` | forbidden import `scripts/check-bench-monopoly.mjs:1466`; entry export check `scripts/check-bench-monopoly.mjs:1618`; imported but uncalled `scripts/check-bench-monopoly.mjs:1515` |
 | `B55` | bench gate: a missing flow identity | a violation for each of `F1`–`F7` with no harness read, and for each `F*.md` whose `F*.harness.*` is missing | `if (records.some(record => harness.test(record.file.split('/').pop()))) continue;` | `scripts/check-bench-monopoly.mjs:1660` | deleting `testing/flows/F7.harness.mjs` | spec side `scripts/check-bench-monopoly.mjs:1648-1656`; the seven identities `scripts/check-bench-monopoly.mjs:77`; message `scripts/check-bench-monopoly.mjs:1664` |
-| `B57` | installer: a broken environment in the home | stderr `[install] environment-broken: <detail> — the environment has to be provisioned again, and this step does not repair it in place`, exit 1; no profile is seeded, synced or linked, and nothing is downloaded | `if (environmentRefusal !== undefined) {` | `scripts/install-uniterra.mjs:765` | `/bin/uniterra` on a home whose `runtime/node/24.21.0/bin/node` was deleted: the installer refuses before it plans a write | the judge is `judgeEnvironment(home)` (`scripts/install-uniterra.mjs:764`), invoked after the path-shape checks and before the plans (`:742`–`:749`); it reads and spawns only — no fetch, no unpack, no record write — because the install step refuses but never provisions (`REQ-A-J-2`); the record's path pieces are `runtimeDirName`, `environmentRecordFilename` and `environmentBinDirName` (`:171`, `:174`, `:182`); an absent record is not this row and the run continues |
+| `B57` | installer: a broken environment in the home | stderr `[install] environment-broken: <detail> — the environment has to be provisioned again, and this step does not repair it in place`, exit 1; no profile is seeded, synced or linked, and nothing is downloaded | `if (environmentRefusal !== undefined) {` | `scripts/install-uniterra.mjs:947` | `/bin/uniterra` on a home whose `runtime/node/24.21.0/bin/node` was deleted: the installer refuses before it plans a write | the judge is `judgeEnvironment(home)` (`scripts/install-uniterra.mjs:946`), invoked after the path-shape checks and before the plans (`:827`–`:834`); it reads and spawns only — no fetch, no unpack, no record write — because the install step refuses but never provisions (`REQ-A-J-2`); the record's path pieces are `runtimeDirName`, `environmentRecordFilename` and `environmentBinDirName` (`:174`, `:177`, `:185`); an absent record is not this row and the run continues |
 | `B59` | runtime-environment gate: an ambient read outside the environment bundle | `ambient-environment`: one violation per `process.env`/`process.execPath` read in `packages/*/src` and `packages/*/client` that is not under `packages/uniterra-runtime/src/`, naming the file, line and expression; comments and string literals are masked first, so a message that names `process.env` is prose | `if (isRuntimeSource(read.path)) continue` | `scripts/check-runtime-environment.mjs:479` | adding `env: process.env` to a bundle's child start | the reads are collected at `scripts/check-runtime-environment.mjs:466`–`:479`; on this tree the only two are in `packages/uniterra-runtime/src/environment.js` (the gate prints them); the pattern is `:77`, `maskSource` `:260`, `maskComments` `:204` |
 | `B60` | runtime-environment gate: the service seam exists on both sides | `runtime-provide` when no code line in the environment bundle contains `ctx.provide('uniterraRuntime'`, or when there is a second one; `runtime-consume` when `packages/uniterra/src/index.js` has no code line with `ctx.get('uniterraRuntime')` — a tree where the seam exists on one side only is refused, so deleting the consumer cannot satisfy the first rule | `if (providers.length === 0) {` | `scripts/check-runtime-environment.mjs:507` | deleting `ctx.get('uniterraRuntime')` from the desktop verb while keeping the provider | the consumer check is `scripts/check-runtime-environment.mjs:519`, the second-provider check `:516`, the missing consumer module `:498`; the needles are `:65`–`:66`, matched with comments masked (`:204`) so the JSDoc naming the service is not the code |
 | `B61` | runtime-environment gate: a second copy of the environment's layout | `layout-cli` when `bin/lib/paths.mjs` builds `<home>/runtime/bin/node` other than exactly once, when `runtimeNodeOf` does not guard the candidate with `existsSync`, or when `runtimeBinOf`/`childEnvironment` do not derive from that one resolution; `layout-install` when the install step does not declare each of `runtime`, `record.json` and `bin` exactly once, or does not build the record path and the entry path from the home once each; the `'bin'` inside the node distribution's own root is exempt | `if (constructions.length !== 1) {` | `scripts/check-runtime-environment.mjs:548` | a second `join(home, 'runtime', 'bin', 'node')` in `bin/lib/paths.mjs`, or a second `runtimeDirName` declaration in the installer | the CLI rules are `scripts/check-runtime-environment.mjs:548`–`:566`, the guard at `:559`, the derivation at `:562`–`:565`; the installer declarations are `:586`–`:588` with the once-only checks `:601`–`:605`, the two built paths `:623`–`:632`, and the exemption at `:577`–`:580` |
@@ -101,6 +102,8 @@ Seven entries, seven executables: the generator's two modes share one argv parse
 | `B70` | cli-lifecycle gate: the desktop attaches instead of spawning | `desktop-attach` when the entry stops exporting `UNITERRA_GATEWAY_STATE`; `desktop-seam` when `apps/desktop/src/main.ts` no longer names `DesktopRemoteHost` or stops reading the record; exit 1 | `require(entry, 'UNITERRA_GATEWAY_STATE', entryPath, 'desktop-attach',` | `scripts/check-cli-lifecycle.mjs:159` | launching the shell without the record while claiming it attaches | seam reads `:179`–`:180`, optional because the vendored tree may be absent (`:177`) |
 | `B71` | cli-lifecycle gate: the registration is owned | `registration-owner` when `register.mjs` loses `pointsAt`; `registration-conflict` when it stops refusing a foreign file; exit 1 | `require(source, 'pointsAt', registerPath, 'registration-owner', ...)` | `scripts/check-cli-lifecycle.mjs:165` | replacing a user's existing `uniterra` with ours | refusal `:166`; the message is `refusing to replace` |
 | `B72` | cli-lifecycle gate: the product home | `home-default` when `bin/lib/paths.mjs` no longer defaults to `.uniterra`; `home-guard` when the entry no longer names the `.dsh` home it refuses; exit 1 | `require(source, \"'.uniterra'\", pathsPath, 'home-default', ...)` | `scripts/check-cli-lifecycle.mjs:172` | defaulting the home to `~/.dsh` | the refused name at `:173`; the guard call is `:104` |
+| `B73` | installer: an existing profile behind the manifest is reconciled | an installed profile whose declared bundles are missing or installed at another version runs the host install and is read back afterwards; prints `reconcile finished; every declared bundle resolves at the pinned version`, exit 0 | `runProfileInstall(plan, work, home);` | `scripts/install-uniterra.mjs:967` | the 2026-12-03 home: `pdd-software-development` at 1.18.2 while the manifest pins 3.1.0 | the two readings are `missingBundles` (`:545`) and `staleBundles` (`:585`); the installed version is `installedVersionAt` (`:562`); the home is read once more after the whole run (`:1085`) |
+| `B74` | installer: a profile already at the pinned versions | prints `… already installed; declared dependencies present at the pinned versions, no install run` (or `created; …` for the profile this run seeded) and runs no install; exit 0 | `if (!needsWork(plan)) {` | `scripts/install-uniterra.mjs:960` | a second `uniterra update` over a reconciled home | `needsWork` is `:942`; the readings are taken after the sync (`:938`) |
 
 Conditionals read but not rowed are listed in **Not inventoried** at the end, each with its reason.
 
@@ -182,26 +185,26 @@ flowchart TD
 ```mermaid
 flowchart TD
   E2(["node scripts/install-uniterra.mjs [--home DIR]"])
-  P21{"phase 1: arg is --home with one DIR?<br/>scripts/install-uniterra.mjs:995"}
-  P22{"phase 1: --home, else DSH_HOME, else ~/.uniterra<br/>scripts/install-uniterra.mjs:429"}
-  P23{"phase 1: home and profile paths are directories?<br/>scripts/install-uniterra.mjs:751"}
-  P40{"phase 1: the home's environment record still answers?<br/>scripts/install-uniterra.mjs:765"}
-  P24{"phase 1: any own-bundle path owned by a non-package?<br/>scripts/install-uniterra.mjs:792"}
-  P25{"phase 2: profile manifest absent?<br/>scripts/install-uniterra.mjs:801"}
-  P26{"phase 2: --sync exit 0?<br/>scripts/install-uniterra.mjs:824"}
-  P27{"phase 3: created by this run?<br/>scripts/install-uniterra.mjs:862"}
-  P28{"phase 3: declared bundle missing on an installed profile?<br/>scripts/install-uniterra.mjs:862"}
+  P21{"phase 1: arg is --home with one DIR?<br/>scripts/install-uniterra.mjs:1111"}
+  P22{"phase 1: --home, else DSH_HOME, else ~/.uniterra<br/>scripts/install-uniterra.mjs:441"}
+  P23{"phase 1: home and profile paths are directories?<br/>scripts/install-uniterra.mjs:921"}
+  P40{"phase 1: the home's environment record still answers?<br/>scripts/install-uniterra.mjs:947"}
+  P24{"phase 1: any own-bundle path owned by a non-package?<br/>scripts/install-uniterra.mjs:964"}
+  P25{"phase 2: profile manifest absent?<br/>scripts/install-uniterra.mjs:973"}
+  P26{"phase 2: --sync exit 0?<br/>scripts/install-uniterra.mjs:1024"}
+  P27{"phase 3: needs work (missing or stale)?<br/>scripts/install-uniterra.mjs:942"}
+  P28{"phase 3: created by this run?<br/>scripts/install-uniterra.mjs:967"}
   P29{"phase 3: declared bundle missing on the created profile?<br/>scripts/install-uniterra.mjs:874"}
-  P30{"phase 3: dsh launcher answers -V?<br/>scripts/install-uniterra.mjs:850"}
-  P31{"phase 3: launcher-reserved desktop profile?<br/>scripts/install-uniterra.mjs:587"}
-  P32{"phase 3: host install exit 0 and every declared bundle resolves?<br/>scripts/install-uniterra.mjs:601"}
-  P33{"phase 4: path under node_modules exists?<br/>scripts/install-uniterra.mjs:627"}
-  P34{"phase 4: this tree carries the package?<br/>scripts/install-uniterra.mjs:629"}
-  P35{"phase 4: node is a symlink?<br/>scripts/install-uniterra.mjs:633"}
-  P36{"phase 4: link target resolves?<br/>scripts/install-uniterra.mjs:635"}
-  P37{"phase 4: directory declares this bundle?<br/>scripts/install-uniterra.mjs:651"}
-  P38{"phase 4: target declares this bundle and resolves to packages/bundle?<br/>scripts/install-uniterra.mjs:643"}
-  P39{"phase 5: a step failed after this run created paths?<br/>scripts/install-uniterra.mjs:209"}
+  P30{"phase 3: dsh launcher answers -V?<br/>scripts/install-uniterra.mjs:1062"}
+  P31{"phase 3: launcher-reserved desktop profile?<br/>scripts/install-uniterra.mjs:709"}
+  P32{"phase 3: host install exit 0 and every declared bundle resolves?<br/>scripts/install-uniterra.mjs:755"}
+  P33{"phase 4: path under node_modules exists?<br/>scripts/install-uniterra.mjs:781"}
+  P34{"phase 4: this tree carries the package?<br/>scripts/install-uniterra.mjs:783"}
+  P35{"phase 4: node is a symlink?<br/>scripts/install-uniterra.mjs:787"}
+  P36{"phase 4: link target resolves?<br/>scripts/install-uniterra.mjs:789"}
+  P37{"phase 4: directory declares this bundle?<br/>scripts/install-uniterra.mjs:814"}
+  P38{"phase 4: target declares this bundle and resolves to packages/bundle?<br/>scripts/install-uniterra.mjs:797"}
+  P39{"phase 5: a step failed after this run created paths?<br/>scripts/install-uniterra.mjs:215"}
   B15["B15 usage refusal, exit 1"]
   B16["B16 chosen home: --home, DSH_HOME, ~/.uniterra"]
   B17["B17 home or profile path is not a directory, exit 1"]
@@ -211,7 +214,8 @@ flowchart TD
   B21["B21 create or replace the symlink, realpath verified"]
   B22["B22 already linked or resolvable elsewhere, untouched"]
   B23["B23 dangling link removed; absent package skipped"]
-  B24["B24 installed profile: missing bundle not repaired, exit 0"]
+  B73["B73 existing profile reconciled with the manifest"]
+  B74["B74 profile already at the pinned versions: no install run"]
   B25["B25 first install: pnpm install or dsh plugin install"]
   B26["B26 no launcher on PATH: profile-install-failed, exit 1"]
   B27["B27 first install failed: profile kept, exit 1"]
@@ -234,10 +238,10 @@ flowchart TD
   P26 -- "non-zero: rolled back" --> B19
   P26 -- "zero" --> B19
   E2 -- "phase 3: dependencies" --> P27
-  P27 -- "no" --> P28
-  P28 -- "missing" --> B24
-  P28 -- "none missing" --> B24
-  P27 -- "yes" --> P29
+  P27 -- "no" --> B74
+  P28 -- "no: an existing profile" --> B73
+  P27 -- "yes" --> P28
+  P28 -- "yes" --> P29
   P29 -- "none missing: no install run" --> B25
   P29 -- "missing" --> P30
   P30 -- "no" --> B26
@@ -451,22 +455,22 @@ flowchart TD
 ## Invariants and traps
 
 - Every command resolves the repository from its own location, never the working directory —
-  `scripts/build-bundled.mjs:81`, `scripts/install-uniterra.mjs:95`,
+  `scripts/build-bundled.mjs:81`, `scripts/install-uniterra.mjs:91`,
   `scripts/build-vendored-dsh.mjs:24`, `scripts/check-cli-lifecycle.mjs:40`,
   `scripts/check-vendor-audit.mjs:83`, `scripts/check-bench-monopoly.mjs:57-58`. A `cd` before a run
   changes nothing, which is why the checks can be wired into a CI step from anywhere.
 - `manifests/bundled.json` is the only member list. The generator reads it as the authority
   (`scripts/build-bundled.mjs:82`), and the installer reads it instead of carrying a second list
-  (`scripts/install-uniterra.mjs:98`, `scripts/install-uniterra.mjs:295–350`). A member added to a
+  (`scripts/install-uniterra.mjs:94`, `scripts/install-uniterra.mjs:301–362`). A member added to a
   profile by hand disappears on the next `--sync`.
 - A profile manifest is generated output, never a source. The generator writes it whole from the plan
   (`scripts/build-bundled.mjs:545-562`) and the header says so
   (`scripts/build-bundled.mjs:2-9`); the installer's "create" copy is the generated file itself
-  (`scripts/install-uniterra.mjs:358–375`), so hand-editing a profile's `dsh.profile.bundles` is
+  (`scripts/install-uniterra.mjs:370–387`), so hand-editing a profile's `dsh.profile.bundles` is
   undone by the next start.
 - The dependency table is exactly the third-party members, because `dependencies` is the only list
   pnpm installs from (`scripts/build-bundled.mjs:22-27`): an own bundle is linked into the profile by
-  the installer (`scripts/install-uniterra.mjs:49–55`) and an installation member is resolved from
+  the installer (`scripts/install-uniterra.mjs:47–53`) and an installation member is resolved from
   the installation. Deleting the third-party entries to "clean up" the table makes a first start
   miss every third-party member.
 - `0.0.0-workspace` is a state, never a version (`scripts/build-bundled.mjs:95`). It is legal only
@@ -489,19 +493,19 @@ flowchart TD
   `removed` against that record, not against the previous selection, so a user-installed bundle is
   never deleted (`scripts/build-bundled.mjs:625-626`). `app-boot` does not read the field
   (`scripts/build-bundled.mjs:56`), so it is safe to write.
-- The installer installs dependencies **only on the run that creates the profile**
-  (`scripts/install-uniterra.mjs:39–48`, `scripts/install-uniterra.mjs:846`). An existing profile
-  with a declared bundle missing runs no install and still exits 0
-  (`scripts/install-uniterra.mjs:860–872`), because repairing it would undo a removal and let a start
-  the startup check must refuse succeed (`REQ-F-F4-1`).
-- `desktop` is a launcher-reserved profile (`scripts/install-uniterra.mjs:131–140`): every
+- The installer makes the home match the manifest, whether this run created the profile or found it: a
+  declared bundle that is absent, or installed at another version than the one the manifest pins, runs the
+  host install and is verified after it (`scripts/install-uniterra.mjs:938`–`:980`, `:1085`). The startup
+  check still owns the refusal; the install exists so that a home the user already has is not the reason for
+  that refusal (`REQ-F-F4-1` governed the old rule, which this change replaces).
+- `desktop` is a launcher-reserved profile (`scripts/install-uniterra.mjs:137–146`): every
   `dsh plugin --profile desktop …` is refused before pnpm starts (`vendor/dsh-harness/apps/cli/src/args.ts:84`,
   `vendor/dsh-harness/apps/cli/src/args.ts:199`), so the installer runs `pnpm install` in that profile
-  directory instead (`scripts/install-uniterra.mjs:588–600`).
+  directory instead (`scripts/install-uniterra.mjs:710–754`).
 - Rollback removes only what this run created, newest first, and keeps a directory whose content it
-  did not create (`scripts/install-uniterra.mjs:244–282`). A first install the registry could not
+  did not create (`scripts/install-uniterra.mjs:250–288`). A first install the registry could not
   complete is the one failure that does **not** roll back
-  (`scripts/install-uniterra.mjs:221–237`).
+  (`scripts/install-uniterra.mjs:227–243`).
 - The vendored tree builds only through its own lifecycle, with `CI=1` and a frozen lockfile
   (`scripts/build-vendored-dsh.mjs:57-72`), and never touches the parent repository's Git config; the
   ledger's no-op `postinstall` is what keeps `pnpm install` from reconfiguring this worktree
@@ -526,7 +530,7 @@ flowchart TD
   and `testing/generated/**` may be written but not deleted
   (`scripts/check-bench-monopoly.mjs:1370-1375`).
 - The install step judges an existing environment and owns no part of it: `judgeEnvironment`
-  (`scripts/install-uniterra.mjs:672`) reads `runtime/record.json`, checks that the pieces it names exist
+  (`scripts/install-uniterra.mjs:842`) reads `runtime/record.json`, checks that the pieces it names exist
   and answer, and refuses a broken one before the first write; it does not download, unpack or write a
   record, because a repair here would make `environment-broken` unreachable (`REQ-A-J-2`). The layout it
   names once (`runtime`, `record.json`, `bin`) is the CLI's and the bundle's own, which is what
@@ -584,7 +588,7 @@ Read, but deliberately not rowed, with the reason:
   `requireString`, `requireBundleList`), `:173-201` (`treePackages`), `:674-684` (`packagePathIn`).
   Each only names the failure that `B04`, `B05`, `B07` or `B14` already carries; `packagePathIn`'s
   refusal is folded into `B14` rather than given its own row.
-- **The installer's plan readers** — `scripts/install-uniterra.mjs:383–410` (`ownPackageDirs`,
+- **The installer's plan readers** — `scripts/install-uniterra.mjs:395–422` (`ownPackageDirs`,
   `packageNameAt`), `:492-505` (`declaredDependencyNames`), `:606-638` (`planLink`). `planLink`'s
   seven actions are rowed as four outcomes (`B20`–`B23`); the other readers only feed those rows.
 - **The installer's duplicate summary** — `scripts/install-uniterra.mjs:965–983`. It re-prints the
@@ -635,4 +639,11 @@ Read, but deliberately not rowed, with the reason:
   lines). `bin/AGENTS.md` was replaced and `packages/uniterra-gateway/AGENTS.md` written in the same change;
   the root table's row counts follow this file.
 - by: `pdd-study` round `1`
+- re-check: at the launcher-ownership and home-reconciliation change (2026-12-03, uncommitted at writing)
+  `B24` retired with the rule it described (an installed profile was never repaired); `B22` gained the relink
+  arm, `B25` the purge answer, `B26` the direct-executable arm, and `B27` the post-install verification;
+  `B73`/`B74` are new. Every citation to `scripts/install-uniterra.mjs`, `bin/lib/gateway.mjs` and
+  `testing/bench/lib/boot.mjs` in the ten product files was re-mapped mechanically; the gates are green and
+  the bench flows were not re-run.
 <!-- study:end -->
+
