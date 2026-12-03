@@ -178,7 +178,7 @@ editing that member; the vendor study is a different map with a different pin an
 | File | What it maps | Entry points it owns | Branches |
 | --- | --- | --- | ---: |
 | `bin/AGENTS.md` | The CLI: help, install/update, the gateway lifecycle, and the two frontends | the entry; `dispatch`; the lifecycle commands | 20 |
-| `packages/uniterra/AGENTS.md` | The package's two faces: the `desktop` verb (rebuild-or-launch through the environment service, staging the app icon, the build record it trusts) and the remote entry `npx` runs to deliver a version | the bundle row; `runDesktopVerb`; `judgeBuildState`; the `bin`; `main(argv)` | 44 |
+| `packages/uniterra/AGENTS.md` | The package's two faces: the `desktop` verb (rebuild-or-launch through the environment service, staging the app icon, the build record it trusts) and the remote entry `npx` runs to deliver a version | the bundle row; `runDesktopVerb`; `judgeBuildState`; `adoptDeliveryBuild`; the `bin`; `main(argv)` | 45 |
 | `packages/uniterra-app-icon/AGENTS.md` | The product's mark, and the staging of it into the desktop application before the launch | the bundle row; the `uniterraAppIcon` service; `stage`; `iconFileNameOf`; `templateAppOf`; `carriesIcon`; the render script | 20 |
 | `packages/uniterra-gateway/AGENTS.md` | The headless backend's record: the launch fact, the owner-only state, the health route, and disposal | the bundle row; `apply`; the health route; `writeState` | 13 |
 | `packages/uniterra-plugin-manager/AGENTS.md` | The surface that carries the two plugin classes apart | the two HTTP routes; the `uniterraPlugins` service; the bundle mount | 35 |

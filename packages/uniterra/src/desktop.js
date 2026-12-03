@@ -33,6 +33,7 @@ import { existsSync, rmSync } from 'node:fs'
 import { buildRecordPath, judgeBuildState, writeBuildRecord } from './build-state.js'
 import { runOnTerminal } from './process.js'
 import { locateRepository } from './repository.js'
+import { adoptDeliveryBuild } from './delivery.js'
 
 /** Diagnostic prefix, the form the other Uniterra bundles print their own lines in. */
 const name = 'uniterra'
@@ -214,6 +215,7 @@ export async function runDesktopVerb({ profile, runtime, icon, stdout = process.
   }
 
   const recordPath = buildRecordPath(profile.home)
+  adoptDeliveryBuild({ repository, recordPath })
   const state = judgeBuildState({ recordPath, repository: repository.root, artifacts: repository.artifacts })
   if (state.built) {
     say(stdout, `${state.detail}; launching it without a build`)

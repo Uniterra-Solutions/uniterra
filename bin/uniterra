@@ -253,14 +253,18 @@ async function commandDesktop(args) {
     throw new CliError('gateway-unverified', current.detail);
   }
   let attach = current.kind === 'running';
+  let prepared = false;
   if (!attach && hasFlag(args, 'start')) {
-    const prepared = prepareHome(root, home);
-    if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+    const code = prepareHome(root, home);
+    if (code !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(code)})`);
+    prepared = true;
     await startGateway({ root, home, version });
     attach = true;
   }
-  const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (!prepared) {
+    const code = prepareHome(root, home);
+    if (code !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(code)})`);
+  }
   if (!attach) {
     process.stderr.write('uniterra: no gateway is running; the desktop will start its own backend (run `uniterra start` to attach one)\n');
   }

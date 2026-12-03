@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.4] — 2026-12-04
+
+### Fixed
+
+- **A `npx`-delivered tree's desktop uses the build the delivery already completed.** The desktop verb
+  rebuilds when its home build record names another checkout, but an archive delivered by `npx` has no
+  `.git`, so the rebuild died on `git rev-parse HEAD` — the vendored browser build's commit stamp. The
+  remote entry writes that build's completion record beside the tree; the verb now adopts it when the
+  tree carries the record and both launch artifacts, records it in the home and launches, with no rebuild
+  and no Git needed. A checkout (`--from`) has no such record, so a contributor's tree still builds.
+- **A rebuild that is needed can be stamped without Git.** The delivery record now names the release
+  commit as well as the version, so a tree whose artifacts were removed rebuilds instead of failing.
+- **`uniterra desktop --start` prepares the home once.** It ran the installer twice and printed its log
+  twice; one preparation now serves both the gateway start and the verb.
+
 ## [0.23.3] — 2026-12-04
 
 ### Fixed

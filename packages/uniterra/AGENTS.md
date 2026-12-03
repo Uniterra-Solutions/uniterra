@@ -10,7 +10,7 @@ sentence saying why no window was opened. The plugin reads one argument: only th
 request no exit, so the rest of the profile still sees the same argument snapshot. Once routed, the verb takes
 the environment before anything else: it reads the profile's `uniterraRuntime` service (`packages/uniterra/src/index.js:62`),
 refuses as `environment-not-configured` when the host supplies none or the service's `ready` rejects, and only
-then answers three questions in order — is there a checkout to build from, is this checkout already built, did
+then answers the questions in order — is there a checkout to build from, did the delivery already build it, is this checkout already built, did
 this run's build succeed — and only then launches. A build path is guarded by `machine-tool-missing`: `git` and a
 C compiler are the two things the product can neither ship nor provision, and a missing one is refused by name
 before the build starts. The build child and the launch child run on the environment's node and variables; this
@@ -19,8 +19,8 @@ the Harness home that names this checkout, plus both artifacts the upstream laun
 artifacts alone are both a rebuild. Every build failure deletes the record before the refusal is printed, so the
 next run builds again instead of launching a half-written application. Immediately before that launch the verb asks the
 profile's `uniterraAppIcon` service to stage the product's icon into the application it is about to open
-(`packages/uniterra/src/desktop.js:251`–`:253`); the icon is cosmetic, so a refusal is one named line and the launch
-runs exactly as it would have (`:114`–`:125`). The launch is the vendored tree's own
+(`packages/uniterra/src/desktop.js:253`–`:255`); the icon is cosmetic, so a refusal is one named line and the launch
+runs exactly as it would have (`:115`–`:126`). The launch is the vendored tree's own
 `start:desktop`, run through the environment's package manager; the verb waits for it and ends the start with its
 code.
 
@@ -43,8 +43,9 @@ from Git, so a released package names `uniterra.source.commit` and this entry pa
 | Entry point | Invocation | Site |
 | --- | --- | --- |
 | CLI `desktop` — the bundle row the profile mounts | `uniterra desktop`, which execs `dsh --profile uniterra desktop`; the row is mounted only where a launcher supplies `cmdlineArgs` (`packages/uniterra/cordis.patch.yml:12`) | `packages/uniterra/src/index.js:47` |
-| exported `runDesktopVerb({ profile, runtime, icon })` | called by the row at `packages/uniterra/src/index.js:64` with the `uniterraRuntime` and `uniterraAppIcon` services; the verb boundary the flow model exercises | `packages/uniterra/src/desktop.js:198` |
-| exported `judgeBuildState({ recordPath, repository, artifacts })` | called at `packages/uniterra/src/desktop.js:217`; each of its five verdicts is printed verbatim as the first half of a sentence the caller reads | `packages/uniterra/src/build-state.js:148` |
+| exported `runDesktopVerb({ profile, runtime, icon })` | called by the row at `packages/uniterra/src/index.js:64` with the `uniterraRuntime` and `uniterraAppIcon` services; the verb boundary the flow model exercises | `packages/uniterra/src/desktop.js:199` |
+| exported `judgeBuildState({ recordPath, repository, artifacts })` | called at `packages/uniterra/src/desktop.js:219`; each of its five verdicts is printed verbatim as the first half of a sentence the caller reads | `packages/uniterra/src/build-state.js:148` |
+| exported `adoptDeliveryBuild({ repository, recordPath })` | called at `packages/uniterra/src/desktop.js:218` before the build record is judged; writes the home record when this tree carries the remote entry's completion record | `packages/uniterra/src/delivery.js:50` |
 | CLI `uniterra` — the package's `bin`, run by `npx` | `npx @uniterra-solutions/uniterra [install \| command]`; the profile's row imports `src/index.js` and never runs this file | `packages/uniterra/bin/uniterra.js:13` |
 | exported `main(argv)` | called by the bin at `packages/uniterra/bin/uniterra.js:13`; the remote entry's decision boundary | `packages/uniterra/bootstrap/main.js:50` |
 
@@ -57,22 +58,23 @@ from Git, so a released package names `uniterra.source.commit` and this entry pa
 | `B03` | `desktop` followed by more words | one `uniterra: the desktop verb takes no arguments; ignoring ["--anything"]` line on stderr, then the verb runs exactly as if no word followed; the words are not forwarded | `if (inner.length > 1) {`, message `ignoring ${JSON.stringify(inner.slice(1))}` (`packages/uniterra/src/index.js:54`) | `packages/uniterra/src/index.js:53` | `uniterra desktop --anything` | the slice is only interpolated into the message; nothing reads it again |
 | `B04` | `desktop` without the launcher's profile facts | stderr `the desktop verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or launch. No desktop window was opened.`, exit 1; no build and no launch | `if (profile === undefined) {` | `packages/uniterra/src/index.js:57` | an embedding host that supplies `cmdlineArgs` but no `profileContext` | `endStart(exit, 1)` at `packages/uniterra/src/index.js:59`; the sentence names no path because there is nothing to name; cross: the launcher owns `profileContext` — `home`, `installAnchor`, and the optional `packageManager` |
 | `B05` | `desktop` with profile facts | `runDesktopVerb({ profile, runtime, icon })` runs to completion and the start ends with the code it returned: `0` for a launched app that exited 0, the app's own code, or `1` | the three earlier guards turned every other arm away — `if (cmdline === undefined) return` (`packages/uniterra/src/index.js:49`), `if (inner[0] !== VERB) return` (`:51`) and `if (profile === undefined) {` (`:57`) — then `endStart(exit, await runDesktopVerb({ profile, runtime, icon }))` | `packages/uniterra/src/index.js:64` | `uniterra desktop` in the `uniterra` profile | `endStart` prefers the launcher's `appExit` request and falls back to `process.exitCode` (`packages/uniterra/src/index.js:26`–`:32`); the returned code is the verb's, not the row's; fall-through of B01–B04 |
-| `B06` | no checkout to build from | stderr `no checkout carrying scripts/build-vendored-dsh.mjs was found above this bundle or the installation (<anchor>), so there is nothing to build the desktop from. No desktop window was opened.`, exit 1; no build and no launch | `if (repository === undefined) {`, where `locateRepository` returns `undefined` when neither ancestor walk finds both entries (`packages/uniterra/src/repository.js:78`) | `packages/uniterra/src/desktop.js:200` | F6 machine M9 `f6-no-checkout`: a home with the profile but no checkout above it | first question of the verb; `FAILED_EXIT_CODE = 1` (`packages/uniterra/src/desktop.js:41`); the sentence names the anchor so the refusal is diagnosable |
-| `B12` | the host supplies no environment service | stderr `environment-not-configured: this host supplies no environment to the desktop verb, so nothing was built or launched. Start the product once so its environment bundle can provision one (flow F1), then run the desktop verb again. No desktop window was opened.`, exit 1; no build and no launch | `if (runtime === undefined) {` | `packages/uniterra/src/desktop.js:205` | an embedding host that supplies `profileContext` but no `uniterraRuntime` | the service read is `ctx.get('uniterraRuntime')` (`packages/uniterra/src/index.js:62`); the refusal names the flow that makes one instead of falling back to this process's node |
-| `B13` | the environment service exists but is not ready | stderr `environment-not-configured: the environment this product installs into its home is not ready (<detail>), so nothing was built or launched. Start the product again so its environment bundle can provision one (flow F1). No desktop window was opened.`, exit 1; no build and no launch | `await runtime.ready` | `packages/uniterra/src/desktop.js:210` | a provisioning that failed (`provision-failed`) or a broken environment (`environment-broken`), carried inside `describe(error)` | the catch is `packages/uniterra/src/desktop.js:211` and the sentence at `:212`; the underlying class is kept in the parentheses, so the environment bundle's step is still readable; nothing has been built at this point |
-| `B07` | already built | stdout `<detail>; launching it without a build`, no `running <entry>` line, no build child; the launch follows and its code is the exit code | `if (state.built) {`, the arm left when `if (read.kind === 'absent')` (`packages/uniterra/src/build-state.js:150`), `if (read.kind === 'unreadable')` (`:151`), `if (read.record.repository !== repository) {` (`:152`) and `if (missing.length > 0) {` (`:156`) all fall through to `built: true` (`:159`) | `packages/uniterra/src/desktop.js:218` | F6 machine M1 `f6-already-built` boot B: the record boot A wrote plus both artifacts | the printed detail is `B21`'s sentence; delegates to `packages/uniterra/src/build-state.js` for the verdict; this row owns the skip; it is the fall-through of those four guards |
-| `B08` | build could not start | the record is deleted, stderr `the desktop build could not start (<entry>): <message>. No desktop window was opened.`, exit 1; no launch | `if (outcome.error !== undefined) {` | `packages/uniterra/src/desktop.js:230` | `runOnTerminal(runtime.node, …)` where the spawn itself fails; F6 `U9` records that no bench sample reaches it | `dropBuildRecord(recordPath)` at `:231` discards its reason, so this sentence makes no claim about a later run; delegates to `packages/uniterra/src/process.js:31` for `error` |
-| `B09` | build failed or was interrupted | the record is dropped, stderr `the desktop build failed (exit 1)` or `(signal SIGKILL)` plus `. No desktop window was opened, and the next run builds again.`, and the start ends with the build's 0–255 status, else `1` | `if (outcome.status !== 0) {`, whose code is `if (Number.isInteger(outcome.status) && outcome.status >= 0 && outcome.status < 256) return outcome.status` (`packages/uniterra/src/desktop.js:99`) else `return FAILED_EXIT_CODE` (`:100`) | `packages/uniterra/src/desktop.js:235` | F6 M6 `f6-build-fails` (`exit 1`) and M7 `f6-build-interrupted` (`signal SIGKILL`, exit 1) | `endedAs` words the ending (`:87`–`:90`); `exitCodeOf` returns the child's 0–255 status else `FAILED_EXIT_CODE` (`:99`, `:41`); the sentence tail is `afterFailedBuild` (`:171`–`:175`); a child killed by a signal reports no exit status, so it takes this arm too |
-| `B10` | build exited 0 but produced no application | the record is dropped, stderr `the desktop build exited 0 but did not produce the desktop it should have; missing <paths>. No desktop window was opened, and the next run builds again.`, exit 1 | `if (missing.length > 0) {` over `repository.artifacts.filter(artifact => !existsSync(artifact))` (`packages/uniterra/src/desktop.js:239`) | `packages/uniterra/src/desktop.js:240` | F6 M8 `f6-build-leaves-no-artifact`: the entry exits 0 and writes neither `apps/desktop/lib/main.js` nor `apps/desktop-host/lib/index.js` | zero exit is not completion; the required artifacts are `packages/uniterra/src/repository.js:30`–`:33` |
-| `B11` | the completion record cannot be written | warning `the desktop build completed, but its completion could not be recorded at <path> (<reason>), so the next run builds again.` on stderr, and the launch proceeds anyway; the exit code is the launch's | `} catch (error) {` around `writeBuildRecord(recordPath, { repository: repository.root, entry: repository.buildEntry, completedAt: now })` (`packages/uniterra/src/desktop.js:245`) | `packages/uniterra/src/desktop.js:246` | `<home>/uniterra` not writable; F6 `U12` records that no sample reaches it | a warning, not a refusal: the build succeeded, so the app is launched; the next run rebuilds because no record exists |
-| `B22` | a machine-only tool is missing | stderr `machine-tool-missing: <tool> — <detail>. No build was started, so no desktop window was opened.`, exit 1; no build child and no launch | `if (absentTool !== undefined) {` | `packages/uniterra/src/desktop.js:224` | `cc` absent on a machine whose Xcode Command Line Tools were never installed; `git` absent on a stripped image | the probe is `missingMachineTool(environment)` (`packages/uniterra/src/desktop.js:223`), its list is `MACHINE_TOOLS` (`:50`–`:61`), and the probe runs with the build's own environment (`:139`); the product names the tool and stops, it does not install one (`docs/history/index.md:112`, open item §9 N4: pinning the machine-only tools is out of scope) |
-| `B23` | the build runs on the environment | stdout `running <entry>`, then the build entry runs as `runtime.node` with `runtime.environment()` as its whole environment and `cwd: repository.root`; its output is inherited so the user watches it | `const outcome = runOnTerminal(runtime.node, [repository.buildEntry], { cwd: repository.root, env: environment })` | `packages/uniterra/src/desktop.js:229` | F6 M2 `f6-builds-and-launches` boot A | this row replaces the deleted `buildEnvironment` helper; the environment is read once at `packages/uniterra/src/desktop.js:222` and handed to both the probe and the build; a machine node first on `PATH` cannot reach the build |
-| `B24` | the launch runs through the environment's package manager | stdout names `<command> run start:desktop`, then `runtime.packageManager` runs the launch with `runtime.environment(profile.packageManager?.env)`, in `cwd: repository.vendoredRoot`; a packaged application's own package-manager environment is the one caller addition, merged last | `const launcher = runtime.packageManager` | `packages/uniterra/src/desktop.js:255` | the `uniterra` profile launched by `bin/uniterra`: the service names the provisioned `pnpm`; a packaged desktop supplies its own | the launch child is started at `packages/uniterra/src/desktop.js:257`; this row replaces the deleted `launchCommand` helper; `profile.packageManager?.env` is the only launcher fact used for it |
-| `B25` | the app icon is staged before the launch | stdout one `uniterra: app-icon: <detail>` line; the detail names the paths the staging patched or removed, or says the application already carries the icon, and then the launch runs — the icon is cosmetic and never changes the launch decision | `const result = await icon.stage({ repositoryRoot })` | `packages/uniterra/src/desktop.js:120` | a second `uniterra desktop` on a built checkout: `app-icon: the desktop application already carries this bundle's icon (template …)`, then the launch | the service is `packages/uniterra-app-icon`'s (`packages/uniterra-app-icon/AGENTS.md` `B14`–`B15`); the line is printed at `packages/uniterra/src/desktop.js:121`; the stage runs after the build record and before the launcher (`:251`–`:253`) |
-| `B26` | the app icon could not be staged, or no bundle supplies it | stderr one `app-icon-unavailable: <sentence>; launching with the built-in icon` line, then the launch runs: a staging failure never turns into a launch failure | `app-icon-unavailable: ${describe(error)}; launching with the built-in icon` | `packages/uniterra/src/desktop.js:123` | a checkout carrying no vendored desktop, or a profile without the `uniterra-app-icon` row | the catch is `packages/uniterra/src/desktop.js:122`; the same line is printed when the service is absent (`:115`–`:118`, sentence `:116`); nothing returns or rethrows, so the launch at `:257` runs; the refusals themselves are `packages/uniterra-app-icon/AGENTS.md` `B04`–`B09`, `B16`, `B18` |
-| `B14` | the desktop application could not start | stderr `the desktop application could not start (<command>): <message>`, exit 1 | `if (outcome.error !== undefined) {` | `packages/uniterra/src/desktop.js:258` | the environment's `pnpm` shim removed after the build; F6 `U10` records that no sample reaches it | the record is left in place — the build did succeed, so a later run launches without rebuilding |
-| `B15` | the launched application ended non-zero | stderr `the desktop application ended with exit <n>` or `signal <sig>`, and the start ends with the app's 0–255 status, else `1` | `if (outcome.status !== 0)` and its message `the desktop application ended with ${endedAs(outcome)}` | `packages/uniterra/src/desktop.js:262` | the user quits the app with a failing code, or it is killed; F6 `U11` records that no sample reaches it | reported, not refused: the record stays, so the next run launches again without a build |
-| `B16` | built and launched, exit 0 | the start ends 0; the only verb evidence is `launching the desktop application` plus whatever the app itself printed | the fall-through of `if (outcome.error !== undefined) {` (`packages/uniterra/src/desktop.js:258`) and `if (outcome.status !== 0)` (`:262`): `return exitCodeOf(outcome)` (`:263`) | `packages/uniterra/src/desktop.js:263` | F6 M1/M2 boot A: `outcome: "exited"`, `exitCode: 0` | default of the verb: the fall-through of every guard above, so the app started and exited 0; `spawnSync` waits, so the start cannot end before the app does (`packages/uniterra/src/process.js:31`) |
+| `B06` | no checkout to build from | stderr `no checkout carrying scripts/build-vendored-dsh.mjs was found above this bundle or the installation (<anchor>), so there is nothing to build the desktop from. No desktop window was opened.`, exit 1; no build and no launch | `if (repository === undefined) {`, where `locateRepository` returns `undefined` when neither ancestor walk finds both entries (`packages/uniterra/src/repository.js:78`) | `packages/uniterra/src/desktop.js:201` | F6 machine M9 `f6-no-checkout`: a home with the profile but no checkout above it | first question of the verb; `FAILED_EXIT_CODE = 1` (`packages/uniterra/src/desktop.js:42`); the sentence names the anchor so the refusal is diagnosable |
+| `B12` | the host supplies no environment service | stderr `environment-not-configured: this host supplies no environment to the desktop verb, so nothing was built or launched. Start the product once so its environment bundle can provision one (flow F1), then run the desktop verb again. No desktop window was opened.`, exit 1; no build and no launch | `if (runtime === undefined) {` | `packages/uniterra/src/desktop.js:206` | an embedding host that supplies `profileContext` but no `uniterraRuntime` | the service read is `ctx.get('uniterraRuntime')` (`packages/uniterra/src/index.js:62`); the refusal names the flow that makes one instead of falling back to this process's node |
+| `B13` | the environment service exists but is not ready | stderr `environment-not-configured: the environment this product installs into its home is not ready (<detail>), so nothing was built or launched. Start the product again so its environment bundle can provision one (flow F1). No desktop window was opened.`, exit 1; no build and no launch | `await runtime.ready` | `packages/uniterra/src/desktop.js:211` | a provisioning that failed (`provision-failed`) or a broken environment (`environment-broken`), carried inside `describe(error)` | the catch is `packages/uniterra/src/desktop.js:212` and the sentence at `:213`; the underlying class is kept in the parentheses, so the environment bundle's step is still readable; nothing has been built at this point |
+| `B07` | already built | stdout `<detail>; launching it without a build`, no `running <entry>` line, no build child; the launch follows and its code is the exit code | `if (state.built) {`, the arm left when `if (read.kind === 'absent')` (`packages/uniterra/src/build-state.js:150`), `if (read.kind === 'unreadable')` (`:151`), `if (read.record.repository !== repository) {` (`:152`) and `if (missing.length > 0) {` (`:156`) all fall through to `built: true` (`:159`) | `packages/uniterra/src/desktop.js:220` | F6 machine M1 `f6-already-built` boot B: the record boot A wrote plus both artifacts | the printed detail is `B21`'s sentence; delegates to `packages/uniterra/src/build-state.js` for the verdict; this row owns the skip; it is the fall-through of those four guards |
+| `B08` | build could not start | the record is deleted, stderr `the desktop build could not start (<entry>): <message>. No desktop window was opened.`, exit 1; no launch | `if (outcome.error !== undefined) {` | `packages/uniterra/src/desktop.js:232` | `runOnTerminal(runtime.node, …)` where the spawn itself fails; F6 `U9` records that no bench sample reaches it | `dropBuildRecord(recordPath)` at `:233` discards its reason, so this sentence makes no claim about a later run; delegates to `packages/uniterra/src/process.js:31` for `error` |
+| `B09` | build failed or was interrupted | the record is dropped, stderr `the desktop build failed (exit 1)` or `(signal SIGKILL)` plus `. No desktop window was opened, and the next run builds again.`, and the start ends with the build's 0–255 status, else `1` | `if (outcome.status !== 0) {`, whose code is `if (Number.isInteger(outcome.status) && outcome.status >= 0 && outcome.status < 256) return outcome.status` (`packages/uniterra/src/desktop.js:100`) else `return FAILED_EXIT_CODE` (`:101`) | `packages/uniterra/src/desktop.js:237` | F6 M6 `f6-build-fails` (`exit 1`) and M7 `f6-build-interrupted` (`signal SIGKILL`, exit 1) | `endedAs` words the ending (`:88`–`:91`); `exitCodeOf` returns the child's 0–255 status else `FAILED_EXIT_CODE` (`:100`, `:42`); the sentence tail is `afterFailedBuild` (`:172`–`:176`); a child killed by a signal reports no exit status, so it takes this arm too |
+| `B10` | build exited 0 but produced no application | the record is dropped, stderr `the desktop build exited 0 but did not produce the desktop it should have; missing <paths>. No desktop window was opened, and the next run builds again.`, exit 1 | `if (missing.length > 0) {` over `repository.artifacts.filter(artifact => !existsSync(artifact))` (`packages/uniterra/src/desktop.js:241`) | `packages/uniterra/src/desktop.js:242` | F6 M8 `f6-build-leaves-no-artifact`: the entry exits 0 and writes neither `apps/desktop/lib/main.js` nor `apps/desktop-host/lib/index.js` | zero exit is not completion; the required artifacts are `packages/uniterra/src/repository.js:30`–`:33` |
+| `B11` | the completion record cannot be written | warning `the desktop build completed, but its completion could not be recorded at <path> (<reason>), so the next run builds again.` on stderr, and the launch proceeds anyway; the exit code is the launch's | `} catch (error) {` around `writeBuildRecord(recordPath, { repository: repository.root, entry: repository.buildEntry, completedAt: now })` (`packages/uniterra/src/desktop.js:247`) | `packages/uniterra/src/desktop.js:248` | `<home>/uniterra` not writable; F6 `U12` records that no sample reaches it | a warning, not a refusal: the build succeeded, so the app is launched; the next run rebuilds because no record exists |
+| `B22` | a machine-only tool is missing | stderr `machine-tool-missing: <tool> — <detail>. No build was started, so no desktop window was opened.`, exit 1; no build child and no launch | `if (absentTool !== undefined) {` | `packages/uniterra/src/desktop.js:226` | `cc` absent on a machine whose Xcode Command Line Tools were never installed; `git` absent on a stripped image | the probe is `missingMachineTool(environment)` (`packages/uniterra/src/desktop.js:225`), its list is `MACHINE_TOOLS` (`:51`–`:62`), and the probe runs with the build's own environment (`:140`); the product names the tool and stops, it does not install one (`docs/history/index.md:112`, open item §9 N4: pinning the machine-only tools is out of scope) |
+| `B23` | the build runs on the environment | stdout `running <entry>`, then the build entry runs as `runtime.node` with `runtime.environment()` as its whole environment and `cwd: repository.root`; its output is inherited so the user watches it | `const outcome = runOnTerminal(runtime.node, [repository.buildEntry], { cwd: repository.root, env: environment })` | `packages/uniterra/src/desktop.js:231` | F6 M2 `f6-builds-and-launches` boot A | this row replaces the deleted `buildEnvironment` helper; the environment is read once at `packages/uniterra/src/desktop.js:224` and handed to both the probe and the build; a machine node first on `PATH` cannot reach the build |
+| `B24` | the launch runs through the environment's package manager | stdout names `<command> run start:desktop`, then `runtime.packageManager` runs the launch with `runtime.environment(profile.packageManager?.env)`, in `cwd: repository.vendoredRoot`; a packaged application's own package-manager environment is the one caller addition, merged last | `const launcher = runtime.packageManager` | `packages/uniterra/src/desktop.js:257` | the `uniterra` profile launched by `bin/uniterra`: the service names the provisioned `pnpm`; a packaged desktop supplies its own | the launch child is started at `packages/uniterra/src/desktop.js:259`; this row replaces the deleted `launchCommand` helper; `profile.packageManager?.env` is the only launcher fact used for it |
+| `B25` | the app icon is staged before the launch | stdout one `uniterra: app-icon: <detail>` line; the detail names the paths the staging patched or removed, or says the application already carries the icon, and then the launch runs — the icon is cosmetic and never changes the launch decision | `const result = await icon.stage({ repositoryRoot })` | `packages/uniterra/src/desktop.js:121` | a second `uniterra desktop` on a built checkout: `app-icon: the desktop application already carries this bundle's icon (template …)`, then the launch | the service is `packages/uniterra-app-icon`'s (`packages/uniterra-app-icon/AGENTS.md` `B14`–`B15`); the line is printed at `packages/uniterra/src/desktop.js:122`; the stage runs after the build record and before the launcher (`:253`–`:255`) |
+| `B26` | the app icon could not be staged, or no bundle supplies it | stderr one `app-icon-unavailable: <sentence>; launching with the built-in icon` line, then the launch runs: a staging failure never turns into a launch failure | `app-icon-unavailable: ${describe(error)}; launching with the built-in icon` | `packages/uniterra/src/desktop.js:124` | a checkout carrying no vendored desktop, or a profile without the `uniterra-app-icon` row | the catch is `packages/uniterra/src/desktop.js:123`; the same line is printed when the service is absent (`:116`–`:119`, sentence `:117`); nothing returns or rethrows, so the launch at `:259` runs; the refusals themselves are `packages/uniterra-app-icon/AGENTS.md` `B04`–`B09`, `B16`, `B18` |
+| `B45` | the delivery's build is adopted | before the build decision, a tree the remote entry downloaded carries `.uniterra-source.json` (written after the same build entry returned zero) and both launch artifacts, so that record is written as this home's completion record; the next judgement is `built`, and the archive is never asked for a Git stamp | `adoptDeliveryBuild({ repository, recordPath })` | `packages/uniterra/src/delivery.js:50` | the first `uniterra desktop` after `npx` delivered the tree (2026-12-04: the tree had no `.git`, so rebuilding it failed on `git rev-parse HEAD`) | the record is written by `bootstrap/main.js:113`; a checkout has none (`--from`), and `.git` makes a record ignored (`packages/uniterra/src/delivery.js:29`); adoption changes nothing when the home record already names this tree (`:54`); `judgeBuildState` then takes `B21` |
+| `B14` | the desktop application could not start | stderr `the desktop application could not start (<command>): <message>`, exit 1 | `if (outcome.error !== undefined) {` | `packages/uniterra/src/desktop.js:260` | the environment's `pnpm` shim removed after the build; F6 `U10` records that no sample reaches it | the record is left in place — the build did succeed, so a later run launches without rebuilding |
+| `B15` | the launched application ended non-zero | stderr `the desktop application ended with exit <n>` or `signal <sig>`, and the start ends with the app's 0–255 status, else `1` | `if (outcome.status !== 0)` and its message `the desktop application ended with ${endedAs(outcome)}` | `packages/uniterra/src/desktop.js:264` | the user quits the app with a failing code, or it is killed; F6 `U11` records that no sample reaches it | reported, not refused: the record stays, so the next run launches again without a build |
+| `B16` | built and launched, exit 0 | the start ends 0; the only verb evidence is `launching the desktop application` plus whatever the app itself printed | the fall-through of `if (outcome.error !== undefined) {` (`packages/uniterra/src/desktop.js:260`) and `if (outcome.status !== 0)` (`:264`): `return exitCodeOf(outcome)` (`:265`) | `packages/uniterra/src/desktop.js:265` | F6 M1/M2 boot A: `outcome: "exited"`, `exitCode: 0` | default of the verb: the fall-through of every guard above, so the app started and exited 0; `spawnSync` waits, so the start cannot end before the app does (`packages/uniterra/src/process.js:31`) |
 | `B17` | record absent | `no completed desktop build is recorded at <path>` becomes `<detail>; building it from this checkout first`, so a build runs | `read.kind === 'absent'`, produced only by `error?.code === 'ENOENT'` (`packages/uniterra/src/build-state.js:91`) | `packages/uniterra/src/build-state.js:150` | F6 M2 `f6-builds-and-launches` boot A: no `<home>/uniterra/desktop-build.json` | default not-built verdict of a fresh home; the record path is `<home>/uniterra/desktop-build.json` (`:78`) |
 | `B18` | record unreadable | `the desktop build record is unusable (<detail>)` becomes `<detail>; building it from this checkout first`, so a build runs | `read.kind === 'unreadable'`, produced by a read error other than `ENOENT` (`:92`), invalid JSON (`:98`), a non-object (`:101`) or `if (parsed.schemaVersion !== RECORD_SCHEMA_VERSION)` (`:102`), or a missing or blank `repository`/`entry`/`completedAt` (`:64`–`:70`, `:109`–`:111`) | `packages/uniterra/src/build-state.js:151` | F6 M3 `f6-unreadable-record` (a torn file); a future schema-2 record | `RECORD_SCHEMA_VERSION = 1` (`:21`); F6 `U13` names the un-sampled variants of the same arm; a torn write is never trusted because `writeBuildRecord` renames (`:134`) |
 | `B19` | record belongs to another checkout | `the desktop build record at <path> belongs to <other>, not to this checkout (<root>)` becomes `<detail>; building it from this checkout first`, so a build runs | `read.record.repository !== repository` | `packages/uniterra/src/build-state.js:152` | F6 M4 `f6-foreign-record`: two checkouts sharing one Harness home | the record names its checkout (`:13`–`:14`, `:109`); `entry` and `completedAt` are recorded but never compared |
@@ -99,9 +101,9 @@ from Git, so a released package names `uniterra.source.commit` and this entry pa
 
 
 Excluded, because the caller cannot tell them apart: `say` and `describe` shape diagnostic text only
-(`packages/uniterra/src/desktop.js:68`–`:80`); `endedAs` and `exitCodeOf` are folded into `B09`/`B15`'s
-trigger notes (`:87`–`:90`, `:98`–`:101`); `missingMachineTool`'s loop over `MACHINE_TOOLS` is `B22`'s
-predicate, and the two tools it names are that row's data (`:137`–`:143`, `:50`–`:61`);
+(`packages/uniterra/src/desktop.js:69`–`:81`); `endedAs` and `exitCodeOf` are folded into `B09`/`B15`'s
+trigger notes (`:88`–`:91`, `:99`–`:102`); `missingMachineTool`'s loop over `MACHINE_TOOLS` is `B22`'s
+predicate, and the two tools it names are that row's data (`:138`–`:144`, `:51`–`:62`);
 `locateRepository`'s ancestor walk is a two-start fallback,
 not two outcomes, since a linked and a copied bundle resolve to the same root (`packages/uniterra/src/repository.js:75`–`:83`);
 `readBuildRecord`'s validation steps all land on `B18` (`packages/uniterra/src/build-state.js:86`–`:117`); `writeBuildRecord`'s
@@ -139,7 +141,7 @@ flowchart TD
   P04 -- "profile facts" --> B05
 ```
 
-The verb: the environment, the build decision, the build, the record, the icon, then the launch. `B07`, `B11`,
+The verb: the environment, the delivered build's adoption, the build decision, the build, the record, the icon, then the launch. `B07`, `B11`,
 `B23` and `B24` are steps whose outcome continues, so each is drawn with an outgoing edge into the step it feeds;
 the terminals are one of `B14`–`B16`. `B12` and `B13` are the environment refusal, taken before the build record
 is even read. `B25`/`B26` are the icon stage on the way to `B24`: one line either way, and neither changes the
@@ -147,18 +149,19 @@ launch decision.
 
 ```mermaid
 flowchart TD
-  E2(["runDesktopVerb({ profile, runtime, icon })<br/>packages/uniterra/src/desktop.js:198"])
-  P11{"repository === undefined<br/>packages/uniterra/src/desktop.js:200"}
-  P12{"runtime === undefined<br/>packages/uniterra/src/desktop.js:205"}
-  P13{"runtime.ready rejected<br/>packages/uniterra/src/desktop.js:210"}
-  P14{"state.built<br/>packages/uniterra/src/desktop.js:218"}
-  P15{"absentTool !== undefined<br/>packages/uniterra/src/desktop.js:224"}
-  P16{"outcome.error !== undefined<br/>packages/uniterra/src/desktop.js:230"}
-  P17{"outcome.status !== 0<br/>packages/uniterra/src/desktop.js:235"}
-  P18{"missing.length > 0<br/>packages/uniterra/src/desktop.js:240"}
-  P19{"writeBuildRecord threw<br/>packages/uniterra/src/desktop.js:246"}
-  P20{"outcome.error !== undefined<br/>packages/uniterra/src/desktop.js:258"}
-  P21{"outcome.status !== 0<br/>packages/uniterra/src/desktop.js:262"}
+  E2(["runDesktopVerb({ profile, runtime, icon })<br/>packages/uniterra/src/desktop.js:199"])
+  P11{"repository === undefined<br/>packages/uniterra/src/desktop.js:201"}
+  P12{"runtime === undefined<br/>packages/uniterra/src/desktop.js:206"}
+  P13{"runtime.ready rejected<br/>packages/uniterra/src/desktop.js:211"}
+  P14{"state.built<br/>packages/uniterra/src/desktop.js:220"}
+  P45{"a delivered tree with its completion record and both artifacts?<br/>packages/uniterra/src/delivery.js:50"}
+  P15{"absentTool !== undefined<br/>packages/uniterra/src/desktop.js:226"}
+  P16{"outcome.error !== undefined<br/>packages/uniterra/src/desktop.js:232"}
+  P17{"outcome.status !== 0<br/>packages/uniterra/src/desktop.js:237"}
+  P18{"missing.length > 0<br/>packages/uniterra/src/desktop.js:242"}
+  P19{"writeBuildRecord threw<br/>packages/uniterra/src/desktop.js:248"}
+  P20{"outcome.error !== undefined<br/>packages/uniterra/src/desktop.js:260"}
+  P21{"outcome.status !== 0<br/>packages/uniterra/src/desktop.js:264"}
   B06["B06 no checkout: refusal, exit 1"]
   B07["B07 already built: launch without a build"]
   B08["B08 build could not start: drop the record, exit 1"]
@@ -173,16 +176,20 @@ flowchart TD
   B22["B22 machine tool missing: machine-tool-missing, exit 1"]
   B23["B23 the build runs on runtime.node with runtime.environment()"]
   B24["B24 the launch runs through runtime.packageManager"]
-  P25{"the icon stage: service supplied and stage resolves?<br/>packages/uniterra/src/desktop.js:120"}
+  P25{"the icon stage: service supplied and stage resolves?<br/>packages/uniterra/src/desktop.js:121"}
   B25["B25 app-icon staged: one stdout line, then the launcher"]
   B26["B26 app-icon-unavailable: one stderr line, the launch continues"]
+  B45["B45 adopted: the delivery's build becomes the home record"]
   E2 --> P11
   P11 -- "yes" --> B06
   P11 -- "no" --> P12
   P12 -- "yes" --> B12
   P12 -- "no" --> P13
   P13 -- "yes" --> B13
-  P13 -- "no" --> P14
+  P13 -- "no" --> P45
+  P45 -- "yes" --> B45
+  P45 -- "no" --> P14
+  B45 --> P14
   P14 -- "yes" --> B07
   P14 -- "no: one of the four not-built verdicts, so a build runs" --> P15
   B07 -- "then the icon and the launch" --> P25
@@ -320,36 +327,43 @@ flowchart TD
   artifacts-gone each return `built: false` with its own sentence (`packages/uniterra/src/build-state.js:148`–`:159`).
   Dropping the `existsSync` artifact check launches a half-written application; dropping the record check
   launches after an interrupted build (`:5`–`:10`).
+- **A delivered tree's build is adopted, not repeated.** The remote entry runs the same build entry and writes
+  `.uniterra-source.json` only after it returned zero (`packages/uniterra/bootstrap/main.js:113`), so the verb
+  writes that completion into the home record when the tree carries the record and both artifacts
+  (`packages/uniterra/src/delivery.js:50`–`:70`) and `judgeBuildState` then reports `built`. A checkout has no
+  record, and a `.git` makes one ignored (`:29`), so a contributor's tree still builds. Dropping the adoption
+  makes every `npx` tree rebuild an archive that has no Git, which fails on `git rev-parse HEAD`.
 - **The record is written only after the build returned zero and both artifacts exist, and it is deleted on
-  every build failure.** The write is `packages/uniterra/src/desktop.js:239`–`:245`; the deletes are the
-  direct `dropBuildRecord` at `:231` and `afterFailedBuild` at `:172`, reached from `:236` and `:241`. A new
+  every build failure.** The write is `packages/uniterra/src/desktop.js:241`–`:247`; the deletes are the
+  direct `dropBuildRecord` at `:233` and `afterFailedBuild` at `:173`, reached from `:238` and `:243`. A new
   failure arm added without the delete leaves a record a later run can trust.
 - **The record write is atomic and leaves no temporary file.** `${path}.${pid}.tmp` then `renameSync`
   (`packages/uniterra/src/build-state.js:131`–`:134`); the catch removes the temporary and rethrows
   (`:136`–`:137`). A reader sees the old record or the new one, never a partial one.
 - **The record lives in the Harness home, not in the checkout** (`packages/uniterra/src/build-state.js:77`–`:79`),
   so the product writes nothing into the repository or the vendored tree, and two homes on one checkout each
-  record their own build — the second rebuilds, which is idempotent.
+  record their own build — a delivered tree's second home adopts the delivery's build (`B45`) instead of
+  rebuilding, and a checkout's second home rebuilds, which is idempotent.
 - **The two child processes run in different directories.** The build runs with `cwd: repository.root`
-  (`packages/uniterra/src/desktop.js:229`); the launch runs with `cwd: repository.vendoredRoot` (`:257`).
+  (`packages/uniterra/src/desktop.js:231`); the launch runs with `cwd: repository.vendoredRoot` (`:259`).
   Swapping them breaks both: the build entry is repository-root-relative, `start:desktop` is vendored-root-relative.
 - **The build and the launch run on the environment, never on this process.** The build is
-  `runOnTerminal(runtime.node, …, { env: environment })` (`packages/uniterra/src/desktop.js:222`, `:229`); the
-  launch is `runtime.packageManager` with `runtime.environment(profile.packageManager?.env)` (`:255`, `:257`).
+  `runOnTerminal(runtime.node, …, { env: environment })` (`packages/uniterra/src/desktop.js:224`, `:231`); the
+  launch is `runtime.packageManager` with `runtime.environment(profile.packageManager?.env)` (`:257`, `:259`).
   This module assembles no environment and names no version. `scripts/check-runtime-environment.mjs` refuses a
   `process.env`/`process.execPath` read outside the environment bundle (`ambient-environment`), so a fallback
   added here fails a gate, not a review.
 - **The environment is taken before the build record is read.** `runtime.ready` is awaited at
-  `packages/uniterra/src/desktop.js:210`, before `judgeBuildState` (`:217`): an environment that is absent or not
+  `packages/uniterra/src/desktop.js:212`, before `judgeBuildState` (`:219`): an environment that is absent or not
   ready therefore refuses without inspecting, deleting or writing a build record, and `B12`/`B13` cannot leave a
   state a later run trusts.
 - **The app icon is staged on the launch tail, and the stage belongs to the profile's bundle.** The verb asks
-  `uniterraAppIcon.stage({ repositoryRoot })` at `packages/uniterra/src/desktop.js:251`–`:253` and prints what
-  came back (`:114`–`:125`); a throw, or a profile that supplies no service, is one `app-icon-unavailable` line
-  and the launch at `:255`–`:257` runs. An edit that returns after the stage, or that stages before the checkout
+  `uniterraAppIcon.stage({ repositoryRoot })` at `packages/uniterra/src/desktop.js:253`–`:255` and prints what
+  came back (`:115`–`:126`); a throw, or a profile that supplies no service, is one `app-icon-unavailable` line
+  and the launch at `:257`–`:259` runs. An edit that returns after the stage, or that stages before the checkout
   is resolved, makes a cosmetic step decide whether the window opens (`B25`, `B26`).
-- **The two named refusals never start a child.** `B22` returns at `packages/uniterra/src/desktop.js:226`, before
-  `runOnTerminal` at `:229`; `B12`/`B13` return at `:207`/`:213`, before `judgeBuildState`. A refusal printed
+- **The two named refusals never start a child.** `B22` returns at `packages/uniterra/src/desktop.js:228`, before
+  `runOnTerminal` at `:231`; `B12`/`B13` return at `:206`/`:212`, before `judgeBuildState`. A refusal printed
   after a child started would be indistinguishable from a build failure.
 - **Both children own the terminal.** `spawnSync` with `stdio: 'inherit'`
   (`packages/uniterra/src/process.js:31`) captures nothing and waits; an async spawn would let the rest of the
@@ -359,20 +373,20 @@ flowchart TD
   (`packages/uniterra/src/index.js:26`–`:32`, `:64`).
 - **The launch is the vendored tree's own "already built" command, never a rebuild.**
   `<packageManager> run start:desktop` with `LAUNCH_SCRIPT = 'start:desktop'`
-  (`packages/uniterra/src/desktop.js:257`, `packages/uniterra/src/repository.js:40`); the verb never
+  (`packages/uniterra/src/desktop.js:259`, `packages/uniterra/src/repository.js:40`); the verb never
   starts Electron itself, and the package manager is the environment's, not one found on the machine's `PATH`.
 - **The checkout search starts at this package's own directory, then at the installation anchor**
   (`packages/uniterra/src/repository.js:75`), which is what lets a copied bundle still resolve the checkout
   it was installed from (`:5`–`:9`). Dropping the second start makes a copied bundle refuse with `B06`.
 - **`completedAt` is the clock reading taken when the verb was entered, not when the build finished**
-  (`packages/uniterra/src/desktop.js:198`, a default parameter evaluated at call time). A long build makes
+  (`packages/uniterra/src/desktop.js:199`, a default parameter evaluated at call time). A long build makes
   the record's timestamp earlier than the artifacts it describes; nothing compares the two.
 - **Only the exact first inner word `desktop` acts, and extra words are dropped, not forwarded**
   (`packages/uniterra/src/index.js:18`, `:51`, `:53`–`:54`). `uniterra desktop --flag` runs the verb without
   the flag.
 - **The diagnostic prefix is one string in three places** — `export const name = 'uniterra'`
   (`packages/uniterra/src/index.js:15`), a private `const name = 'uniterra'`
-  (`packages/uniterra/src/desktop.js:38`), and the row id `uniterra`
+  (`packages/uniterra/src/desktop.js:39`), and the row id `uniterra`
   (`packages/uniterra/cordis.patch.yml:10`). Renaming one leaves the other diagnostics unattributable.
 - **The row's `name` is the module the profile imports, never a label** (`packages/uniterra/cordis.patch.yml:11`):
   the loader resolves it from the profile directory, so it is the package name — `@uniterra-solutions/uniterra` —
@@ -410,8 +424,8 @@ flowchart TD
 ```
 node --check packages/uniterra/src/index.js packages/uniterra/src/desktop.js \
   packages/uniterra/src/build-state.js packages/uniterra/src/repository.js \
-  packages/uniterra/src/process.js
-node --test packages/uniterra/bootstrap/*.test.mjs   # the entry's pure readings: arguments, version floor, tree shape, build environment
+  packages/uniterra/src/process.js packages/uniterra/src/delivery.js
+node --test packages/uniterra/bootstrap/*.test.mjs packages/uniterra/src/*.test.mjs   # the entry's pure readings, the delivery record
 node testing/flows/F6.harness.mjs   # 12 machines, 22 boots, ~211 s; writes testing/generated/F6.*.json (not committed)
 ```
 
@@ -431,7 +445,7 @@ exercises the directory: it boots the `uniterra` profile with a stand-in build e
 
 ## Nested package roots
 
-None — this directory is a leaf; no deeper unit owns an entry point. `src/` holds five modules of one package
+None — this directory is a leaf; no deeper unit owns an entry point. `src/` holds six modules of one package
 under one `main` (`packages/uniterra/package.json:11`), with no nested manifest and no entry of its own.
 
 ## Provenance
@@ -451,10 +465,16 @@ under one `main` (`packages/uniterra/package.json:11`), with no nested manifest 
   `docs/history/decisions.md:32` (`D009`); the bare `README :114`–`:115` was resolved to
   `packages/uniterra/README.md:114`–`:115`; and the citations the two uncommitted changes had shifted were
   re-mapped (`manifests/bundled.json:56`, `profiles/uniterra/package.json:22`, `packages/uniterra/package.json:11`,
-  `packages/uniterra/src/desktop.js:198`); no row moved, every site re-resolved.
+  `packages/uniterra/src/desktop.js:199`); no row moved, every site re-resolved.
 - re-check: at the remote-entry change (2026-12-03, uncommitted at writing) — the package gained `bin/` and
   `bootstrap/`, and the file gained the entry's Scope paragraph, two Entry points rows (`B27`–`B44`, 44 rows now)
   and one selection graph. The verb's rows `B01`–`B26` were copied verbatim: no file they cite changed. The new
   rows' sites were re-opened against `packages/uniterra/bootstrap/{cli,main,build,source}.js` at the lines they
   name, and the four mermaid blocks were rendered with `npx @mermaid-js/mermaid-cli@11.4.2` before this note.
+- re-check: at the delivered-build adoption (2026-12-04, 0.23.4) — the package gained `src/delivery.js` and
+  `src/delivery.test.mjs`; `runDesktopVerb` adopts the remote entry's completion record before judging the home
+  record, so an `npx` tree's first desktop does not rebuild an archive that has no Git. `B45` added (45 rows
+  now), one Entry points row, the verb graph's adoption step, and every `src/desktop.js:` citation re-mapped
+  (+1 before the adoption call, +2 after). The `bootstrap/main.js:113` record now carries the release commit;
+  its line is unchanged.
 <!-- study:end -->

@@ -1,6 +1,6 @@
 {
   "name": "@uniterra-solutions/uniterra",
-  "version": "0.23.3",
+  "version": "0.23.4",
   "repository": {
     "type": "git",
     "url": "https://github.com/Uniterra-Solutions/uniterra.git",
@@ -21,6 +21,7 @@
     "bin",
     "bootstrap",
     "!bootstrap/*.test.mjs",
+    "!src/*.test.mjs",
     "cordis.patch.yml"
   ],
   "license": "MIT",

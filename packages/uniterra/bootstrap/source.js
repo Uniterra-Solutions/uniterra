@@ -173,9 +173,11 @@ export function readRecord(root) {
 
 /**
  * Write the completion record atomically, so a reader sees the old record or
- * the new one, never a half-written one.
+ * the new one, never a half-written one. The optional `commit` is the release
+ * commit the build was stamped with; a later build of this tree (the desktop
+ * verb's) has no Git to read it from.
  * @param {string} root - the tree.
- * @param {{version: string, url: string, sha256: string, installedAt: string}} record - what was installed.
+ * @param {{version: string, url: string, sha256: string, installedAt: string, commit?: string}} record - what was installed.
  */
 export function writeRecord(root, record) {
   const path = join(root, SOURCE_RECORD);

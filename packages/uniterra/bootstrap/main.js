@@ -110,7 +110,7 @@ async function install(options, { announce = true } = {}) {
         return { code: 1, source };
       }
       if (options.from === undefined) {
-        writeRecord(source, { version: VERSION, url: archiveUrlOf(VERSION), sha256: '', installedAt: new Date().toISOString() });
+        writeRecord(source, { version: VERSION, url: archiveUrlOf(VERSION), sha256: '', installedAt: new Date().toISOString(), ...(commit === undefined ? {} : { commit }) });
       }
     } else if (!existsSync(join(source, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js'))) {
       process.stderr.write(

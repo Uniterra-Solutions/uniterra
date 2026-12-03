@@ -54,7 +54,7 @@
       "uniterra-runtime": "0.0.0",
       "uniterra-app-icon": "0.0.0",
       "uniterra-plugin-manager": "0.0.0",
-      "@uniterra-solutions/uniterra": "0.23.3"
+      "@uniterra-solutions/uniterra": "0.23.4"
     }
   }
 }
