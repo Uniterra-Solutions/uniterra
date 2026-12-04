@@ -207,9 +207,9 @@ membership and versions — adding a member edits it and reruns the generator, n
 desktop-seam code and study included — names an archived plan of record, not a file that sits beside the code.
 `docs/history/index.md` lists each plan with its first and deletion commits, `docs/history/decisions.md` is the
 decision register, and `docs/history/eras/` holds the phase detail; a plan resolves at the commit its index row
-names (`git show <commit>:<path>`). The requirement text of the three most recent plans is transcribed in
-`eras/10-the-environment-is-ours.md`, `eras/12-the-mark-rides-the-bundle.md` and
-`eras/13-the-backend-is-a-gateway.md`.
+names (`git show <commit>:<path>`). The requirement text of the four most recent plans is transcribed in
+`eras/10-the-environment-is-ours.md`, `eras/12-the-mark-rides-the-bundle.md`,
+`eras/13-the-backend-is-a-gateway.md` and `eras/14-the-product-is-an-application.md`.
 
 ## Provenance
 

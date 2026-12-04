@@ -1,8 +1,8 @@
 # Timeline
 
-Four plans, three dates, thirteen phase changes. E1–E9 are the 2026-12-01 plugin-layer plan; E10–E11 are the
-2026-12-02 environment plan; E12 is the 2026-12-02 app-icon plan; E13 is the 2026-12-03 gateway plan. Every date
-below is the plan's own — nothing here is rounded or guessed.
+Five plans, four dates, fourteen phase changes. E1–E9 are the 2026-12-01 plugin-layer plan; E10–E11 are the
+2026-12-02 environment plan; E12 is the 2026-12-02 app-icon plan; E13 is the 2026-12-03 gateway plan; E14 is the
+2026-12-04 desktop-application plan. Every date below is the plan's own — nothing here is rounded or guessed.
 
 ```mermaid
 timeline
@@ -36,10 +36,13 @@ timeline
   section 2026-12-03 · the gateway
     E13 : the backend is a gateway the CLI owns
        : D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060
+  section 2026-12-04 · the application
+    E14 : the product is an installed application
+       : D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071
 ```
 
-There is no era flowchart. E1–E9 share one date; E10–E12 are dated a day later and E13 two days after them; each
-round takes the earlier eras as given. No record names an earlier era as replaced, so an edge between two era nodes
+There is no era flowchart. E1–E9 share one date; E10–E12 are dated a day later, and E13 and E14 two and three days
+after them; each round takes the earlier eras as given. No record names an earlier era as replaced, so an edge between two era nodes
 would be an ordering the records do not state. The timeline carries the order; the table below carries what each
 era changed and which decisions did it.
 
@@ -60,6 +63,7 @@ era changed and which decisions did it.
 | E11 | provisioning began as soon as the runtime bundle's row mounted, so a refused start still paid the download and printed runtime lines after its own refusal | provisioning begins on first need — a consumer awaiting `ready`, or the launcher's `appReady` — so a refused start never provisions | `D037` | [`eras/11-provisioning-on-first-need.md`](eras/11-provisioning-on-first-need.md) |
 | E12 | the built desktop application opened with Electron's default icon, and nothing in the product owned the mark | a bundled plugin owns the mark and stages it into the installed Electron template before each launch; the first application after a build carries it, and a staging failure is named without blocking the launch | `D038` `D039` `D040` `D041` `D042` `D043` `D044` `D045` `D046` `D047` | [`eras/12-the-mark-rides-the-bundle.md`](eras/12-the-mark-rides-the-bundle.md) |
 | E13 | the agent backend existed only inside the Electron shell, which spawned its own host before any profile plugin loaded; the product had no command surface of its own | a `gateway` profile and bundle publish an owner-only record and a health route, `bin/uniterra` owns install, update, start, stop and the two frontends, the desktop attaches when a record is supplied, and the Linux suite runs in a container | `D048` `D049` `D050` `D051` `D052` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` | [`eras/13-the-backend-is-a-gateway.md`](eras/13-the-backend-is-a-gateway.md) |
+| E14 | the desktop was a development launch that rebuilt the tree and opened `Harness Dev.app`, named the upstream product, shared `~/.dsh` and exposed developer tools; nothing was installed | the first start packages `~/Applications/uniterra.app` under the product's identity, later starts only open it, a cold open ensures the gateway under the CLI's lock and refuses an unusable home by name, and update and uninstall own the installed copy | `D061` `D062` `D063` `D064` `D065` `D066` `D067` `D068` `D069` `D070` `D071` | [`eras/14-the-product-is-an-application.md`](eras/14-the-product-is-an-application.md) |
 
 The plans are gone from disk; every era file cites lines that resolve at a recorded commit — E1–E9 at
-`869b58ac`, E10–E11 at `d1f60347`, E12 at `8981edd9`, E13 at `6a7975b4`.
+`869b58ac`, E10–E11 at `d1f60347`, E12 at `8981edd9`, E13 at `6a7975b4`, E14 at `2580ae01`.

@@ -26,8 +26,10 @@
  *     takes two boots (the first run and the next one after the app's install
  *     phase), except the machines whose condition cannot change between runs.
  *
- * The model is transcribed from `.plan/04-12-2026/uniterra-desktop-app/PRD.md`
- * §3 and §4 F1, and from the changed verb (`packages/uniterra/src/desktop.js`,
+ * The model is transcribed from the archived desktop-application plan
+ * (`docs/history/eras/14-the-product-is-an-application.md`, decisions `D061`–`D070`
+ * and the requirements table; the plan itself resolves at `2580ae01`),
+ * and from the changed verb (`packages/uniterra/src/desktop.js`,
  * `publish.js`, `install-app.js`, `app-record.js`, `bundle.js`,
  * `repository.js`). `testing/flows/F6.md` holds the same tables as prose.
  *

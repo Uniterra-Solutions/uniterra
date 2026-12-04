@@ -8,19 +8,24 @@ passed through (`timeline.md`), and the plan documents those were derived from �
 
 ## Boundary
 
-- **covers**: every plan artefact that existed on disk at 2026-12-03 — four plans in three rounds:
+- **covers**: every plan artefact that existed on disk at 2026-12-05 — five plans in four rounds:
   `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files, archived 2026-12-01), the two
   `.plan/02-12-2026/` plans, `isolated-dependency-environment` (13 files) and `app-icon-plugin` (6 files),
-  archived 2026-12-02, and `.plan/03-12-2026/gateway-split` (2 files), archived 2026-12-03. The two 02-12-2026
+  archived 2026-12-02, `.plan/03-12-2026/gateway-split` (2 files), archived 2026-12-03, and
+  `.plan/04-12-2026/uniterra-desktop-app` (12 files), archived 2026-12-05. The two 02-12-2026
   plans were **committed for the archive** (`d1f60347`, `8981edd9`) because they were untracked in the working
   tree; the changes they describe were not committed when the plans were deleted, so the plans are recoverable at
   those commits and the changes remain in the working tree. The gateway plan was committed with the change it
-  describes (`6a7975b4`), so its deletion is recoverable there too.
+  describes (`6a7975b4`), so its deletion is recoverable there too. The desktop-application plan was committed
+  **ahead of** its change (`2580ae01`), and the change followed in `73a455e4`, `9fcec55f`, `f403c8a6` and
+  `f3580eb6`, so the plan and the tree it describes each resolve at their own commit.
 - **does not cover**: decisions recorded only in chat, review threads or meetings; and the five plan directories
   that a previous round had already deleted before this archive ran (below).
 - **format eras present**: `current-pdd` only — every plan carries a `PRD.md`; the first three also carry
   `TASKS.md` and `RUN.md`, the first two `AMENDMENTS.md`, the first a `REVIEW.md`, and each a `notes/`. The
-  gateway plan carries `PRD.md` and `notes/summary.md` only.
+  gateway plan carries `PRD.md` and `notes/summary.md` only; the desktop-application plan carries `PRD.md`,
+  `VERIFY.md`, `notes/summary.md` and an `evidence/` directory (the F6 arrays' summary, the observations, the
+  repair log and four screenshots).
 
 ### The earlier gap
 
@@ -49,6 +54,7 @@ give one history two subjects. They remain readable at `1b1217ca^` — `git show
 | `.plan/02-12-2026/isolated-dependency-environment` | `current-pdd` | `d1f60347` | `d1f60347` | D027–D037 | deleted | `5ec1f5d9` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted |
 | `.plan/02-12-2026/app-icon-plugin` | `current-pdd` | `8981edd9` | `8981edd9` | D038–D047 | deleted | `ae5b0d0c` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted |
 | `.plan/03-12-2026/gateway-split` | `current-pdd` | `6a7975b4` | `6a7975b4` | D048–D060 | deleted | `11903a33` | the desktop's backend becomes a gateway the CLI owns: 10 PRD decisions and 3 defaulted rulings, 1 era (E13); committed with the change it describes |
+| `.plan/04-12-2026/uniterra-desktop-app` | `current-pdd` | `2580ae01` | `2580ae01` | D061–D071 | deleted | `fdb3f383` | the product becomes an installed macOS application: 10 PRD decisions plus the owner's repair criterion, 18 requirements, 1 era (E14); committed ahead of its change, with the verification record and its evidence |
 
 `status` is one of:
 
@@ -80,6 +86,7 @@ it only decides what the reader should expect inside it.
 | E11 | 2026-12-02 | provisioning moves from mount to first need | D037 |
 | E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 |
 | E13 | 2026-12-03 | the backend is a gateway the CLI owns | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 |
+| E14 | 2026-12-04 | the product is an installed application | D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071 |
 
 ## Archive rounds
 
@@ -90,6 +97,7 @@ A batch is the unit one reader summarised, so a batch boundary never separates a
 | 1 | 2026-12-01 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files) | one plan, one batch | D001–D026, E1–E9 |
 | 2 | 2026-12-02 | `.plan/02-12-2026/isolated-dependency-environment` (13 files) and `.plan/02-12-2026/app-icon-plugin` (6 files) | one batch — the two plans are the same day and neither supersedes the other, so one reader covered both, environment first | D027–D047, E10–E12 |
 | 3 | 2026-12-03 | `.plan/03-12-2026/gateway-split` (2 files) | one plan, one batch | D048–D060, E13 |
+| 4 | 2026-12-05 | `.plan/04-12-2026/uniterra-desktop-app` (12 files) | one plan, one batch | D061–D071, E14 |
 
 Round 2's plans were untracked in the working tree; they were committed (`d1f60347`, `8981edd9`) before this
 archive ran, which is what makes their deletion recoverable. The changes they describe were not committed then,
@@ -97,6 +105,11 @@ so the plans are the only committed record of them.
 
 Round 3's plan was already committed with its change (`6a7975b4`), so the deletion needed no separate archive
 commit; its decisions were read from that commit's `PRD.md` and `notes/summary.md`.
+
+Round 4's plan was committed ahead of the change it describes (`2580ae01`), and the change itself was committed
+in four batches (the CLI and its verbs, the vendored shell, the bench and flow model, the release), so both the
+plan and the delivered tree are recoverable. Its `VERIFY.md` is the first verification record a plan carried into
+the archive, and its evidence directory is kept with the plan at the same commit.
 
 ## What the plans left open, carried forward
 
@@ -141,6 +154,26 @@ Each is the plan's own open item, not an archive judgement:
   `D060`).
 - **`uninstall` keeps the home and `doctor` only diagnoses** — both are defaulted rulings (`D058`, `D059`), not
   outputs of a test.
+- **The version-changing repackage (`R9`) and the uninstall removal (`R11`) were not executed**: no newer version
+  existed, and removing the installed application would have destroyed the evidence. The replacement path ran with
+  the current publication, and the publish/install path ran for real (`VERIFY.md:294`; `D068`).
+- **The first-start trigger on a clean real home was not executed**: the real publication ran through
+  `install --app`, the same `ensureApplication` path, and F6's D2 covers the `desktop` trigger against stand-ins
+  (`VERIFY.md:295`; `D069`).
+- **The real packaging pipeline, the signature and notarization were not exercised** beyond an ad-hoc signature
+  that verifies; no Developer ID and no Gatekeeper path was run (`N2`, `VERIFY.md:297`).
+- **The window-close gesture was not automated**; a `SIGKILL` stood in for a close that merely hides the window
+  (`VERIFY.md:296`; `D065`).
+- **The browser's PWA identity and the browser engine version remain upstream**: the served
+  `manifest.webmanifest` and favicon are the web app's, and `DSH_CLIENT_VERSION` stays the shell's `0.2.2-rc.5`
+  while About reports `0.24.0` (`N3`, `VERIFY.md:298`; `D070`).
+- **`main-startup.spec.ts` still models a packaged launch as the development host** and waits for a host the
+  CLI-less launch never constructs; the packaged path is covered by F6 and the real-machine checks instead
+  (`VERIFY.md:338-343`).
+- **`D-7`'s wording difference stands recorded**: the refusal is `gateway-running` where the archived prose says
+  `backend-running` (`VERIFY.md:265`).
+- **No developer tools in the packaged application is a choice, not a defect**: field inspection needs the
+  development launch (`D064`).
 
 ## Re-running
 
@@ -155,6 +188,7 @@ supersedes them. Renumbering is never allowed — every task, commit message and
 silently start pointing at something else.
 
 Every path in `decisions.md` resolves at the commit in its row and nowhere on disk, which is the state the archive
-intends. The four plans were deleted in the commits the coverage table names; six live comments that pointed into
-the first plan's task files were repointed to the register in `60230e92`, before that deletion, and the gateway
-plan's live citations were repointed in the commit that deleted it.
+intends. The five plans were deleted in the commits the coverage table names; six live comments that pointed into
+the first plan's task files were repointed to the register in `60230e92`, before that deletion; the gateway
+plan's live citations were repointed in the commit that deleted it; and the desktop-application plan's two live
+citations (the F6 model and its harness) were repointed to `eras/14` in the commit that recorded the era.

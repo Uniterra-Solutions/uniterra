@@ -1,22 +1,25 @@
 # Decisions
 
-- **decisions**: 60
-- **eras**: 13
-- **register**: `D001`–`D060`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02, `D048`–`D060`
-  dated 2026-12-03
-- **source plans**: four, one per batch —
+- **decisions**: 71
+- **eras**: 14
+- **register**: `D001`–`D071`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02, `D048`–`D060`
+  dated 2026-12-03, `D061`–`D070` dated 2026-12-04 and `D071` dated 2026-12-05
+- **source plans**: five, one per batch —
   `.plan/01-12-2026/bundled-vs-user-installed-plugins` (deleted; resolves at `869b58ac`),
   `.plan/02-12-2026/isolated-dependency-environment` (deleted; `d1f60347`),
-  `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`), and
-  `.plan/03-12-2026/gateway-split` (deleted; resolves at `6a7975b4`)
+  `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`),
+  `.plan/03-12-2026/gateway-split` (deleted; resolves at `6a7975b4`), and
+  `.plan/04-12-2026/uniterra-desktop-app` (deleted; resolves at `2580ae01`)
 - **id convention**: `D001`–`D015` mirror the first plan's own labels in `PRD.md` §7 (`D1`–`D15`), so that plan's
   internal cross-references still read correctly here; `D016`–`D026` continue from its `AMENDMENTS.md`;
   `D027`–`D034` mirror the environment plan's `PRD.md` §7 (`D1`–`D8`), `D035`–`D036` come from its
   `AMENDMENTS.md` (A1–A2), and `D037` from A3; `D038`–`D047` mirror the app-icon plan's `PRD.md` §7
   (`D1`–`D10`); `D048`–`D057` mirror the gateway plan's `PRD.md` §7 (`D1`–`D10`) and `D058`–`D060` are the
-  three defaulted decisions of its §10 that §7 did not already state. Ids are never renumbered.
+  three defaulted decisions of its §10 that §7 did not already state; `D061`–`D070` mirror the
+  desktop-application plan's `PRD.md` §7 (`D1`–`D10`), and `D071` is the owner's repair criterion, stated
+  after the verification (`VERIFY.md:310-311`). Ids are never renumbered.
 
-`evidence` is `<file>:<line>` **inside** the plan directory named in the row's `source`. None of the three plans is
+`evidence` is `<file>:<line>` **inside** the plan directory named in the row's `source`. None of the five plans is
 on disk; each row's `commit` is the commit that still holds every line quoted here, so
 `git show <commit>:<source>/<file>` resolves the evidence. One commit serves a whole plan.
 
@@ -70,12 +73,12 @@ on disk; each row's `commit` is the commit that still holds every line quoted he
 | `D044` | `app-icon-artwork` | 2026-12-02 | accepted | the white background stays; the artwork's outer box is 3/4 of the canvas, 1/8 white per side | the raw image edge to edge, or a tight crop without the white border | "「保留白邊。你可以cut一點，讓中間圖大概佔圖片的3/4」" — the owner, on the artwork | `notes/qa.md:24` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 | `D045` | `app-icon-fixed-asset` | 2026-12-02 | accepted | the icon is a fixed asset of the bundle, not fetched and not user-configurable | fetching it or making it a user preference | "The product's own mark is not a user preference; a fetch would import a network dependency into a launch." | `PRD.md:124` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 | `D046` | `app-icon-platform` | 2026-12-02 | accepted | the staging is macOS-only and refuses by name elsewhere | supporting Windows and Linux development icons | "The development application bundle exists only on macOS" | `PRD.md:125` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
-| `D047` | `app-icon-scope` | 2026-12-02 | accepted | the packaged app, About panel, in-app brand, favicon and display name stay out of this change | bringing those surfaces into the change | "Each is a different surface with a different owner" | `PRD.md:126` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
+| `D047` | `app-icon-scope` | 2026-12-02 | accepted · the packaged-application clause re-decided by `D070` | the packaged app, About panel, in-app brand, favicon and display name stay out of this change | bringing those surfaces into the change | "Each is a different surface with a different owner" | `PRD.md:126` | `.plan/02-12-2026/app-icon-plugin` | `8981edd9` | E12 |
 | `D048` | `gateway-implementation` | 2026-12-03 | accepted | the gateway is a new own bundle, `uniterra-gateway`, mounted by a manifest-declared `gateway` profile; the vendored tree gains no app | writing the gateway as a new vendored app | "每次升 dsh 都要重放，且違反 `REQ-A-C-1`。" | `PRD.md:233` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D049` | `desktop-seam` | 2026-12-03 | accepted | the one vendored change is a seam in `apps/desktop/src/main.ts`: a supplied gateway record selects `DesktopRemoteHost` instead of `DesktopHostProcess` | a host shim of our own replacing the built artefact | "長期要追蹤 upstream IPC 契約，且更難審查。" | `PRD.md:234` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D050` | `tui-embedded` | 2026-12-03 | accepted | the TUI keeps its embedded launch, gains no remote mode, and a bare `uniterra` does not start a gateway | changing the upstream TUI in the same round | "TUI 不是本樹的程式，改動無法由本樹的測試守住。" | `PRD.md:235` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D051` | `daemon-ownership` | 2026-12-03 | accepted | a user-level background gateway whose pid and record the CLI owns; launchd is an optional `install --service` registration | always running under launchd | "把系統服務變成必要條件。" | `PRD.md:236` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
-| `D052` | `stop-authority` | 2026-12-03 | accepted | only the CLI stops the gateway; closing the window detaches. A running gateway is attached to by default, no gateway keeps the embedded mode, and `--start` starts one first | the desktop always starting a gateway, or stopping it on quit | "一個唯讀的「開視窗」動作會在背後 provision 一個後端" | `PRD.md:237` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D052` | `stop-authority` | 2026-12-03 | accepted · the no-gateway arm replaced by `D066` | only the CLI stops the gateway; closing the window detaches. A running gateway is attached to by default, no gateway keeps the embedded mode, and `--start` starts one first | the desktop always starting a gateway, or stopping it on quit | "一個唯讀的「開視窗」動作會在背後 provision 一個後端" | `PRD.md:237` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D053` | `control-token` | 2026-12-03 | accepted | a fresh control secret per start, stored only in the owner-only record and used only on the control surface | a fixed token, or writing it into the log | "本機的其他程序可以重放。" | `PRD.md:238` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D054` | `update-scope` | 2026-12-03 | accepted | `update` syncs the home's bundled list and own links, stopping or asking before restarting a gateway; it never pulls or reinstalls the delivery tree | letting `update` also run `git pull` or reinstall npm packages | "把交付與執行中的程式綁在一起，失敗不可逆。" | `PRD.md:239` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D055` | `test-boundary` | 2026-12-03 | accepted | F1–F5, F7, the installer and the gates run in the Linux container; F6's Electron build, the icon and launchd stay on macOS | putting everything in the container | "Linux 容器無法驗證 macOS Electron 行為。" | `PRD.md:240` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
@@ -84,18 +87,31 @@ on disk; each row's `commit` is the commit that still holds every line quoted he
 | `D058` | `uninstall-scope` | 2026-12-03 | accepted (defaulted) | uninstall removes the registration and completions; the home stays unless the user confirms its deletion, and a running gateway is refused first | deleting the sessions with the installation | "連 sessions 一起刪，對使用者不可逆。" | `PRD.md:273` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D059` | `doctor-read-only` | 2026-12-03 | accepted (defaulted) | `doctor` reports the registration, home, gateway state and toolchain and repairs nothing | letting diagnosis also repair | "順便修復，會讓診斷與變更混在一起。" | `PRD.md:274` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
 | `D060` | `gateway-member-list` | 2026-12-03 | accepted (defaulted) | the gateway profile declares its own member list instead of sharing the desktop profile's | sharing one list | "desktop 的 Electron 專屬成員不該進 gateway。" | `PRD.md:275` | `.plan/03-12-2026/gateway-split` | `6a7975b4` | E13 |
+| `D061` | `published-application` | 2026-12-04 | accepted | the first desktop start packages the application from this delivery, installs it into the owner's Applications folder under the product's identity, registers it and opens it; later starts only open it | keeping the development launcher | "the owner asked for an application that opens without the terminal; cost: a first run measured in minutes, not seconds." | `PRD.md:191` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D062` | `application-identity` | 2026-12-04 | accepted | name `uniterra`, identifier `com.uniterra.desktop`, the product's mark and its own user-data directory; browser data starts fresh | reusing the Harness identifier | "it collides with the installed Harness application (observed: opening the un-branded build raised that application)" | `PRD.md:192` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D063` | `url-schemes` | 2026-12-04 | accepted (defaulted) | `dsh` and `uniterra` are both registered, so the sign-in completion link and the deep-link handler still raise the window | `uniterra` only | "the sign-in completion link and the application's own deep-link handler are dsh://open (observed in the source), so the window would not come forward" | `PRD.md:193` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D064` | `packaged-devtools` | 2026-12-04 | accepted | the published application has no tools window, debugging port, menu item or shortcut; an unpackaged launch keeps them | merely not opening the tools at launch | "the owner chose the strict reading" | `PRD.md:194` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D065` | `backend-lifetime` | 2026-12-04 | accepted | closing the window leaves the backend running; status and stop describe the backend the window used | stopping it with the window | "the status and stop commands would then describe a different backend from the one the window used" | `PRD.md:195` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D066` | `application-ensures-backend` | 2026-12-04 | accepted | a launch with no gateway record ensures one under the same record and start-lock contract as the CLI; it attaches when the record answers | a silent embedded backend | "the owner wants the gateway, and an invisible second backend would make status lie" | `PRD.md:196` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D067` | `update-ownership` | 2026-12-04 | accepted | the application checks no upstream channel and carries no app-side update feed; the product's CLI updates it | enabling the shell's own updater | "two update owners would race on the same application" | `PRD.md:197` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D068` | `lifecycle-refusals` | 2026-12-04 | accepted | `update` refuses while the application is open; `uninstall` refuses while the application or the backend runs | quitting the application on the owner's behalf | "a silent quit can lose unsaved work" | `PRD.md:198` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D069` | `publish-triggers` | 2026-12-04 | accepted | the first `uniterra desktop` publishes and installs; `uniterra install --app` does the same without opening | an explicit command only | "the owner asked for the first start to leave an application behind" | `PRD.md:199` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D070` | `brand-scope` | 2026-12-04 | accepted | the packaged application, the About panel and the display name enter scope; the favicon and the web marks stay out (`N3`) | leaving them out again | "the owner's request is exactly those surfaces" | `PRD.md:200` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D071` | `repair-scope` | 2026-12-05 | accepted | a finding is repaired when it harms an installed user's environment or the installation experience; four did (`D-8`, `D-6`, `D-4`, `D-3`) and carry regression tests, the rest is recorded | repairing only the numbered requirements | "A finding that affects an installed user's environment or the installation experience is repaired; the rest is recorded." | `VERIFY.md:310-311` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
 
-No two accepted rows share a subject. `D012` and `D023` are the superseded rows; `D011` is accepted with its
-counting clause replaced. `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or
+No two accepted rows share a subject. `D012` and `D023` are the superseded rows; `D011`, `D047` and `D052` are
+accepted with one clause replaced (`D013`, `D070`, `D066`). `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or
 design sentence) recorded in their `conflict:` field — they are not superseded rows, and no second row stands for
 the older claim.
 
 ## Conflicts, and how each was collapsed
 
-Five places across the four plans decide the same subject twice. Each kept one row; this section is the trace of
+Five places across the first four plans decide the same subject twice. Each kept one row; this section is the trace of
 what was overwritten, because the register cannot show it. The first three were collapsed when the 2026-12-01 plan
 was archived, 4 and 5 when the environment plan was archived; the gateway plan added no sixth place — its only
-replacement (`D023` by `D056`) is stated in both rows.
+replacement (`D023` by `D056`) is stated in both rows. The desktop-application plan adds none either: its two
+clause replacements, `D047`'s packaged-application clause by `D070` and `D052`'s no-gateway arm by `D066`, are
+stated in both rows of each pair.
 
 **1 · Which surfaces does the no-control rule cover — two or three?** `D003` keeps the three-surface reading.
 `D003` and §3's invariant name 管理器、已安裝清單、CLI (`PRD.md:272`, `PRD.md:54`); `REQ-F-F1-2`'s quantifier names
@@ -207,6 +223,17 @@ flowchart LR
   D058["D058 · uninstall keeps the home"]
   D059["D059 · doctor only diagnoses"]
   D060["D060 · the gateway has its own list"]
+  D061["D061 · the first start leaves an installed app"]
+  D062["D062 · identity is the product's"]
+  D063["D063 · both URL schemes are registered"]
+  D064["D064 · no developer tooling when packaged"]
+  D065["D065 · the backend outlives the window"]
+  D066["D066 · the application may ensure the backend"]
+  D067["D067 · the product is the only updater"]
+  D068["D068 · no lifecycle step under a live app"]
+  D069["D069 · the first start publishes, and so does a command"]
+  D070["D070 · the packaged app and its name enter scope<br/>replaces a clause of D047"]
+  D071["D071 · repair what a user meets, record the rest"]
   D012 -- "superseded by" --> D015
   D023 -- "superseded by" --> D056
   D008 --> D011
@@ -221,12 +248,15 @@ flowchart LR
   D033 --> D037
   D039 --> D040
   D042 --> D043
+  D047 -- "superseded by (a clause)" --> D070
+  D052 -- "superseded by (a clause)" --> D066
   classDef dead fill:#f6f8fa,stroke:#8c959f,color:#57606a
   class D012,D023 dead
 ```
 
 `D012` and `D023` are shaded because their status is superseded; the shading is decoration, the register row is
-the claim.
+the claim. `D047` and `D052` are not shaded: one clause of each is replaced, and each row keeps its other
+claims.
 
 Read the graph as: the eight-member set (`D008`) grew the check and the manager (`D011`); the refusal to fake a
 market block (`D015`) is why a removable third-party member could only be answered by restore-and-refuse
@@ -248,7 +278,14 @@ claim it replaced.
 
 The 2026-12-03 round: the manifest's authority over membership (`D013`) is why the gateway entered as a member of
 a declared profile (`D048`) rather than as a new app, and the shell's word mapping (`D023`) could not survive a
-fifteen-verb surface, so `D056` replaced it. The one vendored seam (`D049`) is only as safe as the audit that
+fifteen-verb surface, so `D056` replaced it.
+
+The 2026-12-04 round: `D061`–`D071` predate the register they now live in — the plan could not name an earlier
+`D` id — so no `-->` edge is drawn from an older row; the two supersession edges are the ones each record states
+itself. `D047`'s scope sentence and `D052`'s no-gateway arm are the only earlier claims the round replaces, and
+both replacements kept the rest of the row: what came in scope was the packaged application, the About panel and
+the display name (`D070`), not the favicon or the web marks; what changed was a cold open ensuring a gateway
+(`D066`), not the CLI's sole authority to stop one (`D052`, `D065`). The one vendored seam (`D049`) is only as safe as the audit that
 records it (`REQ-A-C-5`), and `D052` applies the prior rule "a frontend does not stop a backend it did not start"
 to the window. `D058`–`D060` are the plan's defaulted rulings, none of which `D001`–`D057` already stated.
 
@@ -269,8 +306,9 @@ to the window. `D058`–`D060` are the plan's defaulted rulings, none of which `
 | E11 | 2026-12-02 | provisioning moves from mount to first need | D037 | [`eras/11-provisioning-on-first-need.md`](eras/11-provisioning-on-first-need.md) |
 | E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 | [`eras/12-the-mark-rides-the-bundle.md`](eras/12-the-mark-rides-the-bundle.md) |
 | E13 | 2026-12-03 | the backend is a gateway the CLI owns | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 | [`eras/13-the-backend-is-a-gateway.md`](eras/13-the-backend-is-a-gateway.md) |
+| E14 | 2026-12-04 | the product is an installed application | D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071 | [`eras/14-the-product-is-an-application.md`](eras/14-the-product-is-an-application.md) |
 
 The full block for each decision — statement, rejected alternative, quoted reason, source and commit — is in its
 era file. `D012` is filed under E3, where its membership was decided; `D027`–`D036` under E10, `D037` under E11,
-`D038`–`D047` under E12, and `D048`–`D060` under E13. `D023` is filed under E8, where the shell's word mapping was
-decided, and is marked superseded by `D056` from E13.
+`D038`–`D047` under E12, `D048`–`D060` under E13, and `D061`–`D071` under E14. `D023` is filed under E8, where the
+shell's word mapping was decided, and is marked superseded by `D056` from E13.
