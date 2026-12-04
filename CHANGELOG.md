@@ -7,6 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-04
+
+### Added
+
+- **The desktop is an ordinary macOS application.** `uniterra desktop` now packages the application from this
+  delivery on its first run — branded as `uniterra`, identifier `com.uniterra.desktop`, with the product's own
+  icon and the `dsh`/`uniterra` URL schemes — installs it in `~/Applications`, registers it with LaunchServices
+  and opens it. Every later run finds the recorded publication and the installed copy and only opens it, so the
+  application also starts from the Dock, the Finder or Spotlight with no terminal and no checkout.
+- **`uniterra install --app`** finishes an installation's desktop application without opening it; the first
+  `uniterra desktop` publishes automatically, and the packaging output is recorded in
+  `<home>/uniterra/desktop-app.json` so a second run does neither.
+- **The application ensures its own backend.** A packaged launch with no `UNITERRA_GATEWAY_STATE` reads the
+  gateway record under the product home, attaches when that gateway still answers for it, and otherwise starts
+  the bundled `gateway` profile under the CLI's own start lock — one record writer, two launchers. The gateway
+  outlives the window, so the next window, or `uniterra status`, finds the same one.
+- **`uniterra uninstall` removes the desktop application** and its LaunchServices registration along with the
+  command registration, and refuses while the application or the gateway is running. `uniterra update` refuses
+  while the application is running. `uniterra doctor` gained `desktop app` and `desktop record` rows.
+- **The packaging identity is one declaration.** `packages/uniterra/src/brand.js` states the product's name,
+  identifier, home and schemes; the packaging path reads it from the environment, the packaged shell carries the
+  same literals, and `scripts/check-cli-lifecycle.mjs` refuses a tree where the three disagree.
+- **`uniterra update` replaces a recorded application.** When `<home>/uniterra/desktop-app.json` records a
+  publication, update runs the profile's `install-app` verb after the home sync and after the gateway is back, so
+  a shell change reaches `~/Applications/uniterra.app`. A failed replacement is `app-update-failed` and names
+  `uniterra install --app`; the first publication still belongs to the first desktop start.
+
+### Changed
+
+- **The packaged application has no developer tools.** A packaged launch disables renderer developer tools, the
+  menu carries no developer item and no F12 shortcut, and there is no update check: this product's CLI owns
+  updates. An unpackaged launch keeps every development affordance.
+- **The packaged shell owns its own data.** It defaults `DSH_HOME` to `~/.uniterra` (a Finder launch inherits no
+  home) and its Electron user-data directory to `uniterra`, instead of sharing `~/.dsh` and the upstream
+  application-support directory.
+- **The application's mark is packaged, not patched.** `uniterra-app-icon` now publishes the artwork paths the
+  packaging run uses (`uniterraAppIcon.assets()`); the staging that patched the development bundle is gone,
+  because the product no longer launches a development bundle.
+
+### Fixed
+
+- **A launch never writes into another installation's home.** An explicit `DSH_HOME` is honoured only when it is
+  the product's own home or a home an uniterra install prepared (`runtime/record.json`); a value inherited from a
+  shell that points at `~/.dsh` or another directory is logged and replaced with `~/.uniterra`, so the application
+  no longer writes a gateway record, lock or log into an independently installed Harness's home.
+- **An unprepared home is refused by name, at once.** A packaged launch whose home carries no product environment
+  or no `gateway` profile now throws `home-unavailable` before it spawns anything, and a gateway that exits while
+  starting is reported within a polling interval instead of after the 180 s budget. The message names the missing
+  part and `uniterra install`, so the fatal dialog says what repairs the home.
+- **The application names itself on every surface.** The menu, About panel, welcome window and failure dialogs now
+  substitute the product name into the shell's localized copy, the welcome page draws `uniterra` instead of the
+  upstream wordmark, and the browser page and window titles carry the product name (`DSH_CLIENT_TITLE`).
+- **About reports the product version, not the bundled shell's.** The packaging run writes the delivery's version
+  into the packaged manifest, and the About panel, the gateway launch fact and `uniterra doctor` name
+  `0.24.0` beside the application bundle's `0.2.2-rc.5`; the bundle version stays the updater's comparison.
+- **A launch no longer inherits the Electron marker.** `open` now starts the application without the
+  `ELECTRON_*` variables (and without `NODE_OPTIONS`/`NODE_PATH`), so a CLI run from an Electron-spawned shell
+  cannot turn the packaged application into a plain Node process that reports `opened` and opens nothing.
+- **A packaged bundle with an app-side update feed is refused.** `publishApplication` refuses a bundle carrying
+  `Contents/Resources/app-update.yml`; the product's CLI is the only update owner.
+- **The desktop verb no longer races the profile's other bundles.** The row read its environment and artwork
+  services at apply time while the launcher mounts plugin rows concurrently, so a boot could observe them absent
+  and refuse a home whose environment was provisioned with `environment-not-configured`. It now declares the two
+  services as required, so it is mounted only once they exist. (The flow model F6 found this: the same machine
+  refused on one boot and published on the next.)
+- **A branded packaging run finds the bundle it built.** The packaged-runtime smoke and the notarization and
+  retained-signature checks derive the bundle and executable names from the brand instead of assuming
+  `DeepSeek Harness.app`.
+
 ## [0.23.4] — 2026-12-04
 
 ### Fixed
