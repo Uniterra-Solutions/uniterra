@@ -9,6 +9,14 @@ import type { WelcomeApi } from '../welcome-api.ts'
 type Page = 'entry' | 'key' | 'account'
 
 /**
+ * The product name drawn by the shipped wordmark. A build that presents another
+ * product draws that name instead: the artwork is upstream's logotype, and
+ * showing it above a different application's sign-in page would name the wrong
+ * product on the first screen the person sees.
+ */
+const WORDMARK_NAME = 'DeepSeek Harness'
+
+/**
  * Render the standalone welcome flow using shell-owned operations and localized copy.
  * Clearing the account attempt returns the sign-in status page to the initial choices.
  * @param props.api - isolated preload API; no account credentials reach the renderer.
@@ -175,7 +183,9 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}
     <div className="titlebar" aria-hidden="true" />
     <main className="welcome" aria-labelledby={heading}>
-      <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />
+      {m.welcomeBrand === WORDMARK_NAME
+        ? <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />
+        : <div className="brand brand-text" role="img" aria-label={m.welcomeBrand}>{m.welcomeBrand}</div>}
       <div id="tagline" className="tagline" hidden={page !== 'entry'}>
         <h1 id="welcome-heading"><span>{m.welcomeTaglineBefore}</span><em>{m.welcomeTaglineBrand}</em><span>{m.welcomeTaglineAfter}</span></h1>
         <p id="welcome-description">{m.welcomeDescription}</p>

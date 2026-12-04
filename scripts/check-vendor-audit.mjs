@@ -43,10 +43,10 @@
  *            391 study files the ledger's five recorded globs describe. A tree
  *            `AGENTS.md` outside both sets fails by name, so the study class is
  *            measured rather than excluded wholesale.
- *   read 6   The ledger's divergence table: exactly five rows, whose literal
- *            paths equal the four fenced audit exceptions and whose `AGENTS.md`
- *            row records the five measured study globs. Counting only the
- *            fenced block let a table row be added silently.
+ *   read 6   The ledger's divergence table: exactly eight rows, whose literal
+ *            paths equal the fenced audit exceptions and whose `AGENTS.md` row
+ *            records the five measured study globs. Counting only the fenced
+ *            block let a table row be added silently.
  *
  * The archive is obtained the way the ledger's update procedure obtains it: the
  * pinned tag's GitHub archive URL, checked against the ledger's SHA-256. It is
@@ -89,11 +89,11 @@ const vendoredTree = join(repoRoot, vendoredTreeRelative);
 /** The ledger states the second read covers this many upstream-owned `AGENTS.md` files. */
 const upstreamOwnedAgentsCount = 30;
 
-/** `VENDOR.md` reports "exactly four entries"; any other count means the ledger itself moved. */
-const recordedExceptionCount = 4;
+/** `VENDOR.md` reports "exactly thirty-one entries"; any other count means the ledger itself moved. */
+const recordedExceptionCount = 31;
 
-/** The divergence table has one row per exception class: `package.json`, the no-op script, the two desktop seam files, the study globs. */
-const recordedDivergenceRowCount = 5;
+/** The divergence table has one row per exception class: `package.json`, the no-op script, the shell and its tests, the gateway modules and their test, the brand pair and its test, the packaging and client-build pair, the four packaging-name files and the study globs. */
+const recordedDivergenceRowCount = 8;
 
 /** `VENDOR.md` records 391 study files: 374 members, 9 nested package roots, 5 apps and 3 app sub-roots. */
 const recordedStudyFileCount = 391;

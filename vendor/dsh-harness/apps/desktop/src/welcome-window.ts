@@ -11,9 +11,10 @@ import { WELCOME_IPC, type WelcomeOperations } from './welcome-api.ts'
  * Resolve the fixed-size welcome window's native material and controls.
  * @param platform - operating system hosting Electron.
  * @param locale - shell-owned localized copy.
+ * @param productName - the product this build presents, when it is not the upstream one.
  * @returns sandboxed window options with a locale-only preload.
  */
-export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopLocale): BrowserWindowConstructorOptions {
+export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopLocale, productName?: string): BrowserWindowConstructorOptions {
   return {
     width: 600,
     height: 700,
@@ -38,7 +39,10 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
     } as const : {}),
     webPreferences: {
       preload: fileURLToPath(new URL('./preload-welcome.cjs', import.meta.url)),
-      additionalArguments: [`--dsh-welcome-locale=${locale.id}`],
+      additionalArguments: [
+        `--dsh-welcome-locale=${locale.id}`,
+        ...(productName === undefined ? [] : [`--dsh-welcome-product=${productName}`]),
+      ],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -54,10 +58,11 @@ let disposeActiveHandlers: (() => void) | undefined
  * Replaces IPC ownership immediately; the caller closes the previous native window.
  * @param locale - shell-owned localized copy.
  * @param operations - credential write and this-launch-only skip actions.
+ * @param productName - the product this build presents, when it is not the upstream one.
  * @returns the visible window; a failed load destroys it before rejecting.
  */
-export async function openWelcomeWindow(locale: DesktopLocale, operations: WelcomeOperations): Promise<BrowserWindow> {
-  const options = welcomeWindowOptions(process.platform, locale)
+export async function openWelcomeWindow(locale: DesktopLocale, operations: WelcomeOperations, productName?: string): Promise<BrowserWindow> {
+  const options = welcomeWindowOptions(process.platform, locale, productName)
   const window = new BrowserWindow(options)
   disposeActiveHandlers?.()
   let active = true

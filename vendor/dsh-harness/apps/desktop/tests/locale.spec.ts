@@ -37,6 +37,18 @@ describe('desktop locale dictionaries', () => {
     expect(resolveDesktopStartupLocale(null, [id]).id).toBe(id === 'zh' ? 'zh-CN' : id)
   })
 
+  it('names the build product in every message when one is given', () => {
+    const branded = resolveDesktopLocale('en', 'uniterra')
+    expect(branded.id).toBe('en')
+    expect(branded.messages.welcomeTitle).toBe('uniterra')
+    expect(branded.messages.welcomeBrand).toBe('uniterra')
+    expect(branded.messages.aboutMenu).toBe('About uniterra')
+    expect(branded.messages.quitTitle).toBe('Quit uniterra?')
+    for (const message of Object.values(branded.messages)) expect(message).not.toContain('DeepSeek Harness')
+    expect(resolveDesktopStartupLocale('zh', [], 'uniterra').messages.startupFailed).toBe('uniterra 无法使用')
+    expect(resolveDesktopLocale('en').messages.welcomeTitle).toBe('DeepSeek Harness')
+  })
+
   it('formats named values without consuming unknown placeholders', () => {
     expect(formatDesktopMessage('{name}@{version} {missing}', { name: 'plugin', version: '1.2.3' }))
       .toBe('plugin@1.2.3 {missing}')

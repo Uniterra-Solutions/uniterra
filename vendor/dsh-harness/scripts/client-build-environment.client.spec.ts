@@ -143,7 +143,7 @@ describe('client build environment', () => {
     expect(repositoryCommitHash('/unused', { DSH_CLIENT_COMMIT_HASH: COMMIT_HASH })).toBe(COMMIT_HASH.slice(0, 7))
   })
 
-  it.each([undefined, 'true', 'false'])('isolates local branding while retaining repository metadata (dirty=%s)', (dirty) => {
+  it.each([undefined, 'true', 'false'])('isolates local metadata while keeping the title the build was given (dirty=%s)', (dirty) => {
     const parent = {
       DSH_BUILD_CLIENT_PROFILE: 'official',
       DSH_CLIENT_BUILD_PROFILE: 'official',
@@ -157,11 +157,16 @@ describe('client build environment', () => {
     expect(local).toEqual({
       DSH_CLIENT_BUILD_PROFILE: 'local',
       DSH_CLIENT_COMMIT_HASH: COMMIT_HASH.slice(0, 7),
+      // A local build that names its product keeps that title; every other inherited
+      // public value is discarded so artifact bytes stay determined by the profile.
+      DSH_CLIENT_TITLE: 'DeepSeek Harness',
       DSH_CLIENT_VERSION: '1.2.3',
       ...(dirty === 'true' ? { DSH_CLIENT_GIT_DIRTY: 'true' } : {}),
     })
     expect(clientBuildProcessEnvironment(parent, local)).toEqual(local)
     expect(resolveClientBuildEnvironment({ ...parent, DSH_BUILD_CLIENT_PROFILE: 'local' })).toEqual(local)
+    expect(resolveClientBuildEnvironment({ ...parent, DSH_CLIENT_TITLE: 'uniterra' }, 'local').DSH_CLIENT_TITLE).toBe('uniterra')
+    expect(resolveClientBuildEnvironment({ ...parent, DSH_CLIENT_TITLE: '  ' }, 'local').DSH_CLIENT_TITLE).toBeUndefined()
     expect(resolveClientBuildEnvironment({ ...parent, ...local }, 'official')).toEqual({
       DSH_CLIENT_BUILD_PROFILE: 'official',
       DSH_CLIENT_COMMIT_HASH: COMMIT_HASH.slice(0, 7),

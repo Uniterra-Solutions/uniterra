@@ -27,9 +27,13 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
+import { resolveProductHome } from './product-home.ts'
+import { readProductVersion } from './product-version.ts'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopRemoteHost } from './remote-host.ts'
+import { EnsuredGatewayHost, ensureGateway } from './gateway-ensure.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
@@ -77,10 +81,31 @@ let focusPrimaryWindow = (): void => {}
 let stopForRecovery = async (): Promise<void> => { await stopOperationReports() }
 let shuttingDown = false
 /**
+ * The product this shell is. The packaging path brands the bundle from the same
+ * values (`scripts/desktop-brand.mjs`), and `packages/uniterra/src/brand.js` is
+ * the product-side declaration both must agree with.
+ */
+const PRODUCT_NAME = 'uniterra'
+/** The home the product owns; the CLI resolves the same directory from `DSH_HOME`. */
+const PRODUCT_HOME_DIRECTORY = '.uniterra'
+/**
  * Set by quit entries that must not ask: crash recovery exit and restart, and the
  * development restart command. The installer handoff has its own before-quit branch.
  */
 let skipQuitConfirmation = false
+// A Finder or Dock launch inherits launchd's environment, which carries no DSH_HOME: the product
+// owns its own home, so the shell must resolve it before anything reads the shared one. A shell can
+// also hand the app another installation's home; that value is declined (and logged) rather than
+// used, because a launch must never write a gateway record, lock or log into someone else's home.
+const productHome = resolveProductHome(process.env, PRODUCT_HOME_DIRECTORY)
+if (productHome.ignored !== undefined) {
+  console.warn(`desktop: ignoring DSH_HOME=${productHome.ignored}; no uniterra install prepared it, so this launch uses ${productHome.home}`)
+}
+process.env.DSH_HOME = productHome.home
+// Electron derives the user-data directory from the application name, so both are settled before
+// the first read; the upstream name would share a directory with an independently installed Harness.
+app.setName(PRODUCT_NAME)
+app.setPath('userData', join(app.getPath('appData'), PRODUCT_NAME))
 let windowsLanguage: string | undefined = readDesktopLocaleCache(app.getPath('userData'))
 /**
  * Whether the backend has reached ready: false until the first ready, back to
@@ -96,7 +121,19 @@ const rendererConsole = new RendererConsoleTail()
 app.setAppLogsPath()
 
 function currentDesktopLocale(): ReturnType<typeof resolveDesktopLocale> {
-  return resolveDesktopLocale(windowsLanguage ?? app.getLocale())
+  return resolveDesktopLocale(windowsLanguage ?? app.getLocale(), PRODUCT_NAME)
+}
+/**
+ * The product version this application presents.
+ *
+ * The bundle's own version is the shell build the updater compares; the packaged
+ * manifest also carries the delivery's product version, and the About panel names
+ * that one so a person reports the version they installed.
+ * @returns the packaged product version, or the bundle's version when the
+ *   manifest predates the key.
+ */
+function productVersion(): string {
+  return readProductVersion(app.getAppPath(), app.getVersion())
 }
 /** Quit without the task confirmation; the caller has already decided the application must stop. */
 function quitWithoutConfirmation(): void {
@@ -293,7 +330,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       sandbox: true,
       webSecurity: true,
       webviewTag: primary,
-      devTools: true,
+      // A packaged application is the product, not a development shell: no renderer may open a
+      // debugging target, and no keyboard path may reach one.
+      devTools: !app.isPackaged,
     },
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -441,7 +480,7 @@ async function main(): Promise<void> {
     ...(channelState?.error === undefined ? {} : { configurationError: channelState.error }) })
   const systemLanguages = app.getPreferredSystemLanguages()
   let locale = windowsLanguage === undefined
-    ? resolveDesktopStartupLocale(null, systemLanguages) : resolveDesktopLocale(windowsLanguage)
+    ? resolveDesktopStartupLocale(null, systemLanguages, PRODUCT_NAME) : resolveDesktopLocale(windowsLanguage, PRODUCT_NAME)
   windowsLanguage = locale.id
   let mandatoryPolicy: DesktopMandatoryUpdatePolicy | undefined
   let mandatoryUI: DesktopMandatoryUpdateWindow | undefined
@@ -474,7 +513,7 @@ async function main(): Promise<void> {
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
     await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
+      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: productVersion() }),
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
@@ -534,20 +573,29 @@ async function main(): Promise<void> {
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
     const hostInspectPort = developmentHostInspectPort(development)
-    // An explicit gateway record means the CLI owns the backend: this shell
-    // attaches and never starts or stops it. Without one, this shell is the app.
+    // Three owners are possible, in one order: an explicit gateway record means the CLI owns the
+    // backend and this shell only attaches; a packaged launch with no record ensures the product's
+    // gateway, which outlives the window; an unpackaged launch is the development shell and starts
+    // its own Host, because a maintainer's build has no installed product home to attach to.
     const gatewayState = process.env.UNITERRA_GATEWAY_STATE
-    const host = gatewayState === undefined || gatewayState === ''
-      ? new DesktopHostProcess(resources.node, resources.dsh, activeProject,
-        hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
-        primaryRuntime,
-        resources, (next) => { platformView.setSession(next) }, (record) => {
-          operationJournal ??= new OperationJournal(join(app.getPath('userData'), 'plugin-operations'), {
-            segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
+    const host = gatewayState !== undefined && gatewayState !== ''
+      ? new DesktopRemoteHost(gatewayState)
+      : !app.isPackaged
+        ? new DesktopHostProcess(resources.node, resources.dsh, activeProject,
+          hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
+          primaryRuntime,
+          resources, (next) => { platformView.setSession(next) }, (record) => {
+            operationJournal ??= new OperationJournal(join(app.getPath('userData'), 'plugin-operations'), {
+              segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
+            })
+            operationJournal.enqueue(JSON.stringify(record))
           })
-          operationJournal.enqueue(JSON.stringify(record))
-        })
-      : new DesktopRemoteHost(gatewayState)
+        : new EnsuredGatewayHost(async () => (await ensureGateway({
+            home: resolveDshHome(),
+            version: productVersion(),
+            node: resources.node,
+            entry: join(resources.dsh, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'),
+          })).statePath)
     return {
       start: async () => {
         const ready = await host.start()
@@ -903,7 +951,7 @@ async function main(): Promise<void> {
     const window = mainWindow
     if (window === undefined || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame
       || typeof next !== 'string') return
-    const current = resolveDesktopStartupLocale(next, systemLanguages)
+    const current = resolveDesktopStartupLocale(next, systemLanguages, PRODUCT_NAME)
     writeDesktopLocaleCache(app.getPath('userData'), current.id)
     if (current.id === locale.id) return
     locale = current
@@ -1164,8 +1212,8 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
-    applicationVersion: app.getVersion(),
+    applicationName: PRODUCT_NAME,
+    applicationVersion: productVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',
     copyright: '',
@@ -1206,6 +1254,20 @@ async function main(): Promise<void> {
       { role: 'hideOthers', label: currentDesktopLocale().messages.hideOtherApplications },
       { role: 'unhide', label: currentDesktopLocale().messages.showAllApplications }, { type: 'separator' }]
     : []
+  /**
+   * Developer-only entries. A packaged application is the product: it offers no reload, no Host
+   * restart and no developer tools, in the menu or through a hidden accelerator.
+   */
+  const developerItems = (): MenuItemConstructorOptions[] => app.isPackaged ? [] : [
+    { type: 'separator' },
+    { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' },
+    { label: currentDesktopLocale().messages.restartAppHostMenu, click: () => {
+      if (quitting) return
+      app.relaunch()
+      quitWithoutConfirmation()
+    } },
+    { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
+  ]
   const applicationItems = (): MenuItemConstructorOptions[] => [
     // Windows has no system About panel; Electron's fallback is a plain
     // message box, so the shell shows its own dimmed dialog instead.
@@ -1214,34 +1276,27 @@ async function main(): Promise<void> {
         click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) } }
       : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
     { type: 'separator' },
-    { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
+    // The installing CLI owns updates, so a packaged product offers no check of its own.
+    ...app.isPackaged ? [] : [
+      { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
+    ],
     ...process.platform === 'darwin' || process.platform === 'win32'
       ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
-    { type: 'separator' },
-    ...development ? [
-      { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
-      { label: currentDesktopLocale().messages.restartAppHostMenu, click: () => {
-        if (quitting) return
-        app.relaunch()
-        quitWithoutConfirmation()
-      } },
-    ] : [],
-    { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
+    ...developerItems(),
     { type: 'separator' },
     ...hideCommands,
     { role: 'quit', ...(darwin ? { label: currentDesktopLocale().messages.quitApplication }
       : process.platform === 'win32' ? { label: currentDesktopLocale().messages.exitApplication } : {}) },
   ]
-  const devToolsF12Shortcut: MenuItemConstructorOptions = { role: 'toggleDevTools', visible: false, accelerator: 'F12' }
-  const windowsDevToolsShortcuts: MenuItemConstructorOptions[] = [
+  const developerShortcuts: MenuItemConstructorOptions[] = app.isPackaged ? [] : [
     { role: 'toggleDevTools', visible: false },
-    devToolsF12Shortcut,
+    { role: 'toggleDevTools', visible: false, accelerator: 'F12' },
   ]
   const refreshApplicationMenu = (): void => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(process.platform === 'win32'
-      ? windowsDevToolsShortcuts : [{
+      ? developerShortcuts : [{
         label: darwin ? app.name : currentDesktopLocale().messages.application,
-        submenu: [...applicationItems(), devToolsF12Shortcut],
+        submenu: [...applicationItems(), ...developerShortcuts.slice(-1)],
       }, ...platformMenus()]))
     tray?.relabel()
   }
@@ -1437,7 +1492,7 @@ async function main(): Promise<void> {
           return { ok: true }
         },
         skip: enterWorkspace,
-      })
+      }, PRODUCT_NAME)
       const window = welcomeWindow
       window.once('closed', () => {
         void welcomeBackend?.account.state().then((state) => {
@@ -1463,7 +1518,7 @@ async function main(): Promise<void> {
     const state = await readWelcomeState()
     if (isQuitting() || backend.state.phase !== 'ready') return
     nativeTheme.themeSource = state.themePreference
-    locale = resolveDesktopStartupLocale(state.localePreference, systemLanguages)
+    locale = resolveDesktopStartupLocale(state.localePreference, systemLanguages, PRODUCT_NAME)
     writeDesktopLocaleCache(app.getPath('userData'), locale.id)
     windowsLanguage = locale.id
     refreshApplicationMenu()
@@ -1491,10 +1546,16 @@ async function main(): Promise<void> {
     window.focus()
   }
 
-  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
+  // Two schemes name one window: the published product app registers its own, and the sign-in
+  // completion link the Host issues is written against `dsh`.
+  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') {
+    app.setAsDefaultProtocolClient('dsh')
+    app.setAsDefaultProtocolClient('uniterra')
+  }
+  const openUrlTargets = new Set(['dsh://open', 'dsh://open/', 'uniterra://open', 'uniterra://open/'])
   app.on('open-url', (event, url) => {
     event.preventDefault()
-    if (url === 'dsh://open' || url === 'dsh://open/') focusPrimaryWindow()
+    if (openUrlTargets.has(url)) focusPrimaryWindow()
   })
 
   app.on('activate', (_event, hasVisibleWindows) => {

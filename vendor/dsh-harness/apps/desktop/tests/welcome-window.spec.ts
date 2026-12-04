@@ -50,6 +50,14 @@ const operations = {
 }
 
 describe('desktop welcome window', () => {
+  it('carries the build product name into the welcome preload', () => {
+    const options = welcomeWindowOptions('darwin', resolveDesktopLocale('en'), 'uniterra')
+    expect(options.webPreferences?.additionalArguments).toEqual([
+      '--dsh-welcome-locale=en',
+      '--dsh-welcome-product=uniterra',
+    ])
+  })
+
   it.each(['darwin', 'win32', 'linux'] as const)('keeps the %s preview fixed-size and sandboxed', (platform) => {
     const options = welcomeWindowOptions(platform, resolveDesktopLocale('zh-CN'))
     expect(options).toMatchObject({

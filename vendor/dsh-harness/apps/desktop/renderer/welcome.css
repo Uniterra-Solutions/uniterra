@@ -102,6 +102,19 @@ body {
   -webkit-user-drag: none;
 }
 
+.brand-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family-brand);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 40px;
+  user-select: none;
+}
+
 .tagline {
   margin: 0;
   color: var(--dsw-alias-label-secondary);

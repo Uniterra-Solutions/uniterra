@@ -1,10 +1,10 @@
-/** A gateway the CLI owns: this shell attaches to it and never starts or stops it. */
+/** A gateway this shell attaches to: the record the CLI publishes, and the health answer it gives. */
 
 import { readFileSync } from 'node:fs'
 import type { DesktopQuitInspection } from './host-process.ts'
 
 /** The subset of the gateway's owner-only record this shell trusts. */
-interface GatewayRecord {
+export interface GatewayRecord {
   readonly pid: number
   readonly home: string
   readonly origin: string
@@ -19,11 +19,11 @@ function isLoopback(hostname: string): boolean {
 }
 
 /**
- * Read and validate the record the CLI handed this shell.
- * @param statePath - the record path named by the CLI.
+ * Read and validate the record the gateway published.
+ * @param statePath - the record path under the product home.
  * @returns the record.
  */
-function readRecord(statePath: string): GatewayRecord {
+export function readGatewayRecord(statePath: string): GatewayRecord {
   let parsed: unknown
   try {
     parsed = JSON.parse(readFileSync(statePath, 'utf8'))
@@ -58,6 +58,28 @@ function readRecord(statePath: string): GatewayRecord {
 }
 
 /**
+ * Ask the gateway whether it is still the process its record names.
+ * @param record - the record to confirm.
+ * @returns completion once the gateway answered for that record.
+ */
+export async function probeGatewayRecord(record: GatewayRecord): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(`${record.origin}/uniterra/gateway/health`, {
+      signal: AbortSignal.timeout(2_000),
+      headers: { accept: 'application/json' },
+    })
+  } catch (error) {
+    throw new Error(`desktop: the gateway at ${record.origin} is not reachable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!response.ok) throw new Error(`desktop: the gateway at ${record.origin} answered ${String(response.status)}`)
+  const body = await response.json() as { pid?: unknown; startedAt?: unknown }
+  if (body.pid !== record.pid || body.startedAt !== record.startedAt) {
+    throw new Error(`desktop: the address ${record.origin} no longer belongs to the gateway this shell was told to attach to`)
+  }
+}
+
+/**
  * A backend this shell did not start. It reports readiness, and owns no stop.
  * Operations that need the Host process's private IPC answer conservatively:
  * an update is refused, a quit inspection is unknown (the shell asks), and a
@@ -71,7 +93,7 @@ export class DesktopRemoteHost {
    * @param statePath - the gateway record named by the CLI.
    */
   constructor(statePath: string) {
-    this.#record = readRecord(statePath)
+    this.#record = readGatewayRecord(statePath)
   }
 
   /**
@@ -79,20 +101,7 @@ export class DesktopRemoteHost {
    * @returns the address and boot injections the Web document needs.
    */
   async start(): Promise<{ url: string; injections: readonly unknown[] }> {
-    let response: Response
-    try {
-      response = await fetch(`${this.#record.origin}/uniterra/gateway/health`, {
-        signal: AbortSignal.timeout(2_000),
-        headers: { accept: 'application/json' },
-      })
-    } catch (error) {
-      throw new Error(`desktop: the gateway at ${this.#record.origin} is not reachable: ${error instanceof Error ? error.message : String(error)}`)
-    }
-    if (!response.ok) throw new Error(`desktop: the gateway at ${this.#record.origin} answered ${String(response.status)}`)
-    const body = await response.json() as { pid?: unknown; startedAt?: unknown }
-    if (body.pid !== this.#record.pid || body.startedAt !== this.#record.startedAt) {
-      throw new Error(`desktop: the address ${this.#record.origin} no longer belongs to the gateway this shell was told to attach to`)
-    }
+    await probeGatewayRecord(this.#record)
     return { url: this.#record.url, injections: this.#record.injections }
   }
 

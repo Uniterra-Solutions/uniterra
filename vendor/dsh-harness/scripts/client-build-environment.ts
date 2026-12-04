@@ -206,6 +206,11 @@ export function resolveClientBuildEnvironment(
       DSH_CLIENT_VERSION: version,
       ...(profile === 'official' ? OFFICIAL_CLIENT_BUILD_ENVIRONMENT : {
         DSH_CLIENT_BUILD_PROFILE: 'local',
+        // A local build may be packaged as a named product. The title travels with the
+        // profile so the browser page and the window it fills name that product, while an
+        // unset title keeps the upstream placeholder.
+        ...(environment.DSH_CLIENT_TITLE === undefined || environment.DSH_CLIENT_TITLE.trim() === ''
+          ? {} : { DSH_CLIENT_TITLE: environment.DSH_CLIENT_TITLE.trim() }),
         ...(environment.DSH_CLIENT_GIT_DIRTY === 'true' ? { DSH_CLIENT_GIT_DIRTY: 'true' } : {}),
       }),
     }
