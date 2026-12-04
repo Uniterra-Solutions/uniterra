@@ -1,0 +1,62 @@
+Owner-usability repair — real-machine observations
+=================================================
+
+Environment: macOS 27.2.1 (26B131), arm64; installed ~/Applications/uniterra.app
+published 2026-12-05T00:44Z (packaged uniterra 0.24.0, application bundle 0.2.2-rc.5);
+product home ~/.uniterra (gateway pid 56688, origin http://127.0.0.1:65305);
+the separately installed DeepSeek Harness at /Applications/DeepSeek Harness.app with ~/.dsh.
+Commands ran from the checkout with `env -u DSH_HOME -u ELECTRON_RUN_AS_NODE` unless stated.
+
+1. Publication (uniterra install --app)
+   uniterra: packaged uniterra 0.24.0 at …/unsigned-artifacts/mac-arm64/uniterra.app
+   (application bundle 0.2.2-rc.5)
+   uniterra: installed /Users/tszkinlai/Applications/uniterra.app
+   exit 0.
+   Packaged asar package.json: dshProductVersion 0.24.0, version 0.2.2-rc.5,
+   name @deepseek-ai/dsh-desktop.
+   Packaged dsh-web-frontend/dist/index.html: <title>uniterra</title>.
+   Packaged lib/main.js contains `home-unavailable` and `dshProductVersion`;
+   lib/preload-welcome.cjs contains `--dsh-welcome-product`;
+   renderer/welcome.css contains `.brand-text`.
+
+2. D-4 — the application names itself (evidence/welcome-uniterra.png)
+   Launch via `open -n`; CGWindowList: id=23294 owner=uniterra name=uniterra
+   bounds 600x700 (the welcome window). The window title is `uniterra`; the page
+   header and the Chinese tagline read `uniterra` (text wordmark; the upstream
+   `DeepSeek Harness` logotype is no longer drawn).
+   The shell locale copy is unit-tested in apps/desktop/tests/locale.spec.ts,
+   welcome-window.spec.ts and welcome-renderer.client.spec.tsx.
+
+3. D-8 — a foreign inherited DSH_HOME is declined (direct launch, stderr captured)
+   DSH_HOME=/Users/tszkinlai/.dsh ~/Applications/uniterra.app/Contents/MacOS/uniterra
+   stderr: desktop: ignoring DSH_HOME=/Users/tszkinlai/.dsh; no uniterra install
+   prepared it, so this launch uses /Users/tszkinlai/.uniterra
+   ~/.dsh/gateway mtime before=1796398994 after=1796398994 (unchanged; still empty);
+   the app showed the uniterra welcome window and attached to ~/.uniterra's gateway.
+   Same launch via `open` with DSH_HOME=~/.dsh: app pid 56924, welcome window,
+   ~/.dsh unchanged.
+
+4. D-6 — an unprepared home is refused by name, at once (evidence/home-unavailable-dialog.png)
+   A home with only runtime/record.json (no gateway profile) launched directly;
+   stderr within the same second:
+   GatewayHomeUnavailable: home-unavailable: cannot start the backend from
+   /tmp/uniterra-broken-home: the home is not prepared
+   (profiles/gateway/package.json missing); run `uniterra install` in Terminal
+   once, then open the application again
+   code: 'home-unavailable'
+   The fatal dialog shows that sentence (screenshot) and the buttons are the
+   localized recovery actions. No gateway record, lock or log was created; the
+   home only gained the desktop profile patch the shell writes before startup.
+
+5. D-3 — versions
+   uniterra doctor:
+   ok  desktop app: /Users/tszkinlai/Applications/uniterra.app
+       (uniterra 0.24.0, application bundle 0.2.2-rc.5)
+   ~/.uniterra/gateway/state.json version: 0.24.0 (started by the application).
+   Info.plist CFBundleShortVersionString remains 0.2.2-rc.5 (the shell build the
+   updater compares); the About panel reads dshProductVersion.
+
+6. Regression checks after the repair
+   Normal `open -n`: app attached to the already-running gateway (pid 56688
+   before and after; no second gateway), welcome window `uniterra`, no
+   remote-debugging flag in the app's command line.

@@ -1,0 +1,326 @@
+# VERIFY evidence — raw observations (2026-12-04, HKT)
+
+Code under test: working tree at 4a96554c343fcfc640d73d160463e300eaba8c78 + 66 changed/untracked paths.
+Machine: macOS 27.2.1 (26B131), arm64, host node v26.14.0; product home /Users/tszkinlai/.uniterra
+(delivery 0.23.4, runtime node 24.21.0); installed app /Users/tszkinlai/Applications/uniterra.app
+(com.uniterra.desktop, shell 0.2.2-rc.5). The other installation is /Applications/DeepSeek Harness.app
+with its own home ~/.dsh.
+
+## 1. Gates and tests
+
+$ node scripts/check-cli-lifecycle.mjs
+[cli-lifecycle] read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle, the product brand and the Electron seam
+[cli-lifecycle] ok — one CLI entry, 15 commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam, one brand
+exit=0
+
+$ node scripts/check-runtime-environment.mjs
+[runtime-environment] ok — the environment is owned once: 32 bundle files read, ambient reads only in the environment bundle, one provider, one consumer, one CLI layout, one install layout
+exit=0
+
+$ node scripts/check-bench-monopoly.mjs
+[bench-monopoly] RESULT: PASS (7 harnesses, 0 violations)
+exit=0
+
+$ node --test packages/uniterra/src/*.test.mjs packages/uniterra-app-icon/src/*.test.mjs bin/lib/lifecycle.test.mjs
+tests 13, pass 13, fail 0
+exit=0
+
+## 2. The gate bites (REQ-A-C-1 brand rule)
+
+$ cp packages/uniterra/src/brand.js /tmp/brand.js.bak
+$ sed -i '' "s/export const PRODUCT_NAME = 'uniterra'/export const PRODUCT_NAME = 'harness'/" packages/uniterra/src/brand.js
+$ node scripts/check-cli-lifecycle.mjs
+[cli-lifecycle] packages/uniterra/src/brand.js:0: brand-identity: the product name is not declared
+[cli-lifecycle] FAIL (1 violation)
+exit=1
+$ cp /tmp/brand.js.bak packages/uniterra/src/brand.js
+$ node scripts/check-cli-lifecycle.mjs
+... ok — ... one brand
+exit=0
+
+## 3. Vendor audit (REQ-A-C-2) — source-only git worktree
+
+The installed tree is refused by read 0 by the ledger's own rule (node_modules/ and .dsh-build/ present),
+so the audit ran in a `git worktree add --detach /tmp/uniterra-vendor-audit HEAD` with the 15 changed
+vendor paths copied in (VENDOR.md and scripts/check-vendor-audit.mjs included).
+
+$ cd /tmp/uniterra-vendor-audit && node scripts/check-vendor-audit.mjs
+vendor-audit: PASS
+  ledger:   vendor/dsh-harness/VENDOR.md (13 fenced exceptions, 8 divergence-table rows, 7 changed-file digest(s), 5 study globs)
+  pin:      dsh-v0.2.2-rc.5 (9c2670d3bce5275e0d1610272958121af87787bb)
+  archive:  https://github.com/deepseek-ai/deepseek-harness/archive/refs/tags/dsh-v0.2.2-rc.5.tar.gz
+  sha256:   4e24e132a9fc267d5cdc5724525873db2575680e073fd2db4519b92553614215 (42885661 bytes, cache)
+  read 0:   no node_modules or .dsh-build present
+  read 1:   exactly the 13 recorded differences (byte-level file contents)
+  read 1b:  package.json bytes: exactly the recorded one-line change
+  read 1c:  package.json JSON: only scripts.postinstall differs
+  read 2:   git diff --stat 0e925731 HEAD -- <30 upstream-owned AGENTS.md paths> → empty
+  read 2b:  git diff --stat HEAD -- <30 upstream-owned AGENTS.md paths> → empty
+  read 3:   13 symlinks: every readlink target equals the archive
+  read 4:   10 executable files: the executable bit equals the archive
+  read 5:   30 upstream + 391 study AGENTS.md files; every study path matches the recorded globs
+  read 6:   divergence table: 8 rows, matching the fenced block plus the study-file row
+audit exit=0
+
+## 4. F6 flow model (this session)
+
+$ node testing/flows/F6.harness.mjs
+...
+k = 2；PTEST 38 列；NTEST 13 列（生成 14、否定約束排除 1）
+  [ptest ...] pass   (all 51 sampled rows)
+  [D6 unpublished/icon-unavailable → refuse] pass
+安裝與開啟的格：G1 pass；G2 pass；G3 pass；G4 pass；G5 pass；G6 pass；G7 pass；G8 pass
+判定答案（judgeAppState 的 not-published 答案）：record-absent pass；record-shell-changed pass；
+  record-unreadable untested；record-foreign-product untested；record-foreign-repository untested；
+  record-app-path-differs untested；app-gone untested
+結構判讀：S1 pass；S2 pass
+F6 exit=0
+(the full tail is evidence/F6-summary.txt; testing/generated/F6.ptest.json, F6.ntest.json)
+
+## 5. Cold open — attach (no DSH_HOME, LaunchServices)
+
+$ env -u ELECTRON_RUN_AS_NODE -u DSH_HOME open -n --stdout /tmp/cold.out --stderr /tmp/cold.err /Users/tszkinlai/Applications/uniterra.app
+open exit=0
+$ pgrep -fl 'MacOS/uniterra$'
+13192 /Users/tszkinlai/Applications/uniterra.app/Contents/MacOS/uniterra
+$ lsof -a -nP -p 13192 -iTCP
+uniterra 13192 ... TCP 127.0.0.1:60187->127.0.0.1:63159 (ESTABLISHED)
+uniterra 13192 ... TCP 127.0.0.1:60186->127.0.0.1:63159 (ESTABLISHED)
+uniterra 13192 ... TCP 127.0.0.1:60188->127.0.0.1:63159 (ESTABLISHED)
+$ stat -f '%m %N' ~/.uniterra/gateway/state.json
+1796318488 /Users/tszkinlai/.uniterra/gateway/state.json   (unchanged; the CLI-started gateway 47979 kept running)
+$ stat -f '%m %Sm %N' ~/.dsh
+1796398896 Dec  4 23:41:36 2026 /Users/tszkinlai/.dsh   (unchanged by the clean launches)
+CGWindowList (pid 13192):
+  id=22309  layer=0  name=DeepSeek Harness  bounds=600x700   (welcome; evidence/welcome-window.png)
+  id=22308  layer=0  name=DS Bot              bounds=1280x820  (workspace; evidence/workspace-window.png)
+
+## 6. Cold open — start (no backend)
+
+$ env -u DSH_HOME node bin/uniterra stop
+uniterra: gateway stopped
+$ env -u DSH_HOME node bin/uniterra status
+stopped  /Users/tszkinlai/.uniterra      (exit 3)
+$ env -u ELECTRON_RUN_AS_NODE -u DSH_HOME open -n --stdout /tmp/start.out --stderr /tmp/start.err /Users/tszkinlai/Applications/uniterra.app
+state.json appeared after 6s
+$ python3 -c "...state.json..."
+0.2.2-rc.5 14581 http://127.0.0.1:60803
+$ pgrep -fl 'profile gateway'
+14581 /Users/tszkinlai/Applications/uniterra.app/Contents/MacOS/uniterra \
+  /Users/tszkinlai/Applications/uniterra.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js \
+  --profile gateway --no-open --host 127.0.0.1 --port 0
+$ ls ~/.uniterra/gateway/launch.json   -> absent (consumed)
+$ env -u DSH_HOME node bin/uniterra status
+running  pid 14581  http://127.0.0.1:60803
+          version 0.2.2-rc.5  since 2026-12-04T15:46:12.287Z
+          open http://127.0.0.1:60803/?token=...
+exit=0
+
+## 7. Backend outlives the application; stop stops the same one
+
+$ kill -9 13192      (and 14538 for the second launch)
+instances: 0
+$ env -u DSH_HOME node bin/uniterra status
+running  pid 47979  http://127.0.0.1:63159        (after the first kill)
+running  pid 14581  http://127.0.0.1:60803        (after the app-started one)
+$ env -u DSH_HOME node bin/uniterra stop
+uniterra: gateway stopped
+$ env -u DSH_HOME node bin/uniterra start
+uniterra: gateway http://127.0.0.1:60953
+$ env -u DSH_HOME node bin/uniterra status
+running  pid 15178  http://127.0.0.1:60953
+          version 0.24.0  since 2026-12-04T15:46:58.131Z
+
+## 8. Second start — no build, no packaging
+
+$ env -u DSH_HOME node bin/uniterra desktop
+[install] home usable: /Users/tszkinlai/.uniterra (3 profiles)
+uniterra: the application recorded at /Users/tszkinlai/.uniterra/uniterra/desktop-app.json is present (0.2.2-rc.5); using it without packaging
+uniterra: the application is installed at /Users/tszkinlai/Applications/uniterra.app; using it
+uniterra: opened /Users/tszkinlai/Applications/uniterra.app
+real 0m1.621s   exit=0
+
+$ time env -u DSH_HOME node bin/uniterra install --app
+uniterra: the application recorded at ... is present (0.2.2-rc.5); using it without packaging
+uniterra: the application is installed at /Users/tszkinlai/Applications/uniterra.app; using it
+uniterra: installed /Users/tszkinlai/Applications/uniterra.app; the application can be opened from the Dock, the Finder or Spotlight
+real 0m1.959s   exit=0
+
+## 9. Deep links
+
+$ open "uniterra://open"; sleep 2; lsappinfo front
+ASN:0x0-0xb773768:
+$ open "dsh://open"; sleep 2; lsappinfo front
+ASN:0x0-0xb773768:
+$ lsappinfo list | grep -B1 -A4 uniterra
+109) "uniterra" ASN:0x0-0xb773768:
+    bundleID="com.uniterra.desktop"
+    bundle path="/Users/tszkinlai/Applications/uniterra.app"
+    pid = 13192 ...
+
+## 10. No developer tools
+
+$ ps -o command= -p 13192 | grep -o -- '--remote-debugging-port=[0-9]*'   -> no output
+$ lsof -a -nP -p 13192 -iTCP -sTCP:LISTEN                                 -> no output
+CGWindowList: 2 content windows (welcome, workspace); no DevTools window.
+Walk: main.ts:316 devTools: !app.isPackaged; main.ts:1242–1250 developerItems() = [] when packaged;
+main.ts:1273 developerShortcuts = [] when packaged; menu item "check updates" omitted when packaged.
+
+## 11. Identity
+
+$ /usr/libexec/PlistBuddy -c Print Contents/Info.plist ...
+CFBundleName = uniterra; CFBundleDisplayName = uniterra; CFBundleIdentifier = com.uniterra.desktop;
+CFBundleShortVersionString = 0.2.2-rc.5; CFBundleURLSchemes = dsh, uniterra; CFBundleIconFile = icon.icns
+$ shasum -a 256 packages/uniterra-app-icon/assets/uniterra.icns ~/Applications/uniterra.app/Contents/Resources/icon.icns
+ab2069cfc8991639d02058e00c4fcf01110ff2a7c16ba28bcffaa18e2de8d814  (both)
+$ shasum -a 256 packages/uniterra-app-icon/assets/icon.png ~/Applications/uniterra.app/Contents/Resources/icon.png
+d27fafee57fbd067ad09d05f08ded180c8f23ee8f4c29041ec34001708baf38f  (both)
+$ lsregister -dump | grep -c com.uniterra.desktop   -> 26
+  localizedNames: "uniterra"; claimed schemes: dsh:, uniterra:; identifier: com.uniterra.desktop
+$ ls -d ~/Library/Application\ Support/uniterra ~/Library/Logs/uniterra   -> both exist
+Walk: main.ts:1195–1196 setAboutPanelOptions({ applicationName: PRODUCT_NAME, applicationVersion: app.getVersion() })
+$ doctor
+ok    desktop app: /Users/tszkinlai/Applications/uniterra.app (0.2.2-rc.5)
+ok    desktop record: .../unsigned-artifacts/mac-arm64/uniterra.app
+ok    gateway: running at http://127.0.0.1:60953
+
+## 12. Publication record integrity
+
+record: {"schemaVersion":1,"productName":"uniterra","identifier":"com.uniterra.desktop",
+  "version":"0.2.2-rc.5","shellDigest":"dc2fed103798b8d05317777e75a08c8c2a35555ae4c0333dca51a9afab7df780",
+  "repository":"/Users/tszkinlai/uniterra","appPath":".../uniterra.app","installedPath":"/Users/tszkinlai/Applications/uniterra.app"}
+$ shasum -a 256 vendor/dsh-harness/apps/desktop/lib/main.js
+dc2fed103798b8d05317777e75a08c8c2a35555ae4c0333dca51a9afab7df780  (equals the record)
+appPath exists; installed app du -sh = 1.0G.
+
+## 13. Refusals
+
+$ env -u DSH_HOME node bin/uniterra update           (app running)
+uniterra: app-running: the desktop application is running; quit it before updating
+uniterra: quit the application from its menu, then run `uniterra update` again
+exit=1
+$ printf 'n\n' | env -u DSH_HOME node bin/uniterra uninstall   (app running)
+uniterra: app-running: the desktop application is running; quit it before uninstalling
+uniterra: quit the application from its menu, then run `uniterra uninstall` again
+exit=1
+$ (app killed) printf 'n\n' | env -u DSH_HOME node bin/uniterra uninstall   (backend running)
+uniterra: gateway-running: the gateway is running; stop it before uninstalling
+uniterra: run `uniterra stop` first
+exit=1
+(the app and the record were still present afterwards)
+
+## 14. DEFECT — `update` never replaces the application (REQ-F-UPDATE-1)
+
+Walk: bin/uniterra:308–340 commandUpdate = app-running check → readGateway → stopGateway →
+prepareHome → startGateway → "home is in line with this delivery". No publishApplication /
+installApplication call. Those functions have exactly two call sites, both in the verb:
+packages/uniterra/src/desktop.js:278 and :302 (ensureApplication). `bin/lib/help.mjs:154–158`
+describes the command as home-only and says "The delivery tree itself is not replaced."
+
+## 15. DEFECT — `desktop` reports success and opens nothing under ELECTRON_RUN_AS_NODE (REQ-F-PUBLISH-2)
+
+$ env | grep ELECTRON_RUN_AS_NODE        -> ELECTRON_RUN_AS_NODE=<set>  (this DSH session)
+$ open -n /Users/tszkinlai/Applications/uniterra.app; sleep 4; pgrep -f 'MacOS/uniterra$'
+(none)                                   -> 0 instances, userData mtime unchanged
+$ env -u ELECTRON_RUN_AS_NODE -u DSH_HOME open -n ... ; sleep 12
+13192 /Users/tszkinlai/Applications/uniterra.app/Contents/MacOS/uniterra   -> launched
+
+$ env -u DSH_HOME node bin/uniterra desktop        (app closed, ELECTRON_RUN_AS_NODE inherited)
+uniterra: the application recorded at ... is present (0.2.2-rc.5); using it without packaging
+uniterra: opened /Users/tszkinlai/Applications/uniterra.app
+exit=0
+$ sleep 3; pgrep -f 'MacOS/uniterra$'   -> 0 instances
+Mechanism: packages/uniterra/src/desktop.js:175–177 spawnSync('open', [appPath]) inherits the CLI's
+environment. packages/uniterra-runtime/src/environment.js:27–33 scrubs /^ELECTRON_/ for the children
+the runtime service starts; the `open` child is not one of them.
+
+## 16. Updater
+
+Packaged Resources: no app-update.yml.
+Packaged app.asar/package.json: "dshDesktopUpdateChannel": "nightly" (latent; no feed file today).
+update-coordinator.ts enabled() = app.isPackaged && existsSync(resources/app-update.yml) -> false;
+check() throws "desktop update: this application has no packaged update source" (caught by automaticCheck).
+main.ts:1246–1250 omits the check-updates menu item when packaged.
+
+## 17. Final state after the verification session (2026-12-04 23:58 HKT)
+
+- The application is open (launched by `uniterra desktop` with a clean environment) and attached to
+  the gateway the CLI started at the end of the session: pid 18191, http://127.0.0.1:61920.
+- The gateway the user had at the start of the session (pid 47979, http://127.0.0.1:63159) was stopped
+  during the start-branch test (R4) and never restored under the same port; the port is chosen by the
+  OS on each start. The app-started gateway 14581/60803 and the CLI's 15178/60953 were likewise
+  stopped during the session; 18191/61920 is the live one.
+- The app's publication record and the installed bundle are unchanged.
+
+## 18. Repair after verification (2026-12-05)
+
+Three fixes were applied and unit-tested; the tree was re-verified on the same machine.
+
+### 18.1 D-1 — `uniterra update` replaces a recorded application
+
+Code: `bin/lib/update.mjs` (new; the steps moved out of `commandUpdate`), `bin/uniterra` delegates to it,
+`bin/lib/help.mjs` and `CHANGELOG.md` updated. `updateProduct` refuses while the app runs, stops/restarts
+the gateway, runs `prepareHome`, and — when `<home>/uniterra/desktop-app.json` is readable — runs the
+profile's `install-app` verb; a failure is `app-update-failed` with the `uniterra install --app` hint.
+
+Test: `bin/lib/update.test.mjs` (7 tests) — refusal order, unverified gateway, no-record skip, the order
+stop → prepare → start → refresh, a recorded application without a gateway, a failed replacement, a failed
+sync.
+
+Real run (app closed, gateway running):
+  $ env -u DSH_HOME node bin/uniterra update
+  uniterra: gateway restarted at http://127.0.0.1:61920
+  uniterra: the application recorded at .../desktop-app.json is present (0.2.2-rc.5); using it without packaging
+  uniterra: the application is installed at /Users/tszkinlai/Applications/uniterra.app; using it
+  uniterra: installed /Users/tszkinlai/Applications/uniterra.app; the application can be opened from the Dock, the Finder or Spotlight
+  uniterra: the desktop application was replaced from this delivery
+  uniterra: home is in line with this delivery
+  exit=0
+With the app open it still refuses: `app-running: ... quit it before updating`, exit 1.
+
+### 18.2 D-2 — the launch no longer inherits the Electron marker
+
+Code: `packages/uniterra/src/desktop.js` — `launchEnvironment(source)` strips `ELECTRON_*`, `NODE_OPTIONS`
+and `NODE_PATH`; `openApplication(appPath, environment, spawn)` requires the environment; `runDesktopVerb`
+passes `runtime.environment()` (the environment service is the single owner, as
+`check-runtime-environment.mjs` requires). The first attempt read `process.env` here and the gate refused it
+with two `ambient-environment` violations; that seam was discarded.
+
+Test: `packages/uniterra/src/desktop.test.mjs` (4 tests) — the scrub, a missing environment, the environment
+that reaches the launch child, a refused launch's status/detail.
+
+Real run (app closed, `ELECTRON_RUN_AS_NODE=1` present in this shell):
+  $ env -u DSH_HOME node bin/uniterra desktop
+  uniterra: the application recorded at ... is present (0.2.2-rc.5); using it without packaging
+  uniterra: the application is installed at /Users/tszkinlai/Applications/uniterra.app; using it
+  uniterra: opened /Users/tszkinlai/Applications/uniterra.app
+  exit=0
+  instances after 5s: 1 (pid 20532), TCP connections to 127.0.0.1:61920 (pid 20460).
+
+### 18.3 D-5 — a bundle with an app-side update feed is refused
+
+Code: `packages/uniterra/src/bundle.js` — `hasUpdateFeed(appPath)`; `packages/uniterra/src/publish.js` —
+`judgePackagedBundle` refuses `Contents/Resources/app-update.yml` as `app-update-feed` before the record is
+written (the identity, name, version and executable checks moved into the same function).
+Test: `packages/uniterra/src/publish.test.mjs` (5 tests). The real published bundle has no feed; the refusal
+is unit-tested.
+
+### 18.4 Tests, gates and the flow model after the repair
+
+  $ node --test bin/lib/*.test.mjs packages/uniterra-gateway/src/state.test.mjs packages/uniterra/bootstrap/*.test.mjs packages/uniterra/src/*.test.mjs scripts/install-uniterra.test.mjs
+  tests 57, pass 57, fail 0
+  $ node scripts/check-cli-lifecycle.mjs        -> exit 0
+  $ node scripts/check-runtime-environment.mjs  -> exit 0
+  $ node scripts/check-bench-monopoly.mjs       -> exit 0
+  $ node testing/flows/F6.harness.mjs           -> exit 0, k = 2, PTEST 38, NTEST 13; all decision and gate cells pass
+  (the tail is evidence/F6-after-repair.txt)
+
+Mutation proofs (each was reverted):
+  - removing the launch scrub reddened 2 of 4 desktop tests;
+  - making `refreshed` false reddened 3 of 7 update tests;
+  - removing the feed refusal reddened the feed test.
+
+### 18.5 Final machine state
+
+Gateway pid 20460 at http://127.0.0.1:61920 (CLI-started during `uniterra update`); application pid 20532,
+open and attached to that gateway. The publication record and the installed bundle are unchanged.
