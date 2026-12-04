@@ -1,12 +1,13 @@
 /**
  * The checkout a desktop build reads and writes.
  *
- * The build entry, the vendored tree it installs, and the application it builds
- * all sit in one directory: the repository this bundle was installed from. It is
- * found the way `uniterra-startup-check` finds the bundled manifest — the
- * nearest ancestor of this package, then of the installation anchor, that
- * carries the entry — so a profile whose bundle is a copy rather than a link
- * still resolves the checkout the launcher runs from.
+ * The build entry, the vendored tree it installs, the packaging entry that turns
+ * that tree into an application, and the application it leaves behind all sit in
+ * one directory: the repository this bundle was installed from. It is found the
+ * way `uniterra-startup-check` finds the bundled manifest — the nearest ancestor
+ * of this package, then of the installation anchor, that carries the entry — so a
+ * profile whose bundle is a copy rather than a link still resolves the checkout
+ * the launcher runs from.
  */
 
 import { existsSync } from 'node:fs'
@@ -23,9 +24,9 @@ const BUILD_ENTRY = join('scripts', 'build-vendored-dsh.mjs')
 const VENDORED_TREE = join('vendor', 'dsh-harness')
 
 /**
- * What a completed build leaves behind, in the order the upstream launch entry
+ * What a completed build leaves behind, in the order the upstream launcher
  * checks it: `apps/desktop/scripts/dev.ts` refuses to start Electron without
- * these two files, so a launch cannot be promised without them.
+ * these two files, so a build cannot be called finished without them.
  */
 const LAUNCH_ARTIFACTS = [
   join(VENDORED_TREE, 'apps', 'desktop', 'lib', 'main.js'),
@@ -33,36 +34,66 @@ const LAUNCH_ARTIFACTS = [
 ]
 
 /**
- * The upstream command that starts a desktop which is already built: the
- * vendored root's `start:desktop`, which runs the desktop application's own
- * launcher script with its build step skipped.
+ * The vendored entry that packages the built application, relative to the desktop
+ * package: the packaging command runs `pnpm --filter` and `exec` starts in that
+ * package's directory, not in the workspace root.
  */
-const LAUNCH_SCRIPT = 'start:desktop'
+const PACKAGING_SCRIPT = join('scripts', 'package-target.ts')
+
+/** The target this product packages: an Apple Silicon macOS application, unless the host is Intel. */
+function packagingTargetOf(arch) {
+  return arch === 'x64' ? 'mac-x64' : 'mac-arm64'
+}
 
 /**
- * One checkout's build and launch paths.
+ * Where the unsigned packaging run leaves the application it built.
+ * @param target - the packaging target name.
+ * @returns the path relative to the repository root.
+ */
+function packagingOutputOf(target) {
+  return join(VENDORED_TREE, 'apps', 'desktop', '.desktop-build', 'targets', target, 'unsigned-artifacts', target)
+}
+
+/**
+ * One checkout's build, packaging and application paths.
  * @typedef {{
  *   root: string,
  *   buildEntry: string,
  *   vendoredRoot: string,
  *   artifacts: string[],
- *   launchScript: string,
+ *   packagingScript: string,
+ *   packagingTarget: string,
+ *   packagingOutput: string,
  * }} Repository
  */
 
 /**
  * Describe the checkout rooted at a directory.
  * @param root - the absolute repository root.
- * @returns its absolute build and launch paths.
+ * @param arch - the build host's architecture, which selects the packaging target.
+ * @returns its absolute build and packaging paths.
  */
-function repositoryAt(root) {
+function repositoryAt(root, arch) {
+  const packagingTarget = packagingTargetOf(arch)
   return {
     root,
     buildEntry: join(root, BUILD_ENTRY),
     vendoredRoot: join(root, VENDORED_TREE),
     artifacts: LAUNCH_ARTIFACTS.map(relative => join(root, relative)),
-    launchScript: LAUNCH_SCRIPT,
+    packagingScript: PACKAGING_SCRIPT,
+    packagingTarget,
+    packagingOutput: join(root, packagingOutputOf(packagingTarget)),
   }
+}
+
+/**
+ * The application a packaging run of this checkout produces.
+ * @param repository - the checkout.
+ * @param productName - the published application name.
+ * @returns the `.app` path the packaging output holds.
+ */
+export function packagedAppPath(repository, productName) {
+  return join(repository.packagingOutput, `${productName}.app`)
 }
 
 /**
@@ -75,7 +106,7 @@ export function locateRepository(installAnchor) {
   for (const start of [HERE, dirname(installAnchor)]) {
     let dir = start
     for (;;) {
-      if (existsSync(join(dir, BUILD_ENTRY)) && existsSync(join(dir, VENDORED_TREE, 'package.json'))) return repositoryAt(dir)
+      if (existsSync(join(dir, BUILD_ENTRY)) && existsSync(join(dir, VENDORED_TREE, 'package.json'))) return repositoryAt(dir, process.arch)
       const parent = dirname(dir)
       if (parent === dir) break
       dir = parent

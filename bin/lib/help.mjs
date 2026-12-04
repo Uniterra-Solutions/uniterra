@@ -21,7 +21,7 @@ Usage:
 Lifecycle:
   install       register the command on this machine and prepare the home
   update        bring the home in line with this delivery
-  uninstall     remove the registration (the home stays unless --purge)
+  uninstall     remove the application and the registration (the home stays unless --purge)
   doctor        check the installation, home and gateway
 
 Gateway:
@@ -33,7 +33,7 @@ Gateway:
   logs          print or follow the gateway log
 
 Frontends:
-  desktop       open the desktop shell against the gateway
+  desktop       open the desktop application (installing it on first use)
   tui           enter the terminal interface (the default)
 
 Other:
@@ -112,16 +112,18 @@ Exit codes:
 `,
   desktop: `Usage: uniterra desktop [--start]
 
-Open the desktop shell. When a gateway is running, the window attaches to it and
-closing the window leaves it running. Without one, the desktop starts its own
-backend, as it always did; --start starts a gateway first and always attaches.
+Open the desktop application. The first run packages it from this delivery,
+installs it in ~/Applications and opens it; every later run opens the installed
+copy, so the application also starts from the Dock, the Finder or Spotlight with
+no terminal. The application ensures the backend: it attaches to a running
+gateway or starts one, and quitting the window leaves the gateway running.
 
 Options:
-  --start   start a gateway before opening the window
+  --start   start a gateway before opening the application
 
 Exit codes:
-  0  the window closed cleanly
-  1  the gateway, the build or the application failed
+  0  the application was opened
+  1  the build, the packaging, the installation or the application failed
 `,
   tui: `Usage: uniterra tui [arguments...]
 
@@ -131,36 +133,41 @@ it does not attach to a gateway. Extra arguments reach the launcher.
 Exit codes:
   the TUI's own status
 `,
-  install: `Usage: uniterra install [--bin-dir DIR] [--service]
+  install: `Usage: uniterra install [--bin-dir DIR] [--service] [--app]
 
 Prepare the product home and register the command on this machine: a symlink in
 a PATH directory, bash and zsh completion, and optionally a launch agent that
-starts the gateway at login.
+starts the gateway at login. With --app the desktop application is packaged and
+installed in ~/Applications as well, without opening it.
 
 Options:
   --bin-dir DIR   where to put the command (default: $XDG_BIN_HOME or ~/.local/bin)
   --data-dir DIR  where completions are written (default: $XDG_DATA_HOME or ~/.local/share)
   --service       also write and load the macOS launch agent
+  --app           also publish and install the desktop application
 
 Exit codes:
   0  the command and completions are registered
-  1  the home could not be prepared, or the path is occupied
+  1  the home could not be prepared, the path is occupied, or the application
+     could not be published or installed
 `,
   update: `Usage: uniterra update
 
 Bring the home in line with this delivery: stop the gateway if it is running,
-sync the bundled list, keep user-installed plugins, then start the gateway again
-if it was running. The delivery tree itself is not replaced.
+sync the bundled list, keep user-installed plugins, restart the gateway if it
+was running, and replace the installed desktop application when one was
+published. The delivery tree itself is not replaced.
 
 Exit codes:
-  0  the home is in line and the gateway state is as it was
-  1  the sync failed; the home is left as it was
+  0  the home is in line, the gateway is as it was, and any recorded application
+     was replaced
+  1  the sync failed, or the recorded application could not be replaced
 `,
   uninstall: `Usage: uniterra uninstall [--purge] [--bin-dir DIR]
 
-Remove the registration this installation owns: the launcher symlink, both
-completion files, and the launch agent. The home, sessions and credentials stay
-unless --purge is given.
+Remove what this installation owns: the installed desktop application and its
+registration, the launcher symlink, both completion files, and the launch agent.
+The home, sessions and credentials stay unless --purge is given.
 
 Options:
   --purge         remove the product home as well
@@ -169,7 +176,7 @@ Options:
 
 Exit codes:
   0  removed
-  1  the gateway is running, or the home could not be removed
+  1  the gateway or the application is running, or a path could not be removed
 `,
   doctor: `Usage: uniterra doctor
 

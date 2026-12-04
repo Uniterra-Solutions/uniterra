@@ -2,20 +2,38 @@
  * The CLI behaviour plugin: it routes the first inner argument the launcher
  * handed over.
  *
- * `desktop` starts the desktop verb — build this checkout's desktop when it has
- * not been built, then launch it and end the start with the launch's code.
- * Anything else, a flag included, is not this plugin's business: the plugin
- * reads one argument, requests no exit, and lets the rest of the profile read
- * the same argument snapshot as it stands.
+ * `desktop` publishes this checkout's application when it has not been published,
+ * installs it where macOS launches it from, and opens it; `install-app` stops
+ * before opening, so `uniterra install --app` can finish an installation without a
+ * window. Anything else, a flag included, is not this plugin's business: the
+ * plugin reads one argument, requests no exit, and lets the rest of the profile
+ * read the same argument snapshot as it stands.
  */
 
-import { runDesktopVerb } from './desktop.js'
+import { runDesktopVerb, runInstallAppVerb } from './desktop.js'
 
 /** The plugin's name, used by the loader in diagnostics. */
 export const name = 'uniterra'
 
-/** The one word this plugin acts on. */
+/**
+ * The services the verbs cannot run without.
+ *
+ * Declaring them makes the loader mount this row only once both exist. Reading
+ * them at apply time without this declaration races the profile's other rows:
+ * the launcher mounts plugin rows concurrently, so a row that provides its
+ * service a microtask later was observed as absent and the verb refused a home
+ * whose environment was in fact provisioned. A bundle that fails to import is
+ * the loader's own report (`… did not activate`), and this row is not mounted;
+ * the startup check owns a profile whose declared members did not load. Artwork
+ * a mounted service cannot produce is still refused by name at publication.
+ */
+export const inject = ['uniterraRuntime', 'uniterraAppIcon']
+
+/** The word that opens the desktop application. */
 const VERB = 'desktop'
+
+/** The word that publishes and installs it without opening it. */
+const INSTALL_VERB = 'install-app'
 
 /**
  * End the start with a code: through the launcher's bounded exit request when it
@@ -34,12 +52,12 @@ function endStart(exit, code) {
 /**
  * Route the invocation.
  *
- * The desktop verb is deliberately blocking: it owns the terminal while it
- * builds and while the application runs, so the rows the terminal profile
+ * Both verbs are deliberately blocking: publishing takes minutes, and this
+ * module owns the terminal while it runs, so the rows the terminal profile
  * contributes afterwards start only once this one is done and the launcher has
- * been asked to end the start. The verb is asynchronous because it first awaits
- * the profile's environment service; `apply` is awaited by the launcher's setup,
- * so the block still holds.
+ * been asked to end the start. The verbs are asynchronous because they first
+ * await the profile's environment service; `apply` is awaited by the launcher's
+ * setup, so the block still holds.
  * @param ctx - the plugin context; `cmdlineArgs`, `profileContext`,
  *   `uniterraRuntime`, `uniterraAppIcon` and `appExit` are launcher facts read as
  *   optional services.
@@ -48,18 +66,21 @@ export async function apply(ctx) {
   const cmdline = ctx.get('cmdlineArgs')
   if (cmdline === undefined) return
   const inner = cmdline.get()
-  if (inner[0] !== VERB) return
+  const word = inner[0]
+  if (word !== VERB && word !== INSTALL_VERB) return
   const exit = ctx.get('appExit')
   if (inner.length > 1) {
-    process.stderr.write(`${name}: the ${VERB} verb takes no arguments; ignoring ${JSON.stringify(inner.slice(1))}\n`)
+    process.stderr.write(`${name}: the ${word} verb takes no arguments; ignoring ${JSON.stringify(inner.slice(1))}\n`)
   }
   const profile = ctx.get('profileContext')
   if (profile === undefined) {
-    process.stderr.write(`${name}: the ${VERB} verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or launch. No desktop window was opened.\n`)
+    process.stderr.write(`${name}: the ${word} verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or publish. No application was published.\n`)
     endStart(exit, 1)
     return
   }
   const runtime = ctx.get('uniterraRuntime')
   const icon = ctx.get('uniterraAppIcon')
-  endStart(exit, await runDesktopVerb({ profile, runtime, icon }))
+  endStart(exit, word === INSTALL_VERB
+    ? await runInstallAppVerb({ profile, runtime, icon })
+    : await runDesktopVerb({ profile, runtime, icon }))
 }

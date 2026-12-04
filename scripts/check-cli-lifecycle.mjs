@@ -25,6 +25,10 @@
  *                refused rather than replaced.
  *   home         the default is the product's own home and an explicit
  *                `~/.dsh` is refused.
+ *   brand        the product's name, identifier and home are declared once, the
+ *                packaged shell carries the same literals, the packaging path
+ *                reads every variable the declaration sets, and a packaged shell
+ *                offers no developer tools.
  *
  *   node scripts/check-cli-lifecycle.mjs
  *
@@ -49,6 +53,8 @@ const gatewayProfilePath = join(repoRoot, 'profiles', 'gateway', 'package.json')
 const statePath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'state.js');
 const gatewayIndexPath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'index.js');
 const vendorMainPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'src', 'main.ts');
+const vendorBrandPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'scripts', 'desktop-brand.mjs');
+const brandPath = join(repoRoot, 'packages', 'uniterra', 'src', 'brand.js');
 
 const commands = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
@@ -178,6 +184,31 @@ function checkVendorSeam() {
   if (main === '') return;
   require(main, 'DesktopRemoteHost', vendorMainPath, 'desktop-seam', 'the Electron shell has no external-gateway host');
   require(main, 'UNITERRA_GATEWAY_STATE', vendorMainPath, 'desktop-seam', 'the Electron shell does not read the gateway record');
+  require(main, 'EnsuredGatewayHost', vendorMainPath, 'desktop-seam', 'the Electron shell cannot start the backend a CLI-less launch needs');
+}
+
+function checkBrand() {
+  const brand = read(brandPath);
+  if (brand === '') return;
+  require(brand, "export const PRODUCT_NAME = 'uniterra'", brandPath, 'brand-identity', 'the product name is not declared');
+  require(brand, "export const PRODUCT_IDENTIFIER = 'com.uniterra.desktop'", brandPath, 'brand-identity', 'the application identifier is not declared');
+  require(brand, "export const PRODUCT_HOME_DIRECTORY = '.uniterra'", brandPath, 'brand-identity', 'the product home directory is not declared');
+  const main = read(vendorMainPath, { required: false });
+  if (main !== '') {
+    require(main, "const PRODUCT_NAME = 'uniterra'", vendorMainPath, 'brand-identity', 'the packaged shell names itself something other than the product');
+    require(main, "const PRODUCT_HOME_DIRECTORY = '.uniterra'", vendorMainPath, 'product-home', 'the packaged shell does not default the product home');
+    require(main, 'app.setName(PRODUCT_NAME)', vendorMainPath, 'brand-identity', 'the packaged shell keeps the upstream application name');
+    require(main, 'devTools: !app.isPackaged', vendorMainPath, 'packaged-devtools', 'a packaged shell still offers developer tools');
+  }
+  const packagingBrand = read(vendorBrandPath, { required: false });
+  if (packagingBrand === '') return;
+  const names = [...new Set([...brand.matchAll(/DSH_DESKTOP_BRAND_[A-Z_]+/g)].map((match) => match[0]))];
+  if (names.length === 0) {
+    violations.push({ file: rel(brandPath), line: 0, rule: 'brand-packaging', message: 'the product declares no packaging variable, so its identity never reaches the bundle' });
+  }
+  for (const name of names) {
+    require(packagingBrand, `'${name}'`, vendorBrandPath, 'brand-packaging', `the packaging path does not read ${name}`);
+  }
 }
 
 checkEntry();
@@ -187,6 +218,7 @@ checkGateway();
 checkRegistration();
 checkHome();
 checkVendorSeam();
+checkBrand();
 
 if (violations.length > 0) {
   for (const violation of violations) {
@@ -196,5 +228,5 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log(`${label} read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle and the Electron seam`);
-console.log(`${label} ok — one CLI entry, ${String(commands.length)} commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam`);
+console.log(`${label} read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle, the product brand and the Electron seam`);
+console.log(`${label} ok — one CLI entry, ${String(commands.length)} commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam, one brand`);

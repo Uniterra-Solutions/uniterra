@@ -34,6 +34,11 @@ import {
 import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
+import { updateProduct } from './lib/update.mjs';
+import { appRecordPath, readAppRecord, removeAppRecord } from '../packages/uniterra/src/app-record.js';
+import {
+  installedAppPath, installedAppState, removeApplication, removeLegacyApplications, runningApplication,
+} from '../packages/uniterra/src/install-app.js';
 
 const entry = fileURLToPath(import.meta.url);
 const root = installationRootOf(entry);
@@ -120,6 +125,7 @@ function commandInstall(args) {
   const binDir = optionValue(args, 'bin-dir');
   const dataDir = optionValue(args, 'data-dir');
   const service = hasFlag(args, 'service');
+  const withApplication = hasFlag(args, 'app');
   const conflict = registrationConflict(root, binDir === undefined ? {} : { binDir });
   if (conflict !== undefined) throw new CliError('registration-conflict', conflict);
   const prepared = prepareHome(root, home);
@@ -137,8 +143,14 @@ function commandInstall(args) {
   if (which('uniterra') === undefined) {
     process.stderr.write(`uniterra: ${binDir ?? binDirOf()} is not on PATH; add it to use the command from a new shell\n`);
   }
-  process.stdout.write('uniterra: next, run `uniterra start` or `uniterra tui`\n');
-  return 0;
+  if (!withApplication) {
+    process.stdout.write('uniterra: next, run `uniterra start` or `uniterra tui`\n');
+    return 0;
+  }
+  // The application is the desktop profile's to publish and install: the CLI
+  // owns neither a build nor an icon, and `install-app` is the verb that does.
+  process.stdout.write('uniterra: publishing the desktop application (the first run takes a few minutes)\n');
+  return statusOf(runLauncher(['--profile', 'uniterra', 'install-app']));
 }
 
 /** `uniterra start` and `uniterra gateway` */
@@ -296,34 +308,26 @@ function commandPlugin(args) {
 /** `uniterra update` */
 async function commandUpdate(args) {
   if (wantsHelp('update', args)) return 0;
-  const before = await readGateway(home);
-  if (before.kind === 'unverified') {
-    throw new CliError('gateway-unverified', before.detail);
-  }
-  let wasRunning = false;
-  let address;
-  if (before.kind === 'running') {
-    wasRunning = true;
-    address = new URL(before.state.origin);
-    await stopGateway({ home });
-  }
-  const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('update-failed', `the home at ${home} could not be synced (installer exit ${String(prepared)})`);
-  if (wasRunning && address !== undefined) {
-    await startGateway({
-      root, home, version,
-      host: address.hostname,
-      port: Number(address.port || (address.protocol === 'https:' ? 443 : 80)),
-    });
-    process.stdout.write(`uniterra: gateway restarted at ${address.origin}\n`);
-  }
-  process.stdout.write('uniterra: home is in line with this delivery\n');
+  await updateProduct({
+    home, root, version,
+    runningApplication, installedAppPath,
+    readGateway, prepareHome, stopGateway, startGateway,
+    readAppRecord, appRecordPath,
+    refreshApplication: () => statusOf(runLauncher(['--profile', 'uniterra', 'install-app'])),
+    stdout: line => process.stdout.write(`${line}\n`),
+  });
   return 0;
 }
 
 /** `uniterra uninstall` */
 async function commandUninstall(args) {
   if (wantsHelp('uninstall', args)) return 0;
+  const destination = installedAppPath();
+  if (runningApplication(destination)) {
+    throw new CliError('app-running', 'the desktop application is running; quit it before uninstalling', {
+      hint: 'quit the application from its menu, then run `uniterra uninstall` again',
+    });
+  }
   const current = await readGateway(home);
   if (current.kind === 'unverified') {
     throw new CliError('gateway-unverified', current.detail);
@@ -336,6 +340,12 @@ async function commandUninstall(args) {
   const removed = unregister({ root, binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
   if (removed.length === 0) process.stdout.write('uniterra: nothing was registered for this installation\n');
   else for (const path of removed) process.stdout.write(`uniterra: removed ${path}\n`);
+  // The installed application is this installation's own artefact; a bundle
+  // another product owns is never removed, and the refusal names it.
+  const removal = removeApplication({ destination });
+  if (!removal.ok) throw new CliError(removal.reason, removal.detail);
+  for (const note of removeLegacyApplications()) process.stdout.write(`uniterra: ${note.detail}\n`);
+  removeAppRecord(appRecordPath(home));
   if (hasFlag(args, 'purge')) {
     const target = resolve(home);
     if (target === resolve('/') || target === resolve(homedir())) {
@@ -402,6 +412,22 @@ async function commandDoctor(args) {
   check('bash completion', registration.bash, registration.bash ? 'installed' : 'not installed', false);
   check('zsh completion', registration.zsh, registration.zsh ? 'installed' : 'not installed', false);
   check('launch agent', registration.service, registration.service ? 'registered' : 'not registered', false);
+  const appRecord = readAppRecord(appRecordPath(home));
+  const appDestination = installedAppPath();
+  const appState = installedAppState({
+    record: appRecord.kind === 'ok' ? appRecord.record : undefined,
+    recordPath: appRecordPath(home),
+    destination: appDestination,
+  });
+  check('desktop app', appState.installed,
+    appState.installed && appRecord.kind === 'ok'
+      ? `${appDestination} (uniterra ${version}, application bundle ${appRecord.record.version})`
+      : appState.detail,
+    false);
+  check('desktop record', appRecord.kind === 'ok',
+    appRecord.kind === 'ok' ? appRecord.record.appPath
+      : appRecord.kind === 'absent' ? 'no published application recorded' : appRecord.detail,
+    false);
   const status = await gatewayStatus(home);
   check('gateway', status.state !== 'unreadable', status.state === 'running' ? `running at ${status.origin}` : status.state, false);
   check('docker', which('docker') !== undefined, which('docker') ?? 'not installed (not required for the product)', false);
