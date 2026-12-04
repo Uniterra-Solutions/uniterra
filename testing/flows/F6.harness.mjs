@@ -64,6 +64,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(here, '..', '..');
 const generatedRoot = join(repositoryRoot, 'testing', 'generated');
 
+/** The delivery's version, which the packaged line names before the bundle's (`D-3`). */
+const productVersion = JSON.parse(readFileSync(join(repositoryRoot, 'packages', 'uniterra', 'package.json'), 'utf8')).version;
+
 /** The strength of the covering array; the longest conjunction in this model is a pair. */
 export const k = 2;
 
@@ -1612,8 +1615,12 @@ export function judgeDecision(decision, boot, sample) {
       const packagedAt = stdoutIndex(boot, packagedPrefix);
       if (packagedAt === -1) {
         problems.push('the verb never said it packaged the application: no ' + JSON.stringify(packagedPrefix + '…') + ' line on stdout');
-      } else if (!boot.stdout[packagedAt].includes(' ' + expectedVersion(sample) + ' at ' + sample.application.appPath)) {
-        problems.push('the packaged line does not name the bundle\'s version and path: ' + JSON.stringify(boot.stdout[packagedAt]));
+      } else if (
+        !boot.stdout[packagedAt].includes(
+          ' ' + productVersion + ' at ' + sample.application.appPath + ' (application bundle ' + expectedVersion(sample) + ')',
+        )
+      ) {
+        problems.push('the packaged line does not name the product version, the path and the bundle\'s version: ' + JSON.stringify(boot.stdout[packagedAt]));
       }
       const packagingAt = stdoutIndex(boot, packagingLine);
       const installingAt = stdoutIndex(boot, installingLine);
