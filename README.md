@@ -5,7 +5,9 @@ pnpm workspace root for the Uniterra product.
 The product runs a dsh agent backend as a **gateway**: one headless process,
 started and stopped from the terminal, that serves the Web GUI and the agent API
 on loopback. The desktop application and the terminal interface are frontends;
-the desktop attaches to the gateway instead of starting a backend of its own.
+the desktop attaches to a running gateway, or starts one itself when a launch
+(Spotlight, the Dock) carries no gateway record, and the gateway outlives the
+window.
 The CLI (`bin/uniterra`) owns the whole lifecycle — install, update, start, stop,
 status, logs, desktop, TUI — and registers itself on the machine.
 
@@ -57,7 +59,8 @@ npx @uniterra-solutions/uniterra
 
 uniterra start               # start the gateway; prints the URL
 uniterra tui                 # or enter the terminal interface
-uniterra desktop             # open the desktop; it attaches to the running gateway
+uniterra install --app       # publish and install ~/Applications/uniterra.app
+uniterra desktop             # open the desktop; the first run publishes and installs it
 ```
 
 `npx` runs the published package's one command: it downloads this version's
@@ -72,10 +75,12 @@ command.
 
 `--from DIR` builds a checkout on this machine instead of downloading, and
 `--no-build` accepts a checkout whose vendored backend is already built; those
-are the two flags a contributor uses. The first `desktop` still needs Xcode
-Command Line Tools (`git` and `cc`): the desktop application is built from the
-same checkout, and the product names a missing tool rather than installing a
-compiler for you.
+are the two flags a contributor uses. The first `desktop` (or `install --app`)
+still needs Xcode Command Line Tools (`git` and `cc`): the application is built
+and packaged from the same checkout, and the product names a missing tool rather
+than installing a compiler for you. Every later run only opens the installed
+copy, so the application starts from the Dock, the Finder or Spotlight with no
+terminal and no checkout.
 
 ## From a checkout
 
@@ -86,14 +91,16 @@ pnpm run build:vendored-dsh  # install (frozen lockfile) + build the vendored ds
 
 ./bin/uniterra install       # register the command and prepare ~/.uniterra
 ./bin/uniterra start         # start the gateway; prints the URL
-./bin/uniterra desktop       # open the desktop; it attaches to a running gateway
+./bin/uniterra install --app # publish and install ~/Applications/uniterra.app
+./bin/uniterra desktop       # open it; attaches to a running gateway or starts one
 ./bin/uniterra tui           # or enter the terminal interface
 ./bin/uniterra --help        # every command, without touching the home
 ```
 
 `./bin/uniterra` without a command still enters the TUI. `desktop` attaches to a
-running gateway; with none, it starts its own backend as before, and
-`desktop --start` starts a gateway first. `status` exits `0` when
+running gateway and passes its record to the application; with none, the
+application starts its own backend when it opens, and `desktop --start` starts a
+gateway first. `status` exits `0` when
 the gateway is running and `3` when it is stopped, so a script can branch on it.
 `stop`, `restart`, `logs`, `update`, `uninstall` and `doctor` complete the
 lifecycle; `uniterra help <command>` prints one command's usage and exit codes.
