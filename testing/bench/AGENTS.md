@@ -17,12 +17,17 @@ by convention, not by manifest: it carries no `package.json`, `pnpm-workspace.ya
 exports (`scripts/check-bench-monopoly.mjs:71`), and forbids a harness to import any other
 bench-internal module than `lib/bundled-manifest.mjs` (`scripts/check-bench-monopoly.mjs:25`,
 `scripts/check-bench-monopoly.mjs:573`) — which is why `testing/flows/F1.harness.mjs:37` through
-`F7.harness.mjs` reach the instrument only here. `lib/` holds the twelve modules the pipeline runs
+`F7.harness.mjs` reach the instrument only here. `lib/` holds the fourteen modules the pipeline runs
 through (`sample.mjs` for the description, `machine.mjs`/`placement.mjs`/`profile-manifest.mjs`/
-`bundled-manifest.mjs`/`answers.mjs` for the machine, `checkout.mjs` for the checkout, `boot.mjs`/
-`fault.mjs`/`scratch.mjs` for the start, `observe.mjs`/`dialog.mjs` for the read-back), `samples/`
-holds the seventeen committed descriptions the README's sample table names, and `README.md` is the
-long-form contract, including the fifteen fault codes this file cites by site.
+`bundled-manifest.mjs`/`answers.mjs` for the machine, `checkout.mjs` for the checkout,
+`desktop-app.mjs` for the published/installed application and its two stand-in commands,
+`environment.mjs` for a pre-existing environment record, `boot.mjs`/`fault.mjs`/`scratch.mjs` for
+the start, `observe.mjs`/`dialog.mjs` for the read-back), `samples/` holds the committed
+descriptions the README's sample table names, and `README.md` is the long-form contract, including
+the fifteen fault codes this file cites by site. The sample grammar grew the `application`, `icon`
+and `environment` fields with the packaged-application change (2026-12-04), and the boot can stage
+the repository's vendored launcher inside the machine (`launcher: 'vendored'`), so a machine's own
+checkout is the one `locateRepository` finds.
 
 ## Entry points
 
@@ -362,10 +367,20 @@ and `samples/` holds data files consumed through `run.mjs`.
 
 - generated: `9bd074d5b6281d66df23e4f9a46309372e469af3` @ `2026-12-02`
 - by: `pdd-study` round `1`
+- re-check: at the packaged-application change (2026-12-04, uncommitted at writing) the sample
+  grammar gained `application`, `icon` and `environment`, `desktop-app.mjs` and `environment.mjs`
+  joined `lib/`, and `boot.mjs` gained `stageVendoredLauncher`. The branch table's `path:line`
+  citations below were **not** re-mapped for that change; re-resolve them against the file before
+  trusting a line number. The scope paragraph above is the current module inventory.
 - re-check: at the archive of the three plans (2026-12-02, committed in `9bd074d5`): the `PRD` citation repointed to `docs/history/decisions.md` (`D003`); the two new environment fixtures use only grammar the inventory already covers, so no row moved, and every site re-resolved.
 - re-check: at the launcher-ownership change (2026-12-03) `B02` was re-read: the shell launch still puts the shim
   first on `PATH` and now also names it as `UNITERRA_DSH`, because `bin/lib/paths.mjs` prefers the tree's own
   vendored CLI (`testing/bench/lib/boot.mjs:286`). The boot.mjs citations in this file were re-mapped for the
   seven lines that edit added.
+- re-check: at the staged-delivery change (2026-12-04, uncommitted at writing) the sample grammar gained
+  `delivery` (`repository` | `staged`), `boot.mjs` gained `stageDeliveryCli` and a `shellEntry` option, and
+  `index.mjs` stages the delivery before the first boot. The scope paragraph above names the current module
+  inventory; the branch table's `path:line` citations were not re-mapped for this change either, so re-resolve
+  them against the file before trusting a line number.
 <!-- study:end -->
 

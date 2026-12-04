@@ -26,12 +26,12 @@ one direction:
   bundled members and versions; the profile files are generated, so change the
   manifest and rerun the generator, never the profile.
 - **Plugins** — the six bundles under `packages/` are our plugins:
-  `@uniterra-solutions/uniterra` (the desktop verb), `uniterra-gateway` (the
+  `@uniterra-solutions/uniterra` (the desktop and install-app verbs), `uniterra-gateway` (the
   headless backend's record), `uniterra-plugin-manager`,
   `uniterra-startup-check`, `uniterra-runtime` (the product's own Node runtime and
   package manager, provisioned into the home and served to every bundle that
-  starts a child process), and `uniterra-app-icon` (the product's mark, staged
-  into the desktop application immediately before the desktop verb launches it).
+  starts a child process), and `uniterra-app-icon` (the product's mark as the
+  artwork a packaging run brands the application with).
   They sit on the same layer as the third-party bundled ones, with no privileged
   channel. The two skill sets are bundled members fetched from their public
   repositories at first start, like the other third-party members.
@@ -88,14 +88,14 @@ were studied separately.
 
 ## Study coverage
 
-391 study files, 6,261 branch rows. The group totals below point at
+391 study files, 6,264 branch rows. The group totals below point at
 `docs/study-index.md`, which names every member file with its scope; the full
 table is kept out of this file because 391 linked rows exceed the workspace
 instruction budget, and a truncated index is worse than a linked one.
 
 | group | members studied | branches |
 | --- | ---: | ---: |
-| `apps` | 8 | 248 |
+| `apps` | 8 | 251 |
 | `packages/acp` | 1 | 54 |
 | `packages/api` | 13 | 450 |
 | `packages/attachment` | 2 | 67 |
@@ -177,14 +177,14 @@ editing that member; the vendor study is a different map with a different pin an
 
 | File | What it maps | Entry points it owns | Branches |
 | --- | --- | --- | ---: |
-| `bin/AGENTS.md` | The CLI: help, install/update, the gateway lifecycle, and the two frontends | the entry; `dispatch`; the lifecycle commands | 20 |
-| `packages/uniterra/AGENTS.md` | The package's two faces: the `desktop` verb (rebuild-or-launch through the environment service, staging the app icon, the build record it trusts) and the remote entry `npx` runs to deliver a version | the bundle row; `runDesktopVerb`; `judgeBuildState`; `adoptDeliveryBuild`; the `bin`; `main(argv)` | 45 |
-| `packages/uniterra-app-icon/AGENTS.md` | The product's mark, and the staging of it into the desktop application before the launch | the bundle row; the `uniterraAppIcon` service; `stage`; `iconFileNameOf`; `templateAppOf`; `carriesIcon`; the render script | 20 |
+| `bin/AGENTS.md` | The CLI: help, install/update, the gateway lifecycle, and the two frontends | the entry; `dispatch`; the lifecycle commands | 24 |
+| `packages/uniterra/AGENTS.md` | The package's two faces: the `desktop`/`install-app` verbs (publish, install and open the packaged application through the environment service, the two records they trust) and the remote entry `npx` runs to deliver a version | the bundle row; `runDesktopVerb`; `runInstallAppVerb`; `publishedAppState`/`publishApplication`; `judgeAppState`; `installedAppState`/`installApplication`; `judgeBuildState`; `adoptDeliveryBuild`; the `bin`; `main(argv)` | 58 |
+| `packages/uniterra-app-icon/AGENTS.md` | The product's mark as the artwork a packaging run brands the application with | the bundle row; the `uniterraAppIcon` service; `packagingAssets`; the render script | 4 |
 | `packages/uniterra-gateway/AGENTS.md` | The headless backend's record: the launch fact, the owner-only state, the health route, and disposal | the bundle row; `apply`; the health route; `writeState` | 13 |
 | `packages/uniterra-plugin-manager/AGENTS.md` | The surface that carries the two plugin classes apart | the two HTTP routes; the `uniterraPlugins` service; the bundle mount | 35 |
 | `packages/uniterra-startup-check/AGENTS.md` | The judgement that lets a start happen or refuses it by name | the start; `runStartupCheck`; `judgePlugin`; `evaluateRange` | 74 |
 | `packages/uniterra-runtime/AGENTS.md` | The environment: the record, the lock, the provisioning, and the variables every child gets | the bundle row; `apply`; `ensure`; `assertConfigured`; `provision`; `environment` | 52 |
-| `scripts/AGENTS.md` | The executables: generator, installer, vendored build, and the gates | one invocation per executable | 64 |
+| `scripts/AGENTS.md` | The executables: generator, installer, vendored build, and the gates | one invocation per executable | 67 |
 | `testing/bench/AGENTS.md` | The instrument every flow model samples through | `takeSample`; the `run.mjs` CLI | 47 |
 | `testing/flows/AGENTS.md` | How a run becomes a verdict: pass, fail, untested, or a bench fault | the seven harnesses | 44 |
 
@@ -244,8 +244,8 @@ names (`git show <commit>:<path>`). The requirement text of the three most recen
   needed no row change: the F5 harness's `why` text named the new gate, and no cited line moved.
 - re-check: at the archive of the gateway-split plan (2026-12-03) the plan citations in `AGENTS.md`, `README.md`
   and the gateway bundle's header were repointed into `docs/history/eras/13-the-backend-is-a-gateway.md`; two
-  pre-existing unqualified citations in `packages/uniterra-plugin-manager/AGENTS.md` (`README.md:147`,
-  `profile.js:5`) were made member-relative.
+  pre-existing unqualified citations in `packages/uniterra-plugin-manager/AGENTS.md` (a `README.md` line and
+  a `profile.js` line) were made member-relative.
 - re-check: at the remote-entry change (2026-12-03, uncommitted at writing) `packages/uniterra` gained `bin/` and
   `bootstrap/`, and its file gained the entry's Scope paragraph and `B27`–`B44` (44 rows now). `bin/AGENTS.md`
   updated `B05` (the installer's explicit launcher), `B16` (`--purge` removes the delivery trees) and `B17`
@@ -253,9 +253,33 @@ names (`git show <commit>:<path>`). The requirement text of the three most recen
   an id. Every citation in those three files to the changed sources was re-mapped mechanically from
   `git diff -U0`'s hunks (113 references), and the plugin-manager file's last unqualified `README.md:` citation
   was made member-relative while re-resolving.
-- verified: every `path:line` in the ten branch files opens (0 unresolved; this round recounted 1,181 references
-  with the same matcher), and every row id appears as a node in a mermaid block and as an edge end. The ten files
-  hold 413 rows; the triggers of `scripts/AGENTS.md`'s 64 rows were re-checked verbatim against the lines they
+- re-check: at the packaged-application change (2026-12-04, uncommitted at writing, 0.24.0) `bin/AGENTS.md`
+  gained `B29`–`B31` (24 rows now) for `install --app`, the two `app-running` refusals and the application
+  removal, and `packages/uniterra/AGENTS.md` gained `B46`–`B60` (57 rows then) for the publication record, the
+  packaging run, the verified bundle and the installed copy, while `B15`, `B25` and `B26` retired with the
+  launch-era behaviour. Every `path:line` in both files was re-opened; the gateway and history sites that
+  named the wrong line were corrected, and the three rewritten mermaid blocks were rendered with
+  `npx @mermaid-js/mermaid-cli@11.4.2`.
+- re-check: at the packaged-application change (2026-12-04, uncommitted at writing) the vendored studies moved with
+  the vendor tree: `vendor/dsh-harness/apps/desktop/AGENTS.md` +1 row (`B27`, the CLI-less gateway owner) and
+  `vendor/dsh-harness/apps/desktop/scripts/AGENTS.md` +2 (`B16`/`B17`, the brand defaults and the unreadable brand
+  icon); every `main.ts:` and `package-target.ts:` citation was re-mapped from the change's hunks.
+- re-check: at the verification repair (2026-12-04, uncommitted at writing) the update steps moved from
+  `bin/uniterra` into `bin/lib/update.mjs`, a fifth module (`B15` and `B30` re-sited); `packages/uniterra`
+  gained `B61` for the app-side update feed and re-opened `judgePackagedBundle`; the bench sample grammar
+  gained the application, the environment and the delivery; and the ledger moved to 31 fenced exceptions
+  and 19 digests, which `scripts/AGENTS.md`'s `B42` and Verify paragraph now name. `docs/study-index.md`
+  moved `apps/desktop` to 27 branches and `apps/desktop/scripts` to 17.
+- re-check: at the owner-usability change (2026-12-05) the vendored desktop study rewrote `B27` (the
+  refusal is named and fast), took the prepared-home rule, the product version and the brand substitution
+  into its scope, and moved every `main.ts`/`gateway-ensure.ts` citation; `bin/AGENTS.md`'s `doctor` row
+  names both versions; `packages/uniterra/AGENTS.md` moved the `brand.js` sites to `:61`–`:74`; the
+  vendored scripts study added the seventh brand variable and `B16`/`B17` name it. The bullets three
+  files had appended after `<!-- study:end -->` are inside their block again.
+- verified: every `path:line` in the ten branch files opens (0 unresolved; this round recounted 1,225 references
+  in the ten product files and 176 in the two vendored ones), and every row id appears as a node in a mermaid
+  block and as an edge end. The ten files
+  hold 418 rows; the triggers of `scripts/AGENTS.md`'s 67 rows were re-checked verbatim against the lines they
   cite (`0` unresolved). The seven mermaid blocks in `scripts/AGENTS.md`, the three in `bin/AGENTS.md` and the
   four in `packages/uniterra/AGENTS.md` were rendered with `npx @mermaid-js/mermaid-cli@11.4.2` before this note
   was written (the `bin` file's dispatch graph was expanded so every row is its own node, and the package file's
