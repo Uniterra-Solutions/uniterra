@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-05
+
+### Changed
+
+- **The delivery is declared stable.** `1.0.0` carries the `0.24.0` changes unchanged and marks the first
+  stable release. From here the CLI's command surface, the profile format and the product home layout are the
+  product's stable contract — a breaking change to any of them takes a new major version. The bundled shell
+  stays the pinned `dsh-v0.2.2-rc.5`.
+
 ## [0.24.0] — 2026-12-04
 
 ### Added
