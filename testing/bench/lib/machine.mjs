@@ -57,14 +57,16 @@ function tail(text) {
  * Make a home usable through the app's own install path.
  * @param home - the absolute Harness home.
  * @param steps - the sample's step log to append to.
+ * @param userHome - the scratch `HOME` the installer runs under, so nothing it
+ *   resolves from `~` reaches the real user's home.
  * @throws {import('./fault.mjs').BenchFault} when the installer cannot make the home usable:
  *   that is the bench failing to prepare a machine, not the application failing.
  */
-export function installHome(home, steps) {
+export function installHome(home, steps, userHome) {
   const result = spawnSync(process.execPath, [installerPath, '--home', home], {
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
-    env: { ...process.env, DSH_HOME: home },
+    env: { ...process.env, DSH_HOME: home, ...(userHome === undefined ? {} : { HOME: userHome }) },
   });
   const detail = {
     command: process.execPath + ' ' + installerPath + ' --home ' + home,
@@ -152,17 +154,18 @@ export function placeState({ home, profile, state, phase }, steps) {
  * @param options.home - the absolute Harness home.
  * @param options.profile - the profile name.
  * @param options.advance - the normalised advance (`{ set, install }`).
+ * @param options.userHome - the scratch `HOME` the install phase runs under.
  * @param steps - the sample's step log to append to.
  * @returns {{ phase: string, members: object[], selected: string[] } | null} the second
  *   state when the advance names one, else `null`.
  */
-export function advanceMachine({ home, profile, advance }, steps) {
+export function advanceMachine({ home, profile, advance, userHome }, steps) {
   let placed = null;
   if (advance.set !== null) {
     placed = placeState({ home, profile, state: advance.set, phase: 'B' }, steps);
   }
   if (advance.install) {
-    installHome(home, steps);
+    installHome(home, steps, userHome);
   }
   return placed;
 }

@@ -76,7 +76,7 @@ const recordSchemaVersion = 1;
 const standInVendoredName = 'bench-stand-in-vendored-tree';
 
 /** The text a placed artifact holds; nothing reads it, its presence is the fact. */
-const artifactContents = 'left by a desktop build the bench placed\n';
+export const artifactContents = 'left by a desktop build the bench placed\n';
 
 /**
  * The text of the stand-in build entry.
@@ -99,6 +99,8 @@ function buildEntrySource({ artifacts, build }) {
     "import { mkdirSync, writeFileSync } from 'node:fs';",
     "import { dirname } from 'node:path';",
     "process.stdout.write('uniterra-desktop-build: the stand-in build entry ran in ' + process.cwd() + '\\n');",
+    "process.stdout.write('uniterra-desktop-build: node ' + process.version + ' at ' + process.execPath + '\\n');",
+    "process.stdout.write('uniterra-desktop-build: env electron=' + String(process.env.ELECTRON_RUN_AS_NODE ?? '') + ' store=' + String(process.env.npm_config_store_dir ?? '') + '\\n');",
   ];
   if (build.produces === 'artifacts') {
     lines.push('for (const file of ' + JSON.stringify(artifacts) + ') {');

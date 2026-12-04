@@ -107,15 +107,17 @@ const restWord = 'extra';
 const verbPrefix = 'uniterra:';
 
 /**
- * The verb's closing sentence on every refusal and on launching.
+ * The sentence every refusal that ends before an open carries.
  *
- * It is asserted on the `desktop` rows and it is the same sentence on both
- * halves of the checkout dimension: the verb says it whether it refuses for a
- * missing checkout or for a failed build (F5.md §4.2/§4.3). The exit code and
- * the "no checkout" sentence are *not* asserted here: they are the readings of
- * the checkout dimension, which this model holds constant and V06/F6 owns.
+ * The verb publishes, installs and opens; a refusal that stops at a missing
+ * checkout or a failed build says that no application was published. It is
+ * asserted on the `desktop` rows because it is the observable that the word
+ * reached the verb and that the verb refused instead of opening anything. The
+ * exit code and the "no checkout" sentence are *not* asserted here: they are the
+ * readings of the checkout dimension, which this model holds constant and
+ * V06/F6 owns.
  */
-const noWindowMarker = 'No desktop window was opened';
+const noApplicationMarker = 'No application was published';
 
 /**
  * The lines that say the `desktop` verb ran on this boot.
@@ -127,7 +129,7 @@ const noWindowMarker = 'No desktop window was opened';
  */
 function verbLines(boot) {
   return [...boot.stdout, ...boot.stderr].filter(
-    line => line.startsWith(verbPrefix) || line.includes('launching the desktop application') || line.includes(noWindowMarker),
+    line => line.startsWith(verbPrefix) || line.includes(noApplicationMarker),
   );
 }
 
@@ -153,7 +155,7 @@ export const terms = Object.freeze([
   },
   {
     id: 'no-desktop-start',
-    claim: '同一個 boot 的輸出沒有任何 desktop 動詞的行（沒有 `uniterra:` 前綴、沒有 `launching the desktop application`、沒有 `No desktop window was opened`）。',
+    claim: '同一個 boot 的輸出沒有任何 desktop 動詞的行（沒有 `uniterra:` 前綴、沒有 `No application was published`）。',
     surface: 'data',
     clause: 'PRD §4 F5 必須永不發生「終端入口不得啟動桌面應用」；REQ-F-F5-1 的後半（資料面）',
     checks: ['no-desktop-verb'],
@@ -171,7 +173,7 @@ export const terms = Object.freeze([
   {
     id: 'desktop-word-reaches-the-verb',
     claim:
-      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束，最後一行是動詞的 `uniterra:` 診斷與「沒有開任何桌面視窗」。exit code 與「沒有 checkout」那一句是 checkout 維度的讀數，不由本模型判（`F5.md` §4.2／§4.3；已建置的機器由 `V06`／F6 承擔）。',
+      '第一個內層詞是 `desktop` 時，該詞到達終端 profile 的 CLI 動詞：boot 不進入 started，以動詞自己的拒絕結束，最後一行是動詞的 `uniterra:` 診斷與「沒有發布任何應用程式」。exit code 與「沒有 checkout」那一句是 checkout 維度的讀數，不由本模型判（`F5.md` §4.2／§4.3；已建置的機器由 `V06`／F6 承擔）。',
     surface: 'data',
     clause: 'PRD §4 F5 必須永不發生「`uniterra` 與 `uniterra desktop` 的行為互相混淆」的判別面；§3「使用者執行 uniterra desktop」列（建置與啟動的結果屬 F6）',
     checks: ['desktop-verb'],
@@ -198,7 +200,7 @@ export const terms = Object.freeze([
   {
     id: 'shell-desktop-hands-the-word',
     claim:
-      '`uniterra desktop`（殼層收到 `desktop` 作第一個詞）把同一個 `uniterra` profile 交出（該 profile 的啟動校驗寫下記錄），並把 `desktop` 當作第一個內層詞：boot 不進入 started，以桌面動詞自己的拒絕結束，診斷帶 `uniterra:` 與「沒有開任何桌面視窗」。',
+      '`uniterra desktop`（殼層收到 `desktop` 作第一個詞）把同一個 `uniterra` profile 交出（該 profile 的啟動校驗寫下記錄），並把 `desktop` 當作第一個內層詞：boot 不進入 started，以桌面動詞自己的拒絕結束，診斷帶 `uniterra:` 與「沒有發布任何應用程式」。',
     surface: 'data',
     clause: 'REQ-F-F5-2 第二句「`uniterra desktop` 以同一個 profile 啟動並把 `desktop` 當作第一個內層詞」；§4 F5 必須永不發生的判別面',
     checks: ['shell-desktop-verb'],
@@ -496,6 +498,12 @@ export function sampleOf(id) {
       invocation.launch + ') and the word (' + invocation.word + ').',
     profile: terminalProfile,
     launch: invocation.launch,
+    // A shell sample runs a copy of the terminal entry inside the machine: the
+    // repository's own entry would relink the machine's bundles to this checkout
+    // (the installer's takeover rule), and the verb would find a checkout where
+    // the machine was meant to have none. The copy is the same delivery, with no
+    // `vendor/` and no build entry above it.
+    ...(invocation.launch === 'shell' ? { delivery: 'staged' } : {}),
     args: [...invocation.args],
   };
 }
@@ -525,7 +533,7 @@ function desktopVerbRefusal(boot, problems) {
   require_(problems, boot.outcome === 'failed', 'the desktop word reached ' + JSON.stringify(boot.outcome) + ' instead of the verb\'s refusal');
   require_(problems, boot.terminatedBy === 'itself', 'the boot was ended by ' + String(boot.terminatedBy) + ', so the verb did not end the start itself');
   require_(problems, message.includes(verbPrefix), 'the last diagnostic does not come from the desktop verb (' + JSON.stringify(verbPrefix) + '): ' + JSON.stringify(message));
-  require_(problems, message.includes(noWindowMarker), 'the refusal does not state that no window was opened ' + JSON.stringify(noWindowMarker) + ': ' + JSON.stringify(message));
+  require_(problems, message.includes(noApplicationMarker), 'the refusal does not state that no application was published ' + JSON.stringify(noApplicationMarker) + ': ' + JSON.stringify(message));
 }
 
 /**

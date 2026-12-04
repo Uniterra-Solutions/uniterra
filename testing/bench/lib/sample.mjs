@@ -19,7 +19,21 @@
  *                carries and how that entry ends, the launch artifacts already on
  *                the machine, and a build record placed before the first boot.
  *                This is the machine the `desktop` verb needs to reach its build,
- *                and it is orthogonal to `set` because a checkout is not a plugin.
+ *                and it is orthogonal to `set` because a checkout is not a plugin;
+ *   application  an optional desktop application the machine carries: what has
+ *                been published (record and bundle), what is installed under the
+ *                boot's `HOME`, what the packaging stand-in does, what the
+ *                stand-in `open` does, and which development bundle sits in the
+ *                applications directory. It is placed after the home exists and
+ *                is orthogonal to `set` because an application is not a plugin;
+ *   icon         an optional stand-in for the app-icon service: the placed bundle
+ *                still imports, and the artwork it answers is not on disk, so a
+ *                publication that reads it must refuse by name. It is orthogonal
+ *                to `set` because it changes a service's answer, not the set;
+ *   environment  an optional environment the machine already carries: a record
+ *                whose pieces are missing (`environment-broken`), so a consumer
+ *                that awaits `ready` is refused. Without it the boot provisions
+ *                the environment like every other machine.
  *
  * An empty `set` is the declared bundled set exactly: every member present at
  * the version the manifest pins, every member selected, no user plugins. A
@@ -35,6 +49,8 @@
  */
 
 import { ownPackageDir } from './bundled-manifest.mjs';
+import { describeApplication, describeIcon } from './desktop-app.mjs';
+import { describeEnvironment } from './environment.mjs';
 import { fault } from './fault.mjs';
 
 /** The fields a set description may carry; anything else is a typo the bench must not swallow. */
@@ -418,7 +434,7 @@ function describeCheckout(value) {
  * @returns {{ id: string, note: string | null, profile: string, launch: 'profile' | 'shell', set: object,
  *   advance: null | { install: boolean, set: object | null },
  *   userAction: null | { bundle: string, do: string },
- *   checkout: null | object }} the machine states to place.
+ *   checkout: null | object, delivery: 'repository' | 'staged' }} the machine states to place.
  * @throws {import('./fault.mjs').BenchFault} when the description is not one this contract can express.
  */
 export function normalizeSample(sample, manifest) {
@@ -426,8 +442,8 @@ export function normalizeSample(sample, manifest) {
     throw fault('sample-unreadable', 'a sample must be an object');
   }
   for (const field of Object.keys(sample)) {
-    if (!['id', 'note', 'profile', 'args', 'launch', 'set', 'advance', 'userAction', 'checkout'].includes(field)) {
-      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, launch, set, advance, userAction, checkout');
+    if (!['id', 'note', 'profile', 'args', 'launch', 'set', 'advance', 'userAction', 'checkout', 'application', 'environment', 'icon', 'delivery'].includes(field)) {
+      throw fault('sample-unreadable', 'the sample carries ' + JSON.stringify(field) + '; accepted: id, note, profile, args, launch, set, advance, userAction, checkout, application, environment, icon, delivery');
     }
   }
   if (sample.args !== undefined && (!Array.isArray(sample.args) || !sample.args.every(arg => typeof arg === 'string'))) {
@@ -452,6 +468,13 @@ export function normalizeSample(sample, manifest) {
       'sample-unreadable',
       'launch "shell" boots the terminal entry (bin/uniterra), which hands over to the uniterra profile; profile ' + JSON.stringify(profile) + ' cannot be started that way',
     );
+  }
+  const delivery = sample.delivery ?? 'repository';
+  if (!['repository', 'staged'].includes(delivery)) {
+    throw fault('sample-unreadable', 'delivery must be "repository" or "staged", got ' + JSON.stringify(sample.delivery));
+  }
+  if (delivery === 'staged' && launch !== 'shell') {
+    throw fault('sample-unreadable', 'delivery "staged" stages the terminal entry (bin/uniterra), so it requires launch "shell"');
   }
   const set = describeSet(sample.set, manifest, profile, 'set');
   let advance = null;
@@ -498,6 +521,7 @@ export function normalizeSample(sample, manifest) {
     }
     userAction = { bundle: action.bundle, do: action.do };
   }
+  const checkout = describeCheckout(sample.checkout);
   return {
     id: sample.id,
     note: typeof sample.note === 'string' ? sample.note : null,
@@ -507,6 +531,10 @@ export function normalizeSample(sample, manifest) {
     set,
     advance,
     userAction,
-    checkout: describeCheckout(sample.checkout),
+    checkout,
+    delivery,
+    application: describeApplication(sample.application, checkout),
+    environment: describeEnvironment(sample.environment),
+    icon: describeIcon(sample.icon),
   };
 }

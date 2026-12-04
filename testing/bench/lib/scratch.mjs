@@ -2,10 +2,12 @@
  * The disposable machine one sample is taken on.
  *
  * A sample gets its own directory under the operating system's temporary
- * directory, holding a Harness home (`<root>/home`) and nothing else. Nothing is
- * written into the repository, and no real home is read or touched: the launcher
- * is always told where the home is, and the directory is removed when the sample
- * is done with it.
+ * directory, holding a Harness home (`<root>/home`) and a user home
+ * (`<root>/user-home`) the boot is told to use as `HOME`. Nothing is written
+ * into the repository, and no real home is read or touched: the launcher is told
+ * where its home is, the boot's `HOME` is the scratch user home (so the desktop
+ * application the verb installs lands there), and the directory is removed when
+ * the sample is done with it.
  *
  * The removal is guarded: a path that is not a bench scratch directory directly
  * under the temporary directory is never deleted, even if it arrived here by a
@@ -24,18 +26,21 @@ const scratchPrefix = 'uniterra-bench-';
 /**
  * Create one disposable machine.
  * @param sampleId - the sample's id, carried only for diagnostics.
- * @returns {{ root: string, home: string, sampleId: string, discard: (options?: { keep?: boolean }) => boolean }}
- *   the machine's directory, its Harness home, and the one way to remove it
- *   (`discard` returns whether the directory was removed).
+ * @returns {{ root: string, home: string, userHome: string, sampleId: string, discard: (options?: { keep?: boolean }) => boolean }}
+ *   the machine's directory, its Harness home, the boot's user home, and the one
+ *   way to remove it (`discard` returns whether the directory was removed).
  */
 export function createScratch(sampleId) {
   const root = join(tmpdir(), scratchPrefix + String(process.pid) + '-' + randomUUID().slice(0, 8));
   const home = join(root, 'home');
+  const userHome = join(root, 'user-home');
   mkdirSync(home, { recursive: true });
+  mkdirSync(userHome, { recursive: true });
   return {
     sampleId,
     root,
     home,
+    userHome,
     discard({ keep = false } = {}) {
       if (keep) return false;
       const temporaryRoot = tmpdir() + sep;

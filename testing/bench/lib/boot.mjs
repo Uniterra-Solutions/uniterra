@@ -29,8 +29,8 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join, sep } from 'node:path';
 import { repoRoot } from './bundled-manifest.mjs';
 import { fault } from './fault.mjs';
 
@@ -105,6 +105,68 @@ function renderOverlay(observerPath, markerPath) {
     '        marker: ' + JSON.stringify(markerPath),
     '',
   ].join('\n');
+}
+
+/**
+ * Stage a copy of the repository's vendored launcher inside one scratch machine.
+ *
+ * The launcher's installation anchor is derived from its own `package.json`
+ * (`INSTALL_ANCHOR` in `apps/cli/src/profile-boot.ts`), and the product's
+ * `locateRepository` searches above it. Running the launcher from the repository
+ * would make every machine's search find this repository as a checkout, so a
+ * machine that carries no checkout would build the real one, and a profile whose
+ * own bundle is linked from the tree would resolve the tree rather than the
+ * machine. The copy puts the anchor in the scratch directory: the machine's own
+ * checkout is the only one above it, and the startup check resolves the profile's
+ * copies rather than a global install.
+ * @param root - the machine's scratch root.
+ * @returns the staged launcher's absolute entry path.
+ * @throws {import('./fault.mjs').BenchFault} when the vendored launcher is not built.
+ */
+export function stageVendoredLauncher(root) {
+  const source = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'cli');
+  const entry = join(source, 'lib', 'bin.js');
+  if (!existsSync(entry)) {
+    throw fault('launcher-unavailable', 'the repository\'s vendored launcher is not built, so the machine cannot be booted from a copy outside the checkout: ' + entry);
+  }
+  const directory = join(root, 'launcher');
+  mkdirSync(directory, { recursive: true });
+  cpSync(join(source, 'lib'), join(directory, 'lib'), { recursive: true });
+  cpSync(join(source, 'package.json'), join(directory, 'package.json'));
+  symlinkSync(join(source, 'node_modules'), join(directory, 'node_modules'), 'dir');
+  chmodSync(join(directory, 'lib', 'bin.js'), 0o755);
+  return join(directory, 'lib', 'bin.js');
+}
+
+/**
+ * Stage a copy of the product's delivery inside one scratch machine.
+ *
+ * The terminal entry derives its installation root from its own path
+ * (`bin/uniterra` → the directory above `bin/`), and that root is what its
+ * installer links profiles to and what the desktop verb's `locateRepository`
+ * searches above. Running the entry from the repository therefore relinks every
+ * machine's own bundles to this checkout, and the verb finds a checkout where
+ * the machine was meant to have none. This copy puts the entry's root in the
+ * scratch directory: the installer links the machine's own bundles to the copy,
+ * and no checkout exists above it. Only the delivery is copied — no
+ * `vendor/dsh-harness` and no `scripts/build-vendored-dsh.mjs` — because that is
+ * exactly the difference between a delivery and a checkout.
+ * @param root - the machine's scratch root.
+ * @returns the staged delivery's root and its terminal entry.
+ * @throws {import('./fault.mjs').BenchFault} when the repository's entry is absent.
+ */
+export function stageDeliveryCli(root) {
+  const delivery = join(root, 'delivery');
+  const entry = join(repoRoot, 'bin', 'uniterra');
+  if (!existsSync(entry)) {
+    throw fault('launcher-unavailable', 'the repository carries no terminal entry, so the machine cannot be booted from a delivery copy: ' + entry);
+  }
+  const skipNodeModules = (source) => !source.split(sep).includes('node_modules');
+  for (const relative of ['bin', 'scripts/install-uniterra.mjs', 'scripts/build-bundled.mjs', 'manifests', 'profiles', 'packages', 'package.json']) {
+    cpSync(join(repoRoot, relative), join(delivery, relative), { recursive: true, filter: skipNodeModules });
+  }
+  chmodSync(join(delivery, 'bin', 'uniterra'), 0o755);
+  return { root: delivery, entry: join(delivery, 'bin', 'uniterra') };
 }
 
 /**
@@ -227,12 +289,22 @@ function composeWithoutMounting({ launcher, home, profile, patchPath, deadline }
  *   compose pre-flight and the observation window are both bounded by it.
  * @param options.launch - `profile` (the launcher with a profile flag, the
  *   default) or `shell` (run the terminal entry, `bin/uniterra`).
+ * @param options.shellEntry - the terminal entry a `shell` boot runs; the
+ *   repository's by default, or a copy staged inside the machine so its
+ *   installation root carries no checkout.
  * @param options.args - the inner arguments the launcher hands to the booted application.
+ * @param options.userHome - the scratch directory the boot uses as `HOME`; the
+ *   desktop application the verb installs lands there, never in the real home.
+ * @param options.toolsDirectory - a directory first on the boot's `PATH` holding
+ *   the bench's stand-in `open`, so the verb never launches a real application.
  * @param options.limits - the bench's timing constants.
  * @returns {Promise<object>} the boot result.
  * @throws {import('./fault.mjs').BenchFault} when the bench cannot observe the boot.
  */
-export async function bootProfile({ launcher, home, profile, scratchRoot, phase, windowMs, limits, deadline = Date.now() + windowMs, launch = 'profile', args = [] }) {
+export async function bootProfile({
+  launcher, home, profile, scratchRoot, phase, windowMs, limits, deadline = Date.now() + windowMs,
+  launch = 'profile', args = [], userHome, toolsDirectory, shellEntry = shellEntryPath,
+}) {
   const observerPath = join(scratchRoot, 'readiness-observer.mjs');
   const overlayPath = join(scratchRoot, 'boot-' + phase + '.patch.yml');
   const markerPath = join(scratchRoot, 'boot-' + phase + '.ready');
@@ -273,12 +345,20 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
       { phase, windowMs, remainingMs: deadline - startedAt },
     );
   }
+  const pathEntries = [toolsDirectory, shimDirectory, process.env.PATH]
+    .filter(entry => typeof entry === 'string' && entry !== '');
   const env = {
     ...process.env,
     DSH_HOME: home,
     DSH_TELEMETRY_DISABLED: '1',
+    // The product installs the application under the user's home, so the boot
+    // is given a scratch one: the real `~/Applications` is never read or
+    // written by a sample.
+    ...(userHome === undefined ? {} : { HOME: userHome }),
+    // The stand-in `open` is first, so the verb's own `spawnSync('open', …)`
+    // (resolved through PATH) reaches the bench, not LaunchServices.
+    PATH: pathEntries.join(delimiter),
     ...(shimDirectory === undefined ? {} : {
-      PATH: [shimDirectory, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(delimiter),
       // The shell resolves its launcher itself, and it prefers the delivery's
       // own vendored CLI to a name on PATH. Naming the shim explicitly keeps
       // this sample's launcher the bench's: the shim is the launcher seam, not
@@ -287,7 +367,7 @@ export async function bootProfile({ launcher, home, profile, scratchRoot, phase,
     }),
   };
   const child = launch === 'shell'
-    ? spawn(shellEntryPath, args, { cwd: scratchRoot, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    ? spawn(shellEntry, args, { cwd: dirname(shellEntry) === join(repoRoot, 'bin') ? scratchRoot : dirname(dirname(shellEntry)), env, stdio: ['pipe', 'pipe', 'pipe'] })
     : spawn(launcher, ['--profile', profile, '--patch', overlayPath, ...args], { cwd: scratchRoot, env, stdio: ['pipe', 'pipe', 'pipe'] });
 
   let stdout = '';

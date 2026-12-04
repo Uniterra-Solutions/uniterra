@@ -1,0 +1,32 @@
+{
+  "id": "f6-installs-a-publication",
+  "note": "F6: a published machine with no installed copy. The publication record and bundle are there; the applications directory is empty. Boot A must skip packaging, install the publication and open it; boot B must find the installed copy and only open it.",
+  "profile": "uniterra",
+  "args": [
+    "desktop"
+  ],
+  "checkout": {
+    "artifacts": "present",
+    "build": {
+      "outcome": "ok",
+      "produces": "artifacts"
+    },
+    "record": {
+      "of": "this-checkout"
+    }
+  },
+  "application": {
+    "published": "present",
+    "installed": "absent",
+    "packaging": {
+      "outcome": "ok",
+      "bundle": "product"
+    },
+    "open": {
+      "outcome": "ok"
+    }
+  },
+  "advance": {
+    "set": {}
+  }
+}

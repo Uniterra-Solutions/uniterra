@@ -47,14 +47,30 @@ A **single flat description** of one machine, never one of two fixed variants:
   },
   "advance": { "install": true, "set": { "user": [] } },
   "userAction": { "bundle": "acme-notes", "do": "keep" },
-  "checkout": { "artifacts": "absent", "build": { "outcome": "ok", "produces": "artifacts" } }
+  "checkout": { "artifacts": "absent", "build": { "outcome": "ok", "produces": "artifacts" } },
+  "application": {
+    "published": "absent",
+    "installed": "absent",
+    "packaging": { "outcome": "ok", "bundle": "product" },
+    "open": { "outcome": "ok" },
+    "legacy": "absent"
+  },
+  "icon": { "assets": "unreadable" },
+  "environment": { "record": "broken" },
+  "delivery": "staged"
 }
 ```
 
 ### `launch` — how the application is started
 
 `profile` (the default) spawns the launcher itself: `dsh --profile <profile>
---patch <the bench's readiness overlay> <args>`. `shell` spawns the terminal
+--patch <the bench's readiness overlay> <args>`. A caller may pass
+`launcher: 'vendored'` (the F6 harness does): the bench copies the repository's
+built vendored launcher into the machine (`stageVendoredLauncher`), so its
+installation anchor is the scratch directory rather than this repository. That is
+what lets a machine that carries a checkout resolve **its own** checkout, and a
+machine that carries none find no checkout at all; running the launcher from the
+repository would make every `locateRepository` search find this repository. `shell` spawns the terminal
 entry, `bin/uniterra <args>`, with `DSH_HOME` pointing at the scratch home — the
 same route a user takes, so the entry's own handover is what runs. The shell runs
 the installer before it hands over, so its boot gets the same window as any other
@@ -65,6 +81,18 @@ same way in both modes: for `shell`, the bench puts one `dsh` shim on the boot's
 call unchanged. A sample that asks for `shell` with a profile other than
 `uniterra` is a sample fault: the entry boots one profile. Nothing defaults to
 `shell`; `profile` is what every existing sample uses.
+
+### `delivery` — which terminal entry a shell sample runs
+
+`repository` (the default) runs this checkout's `bin/uniterra`. Its installation
+root is the checkout, so the installer's takeover rule relinks the machine's own
+bundles there and the desktop verb finds a checkout where the machine may have
+been meant to have none. `staged` copies the delivery (`bin/`, the six bundles,
+`scripts/install-uniterra.mjs`, `scripts/build-bundled.mjs`, `manifests/`,
+`profiles/`, `package.json`) into the machine and runs that entry: its
+installation root is the scratch directory, it carries no `vendor/` and no build
+entry, so the installer links the machine's bundles to the copy and the verb
+finds no checkout. Only a `shell` sample may ask for it.
 
 ### `set` — the machine before the first boot
 
@@ -103,12 +131,12 @@ The order is `set` first, then `install`, then the boot (phase `B`).
 
 The inner arguments the launcher hands to the booted application. The launcher's
 own flags stay the launcher's (`--profile`, `--patch`, the config dumps); anything
-else reaches the tree, which is how `uniterra desktop` arrives as `["desktop"]`.
-A benched machine carries no checkout unless the sample places one (`checkout`
-below), so the desktop verb refuses there before building anything — see
-`samples/desktop-verb-without-checkout.json` for the refusal, and
-`samples/desktop-verb-builds-and-launches.json` for the same verb on a machine
-that carries one.
+else reaches the tree, which is how `uniterra desktop` arrives as `["desktop"]`
+and `install-app` as `["install-app"]`. A benched machine carries no checkout
+unless the sample places one (`checkout` below), so the desktop verb refuses
+there before publishing anything — see `samples/desktop-verb-without-checkout.json`.
+A machine with a checkout and an `application` below reaches build, packaging,
+install and open (`samples/desktop-app-publishes.json`).
 
 ### `checkout` — the checkout the machine carries
 
@@ -133,26 +161,77 @@ three things the verb's own branches read:
 }
 ```
 
-The build entry and the desktop application it would launch are stand-ins the bench
-writes into the scratch machine; the vendored tree is not built and the repository
-is not touched. What runs is the product's own `desktop` verb, on the machine
-those stand-ins make, so every branch it selects from — the record's four
-"not built" answers, a zero exit, a non-zero exit, a signal, a zero exit that
-leaves no application — is a cell this contract can place. None of that is
-implied by a default: a missing `build`, `outcome`, `produces` or `artifacts` is
-a sample fault.
+The build entry is a stand-in the bench writes into the scratch machine; the
+vendored tree is not built and the repository is not touched. What runs is the
+product's own `desktop` verb, on the machine those stand-ins make, so the
+build-record answers and the build's endings are cells this contract can place.
+None of that is implied by a default: a missing `build`, `outcome`, `produces` or
+`artifacts` is a sample fault. The build entry reports the node it runs on and its
+environment (interpreter and the scrubbed `ELECTRON_RUN_AS_NODE`), so an
+environment claim can be read from the child itself.
 
 `checkout` is a machine fact, not a plugin, so it sits beside `set` and not inside
 it; it also survives an `advance` (the checkout is the machine's, not the state's).
 Only the `desktop` verb reads it, and the manifest declares that verb for the
 `uniterra` profile.
 
-Once the build is judged present — recorded, or just built and recorded — the verb
-launches the vendored tree's `start:desktop` with `pnpm` from the machine's `PATH`
-(its own choice when the launcher supplies no package manager), and that script is
-the stand-in above. A machine without `pnpm` therefore still reaches the launch
-line and ends with the verb's own "could not start" sentence; the boot's `stdout`
-and `stderr` are what say which happened, never a guess here.
+Once the build is judged present — recorded, or just built and recorded — the
+verb packages the application with the environment's package manager
+(`pnpm --filter @deepseek-ai/dsh-desktop exec tsx scripts/package-target.ts`), and
+the next section places the stand-in that command runs.
+
+### `application` — the desktop application the machine carries
+
+Optional. The publication record under `$DSH_HOME/uniterra/desktop-app.json`, the
+published bundle under the checkout's `.desktop-build`, the installed copy under
+the boot's scratch `HOME`, and the two commands the verb reaches for are placed
+after the home exists. The field names each part:
+
+| Field | What it places |
+| --- | --- |
+| `published` | `absent` (no record, no bundle), `present` (a record naming this checkout and the placed shell's SHA-256, with the product bundle), `unreadable` (a torn record), `foreign-product` (the record says another product), `foreign-repository` (the record says another checkout), `shell-changed` (the record's digest is not the placed `apps/desktop/lib/main.js`), `app-path-differs` (the record names another app path), `app-gone` (the record is valid, the bundle is not on disk) |
+| `installed` | `absent`, `current` (the installed copy's `installedFrom` is this record's `publishedAt`), `another-publication` (`installedFrom` is an earlier stamp), `foreign` (the copy's Info.plist says `com.example.other`), `unreadable-info` (the copy has no Info.plist) |
+| `packaging` | the stand-in command at `apps/desktop/node_modules/.bin/tsx`, which `pnpm --filter … exec` resolves: `{ "outcome": "ok", "bundle": "product" \| "foreign-identity" \| "no-executable" \| "no-plist" }` or `{ "outcome": "exit", "status": 1..255 }`. The `ok` variants write the bundle the product verifies; `exit` makes the packaging run end non-zero |
+| `open` | the stand-in `open` first on the boot's `PATH`: `{ "outcome": "ok" }` or `{ "outcome": "exit", "status": 1..255 }`. It records its arguments in `<scratch>/open.log`; the verb captures its output, so a line on stdout would not be observable |
+| `legacy` | `absent`, `legacy` (a `Harness Dev.app` with a `com.deepseek.harness.dev.` identifier, which an install removes), or `foreign` (the same name with another identifier, which an install must leave alone) |
+
+```json
+"application": {
+  "published": "present",
+  "installed": "current",
+  "packaging": { "outcome": "ok", "bundle": "product" },
+  "open": { "outcome": "ok" }
+}
+```
+
+A sample that names a published record needs a checkout whose `artifacts` are
+`present`: the record's `shellDigest` is taken from the placed
+`apps/desktop/lib/main.js`, and the bench refuses a machine that asks for a
+publication of a shell it did not place. A sample that names an installed copy
+needs a published record (the verb judges the copy against the record). The
+defaults are `published: absent`, `installed: absent`, a packaging stand-in that
+writes the product bundle, an `open` that succeeds, and no legacy bundle; the F6
+harness names each one explicitly.
+
+### `icon` — a stand-in app-icon service
+
+Optional. The app-icon bundle is placed from the tree as usual, and its
+`src/index.js` is replaced by a stand-in whose `assets()` returns two paths that
+do not exist (`{ "assets": "unreadable" }`). The bundle still imports and provides
+the service, so the CLI row mounts; a publication that reads the artwork must
+refuse by name (`app-icon-unavailable: the app-icon service names no readable …`),
+not package an unbranded application. Removing the bundle's entry instead would
+leave the CLI row unmounted (both services are required), which is a different
+observation.
+
+### `environment` — an environment the machine already claims to have
+
+Optional. `{ "record": "broken" }` writes `<home>/runtime/record.json` naming the
+pinned Node and pnpm and creates the runtime directories, but no piece runs. The
+runtime service is provided, so the CLI row mounts; `await runtime.ready` rejects
+with `environment-broken`, and the desktop verb refuses with its own
+`environment-not-configured: … is not ready (…)` sentence. Without the field the
+boot provisions the environment on its first run, which is every other sample.
 
 ### `userAction` — what the user does after the last boot
 
@@ -202,6 +281,9 @@ bench fault, not a sample.
 | `sets` | what the machine held after each placement: per member `placedFrom`, `version`, `present`, `composed`, `removedFiles`, `declares`; plus the selected list |
 | `boots` | one entry per boot (below) |
 | `checkout` | the checkout the machine carries: its `root`, `buildEntry`, `vendoredRoot`, the `build` it was placed with, the artifacts it placed (`{ placed, files }`) and the `record` it placed (`{ of, file }`, or `null`) — or `null` when the sample placed none |
+| `application` | the desktop application state the bench placed: `published`, `installed`, `packaging`, `open`, `legacy`, the record path, the published/installed/legacy paths, the app version and the two publication stamps (see `application` above) |
+| `icon` | the stand-in app-icon service the bench placed: `{ assets, file, macIcon, smallIcon }`, or `null` |
+| `environment` | the environment record the bench placed: `{ record, recordPath, node, pnpm }`, or `null` |
 | `action` | the user action performed: `{ bundle, do, writes, answer, via? }`, or `null`. `writes` is the **plugin-state** writes that actually changed (a package path, `dependencies.<name>`, `dsh.profile.bundles`), so `keep` writes none and a remove with nothing on the machine writes none; `answer` is what the action did to the manager's answer file (`null` for a completed `remove`, `nothing-to-remove` when there was nothing to take off); `via` is `manager` or `bench` for `remove`, naming which code performed it |
 
 One boot:
@@ -220,6 +302,7 @@ One boot:
 | `failure` | `null` when started or exited; for `failed`, `{ message, lines }` — the application's own last diagnostic, with the launcher's `skipping profile bundle` notices left in `stderr` |
 | `manager` | the inventory the plugin manager reads (below) |
 | `desktopBuild` | what the machine's checkout left behind after this boot (below), or `null` when the sample placed none |
+| `desktopApp` | the application record, the published bundle, the installed copy, the development bundle and the stand-in `open`'s calls after this boot (below) |
 | `dialog` | the announcement (below) |
 
 ### `installed` — the profile as the boot left it
@@ -230,7 +313,7 @@ One boot:
   "source": "profiles/uniterra/package.json · dsh.profile.bundles, dependencies and uniterra.ownVersions, read after boot A",
   "bundles": ["@deepseek-ai/dsh-base", "uniterra-startup-check", "…"],
   "dependencies": { "dshmarket": "1.85.1", "…": "…" },
-  "ownVersions": { "@uniterra-solutions/uniterra": "0.23.4", "…": "…" }
+  "ownVersions": { "@uniterra-solutions/uniterra": "0.24.0", "…": "…" }
 }
 ```
 
@@ -282,6 +365,41 @@ reported in the checkout's own (real) path; a record naming another checkout is
 `"object"` with that other path, not a different kind — the judgement is the
 model's, the read is the bench's. `desktopBuild` is `null` on a machine the
 sample gave no checkout.
+
+### `desktopApp` — the application the boot left behind
+
+```json
+{
+  "record": { "file": "<home>/uniterra/desktop-app.json", "kind": "object",
+              "schemaVersion": 1, "productName": "uniterra",
+              "identifier": "com.uniterra.desktop", "version": "0.0.0-bench",
+              "shellDigest": "<sha256 of apps/desktop/lib/main.js>",
+              "repository": "/…/uniterra-bench-…",
+              "appPath": "/…/…/uniterra.app",
+              "publishedAt": "2026-12-04T00:00:00.000Z",
+              "installedPath": "<user-home>/Applications/uniterra.app",
+              "installedFrom": "2026-12-04T00:00:00.000Z" },
+  "published": { "path": "…/uniterra.app", "present": true,
+                 "info": { "identifier": "com.uniterra.desktop", "name": "uniterra",
+                           "displayName": "uniterra", "version": "0.0.0-bench",
+                           "executable": "uniterra" }, "executablePresent": true },
+  "installed": { "path": "<user-home>/Applications/uniterra.app", "present": true, "info": { "…": "…" }, "executablePresent": true },
+  "legacy": { "path": "<user-home>/Applications/Harness Dev.app", "present": false, "info": null, "executablePresent": false },
+  "open": { "log": "<scratch>/open.log", "calls": ["<user-home>/Applications/uniterra.app"] },
+  "paths": { "appPath": "…", "installedPath": "…", "legacyPath": "…", "recordPath": "…",
+             "version": "0.0.0-bench", "publishedAt": "…", "earlierAt": "…",
+             "packagingTarget": "mac-arm64", "desktopPackage": "…/apps/desktop" }
+}
+```
+
+Read after each boot, because a boot is what publishes, installs and opens: the
+application record as it is on disk (`kind: "object"` with each field as found,
+`"absent"`, or `"unreadable"` with its `why`), the published and installed
+bundles' own `Info.plist` fields, the development bundle, and the stand-in
+`open`'s calls. The published bundle lives under the checkout; the installed copy
+and the development bundle live under the boot's scratch `HOME`, never the real
+one. The `open` log is an append-only file the stand-in writes; the verb captures
+the command's output, so this is the only observable of its invocation.
 
 ### `manager` — the two classes and the disabled marking
 
@@ -421,13 +539,20 @@ it asks for the installation member to be absent, which no machine can satisfy.
 | `conflicting-user-plugin-kept.json` | a conflicting user plugin disabled and named on boot A, an update, then the user keeps it: the answer is recorded in the manager's own file, and boots B and C still find it disabled, name nothing new, and boot C reads the disablement back as answered |
 | `conflicting-user-plugin-removed.json` | the same conflict, then the user removes it: the boot after it has no such plugin and no disablement |
 | `update-replaces-the-set.json` | the same scratch machine before and after an update's install phase: the old set refuses the start, the new set starts and keeps the user plugin |
-| `desktop-verb-without-checkout.json` | the `desktop` inner argument on a machine with no checkout: the verb refuses before building, no window, and the boot fails with its message |
-| `desktop-verb-already-built.json` | a checkout with a completed-build record of its own and both artifacts on disk: the verb launches without running the build entry (已建置 → 直接啟動) |
-| `desktop-verb-builds-and-launches.json` | the same checkout with no record and no artifacts, whose build entry exits 0 and leaves the two artifacts: the verb builds, records the build, and launches (REQ-F-F6-1's normal path) |
-| `desktop-verb-build-fails.json` | the build entry exits non-zero: no window, non-zero exit, no record, and the next run builds again (REQ-F-F6-2 建置失敗) |
-| `desktop-verb-build-interrupted.json` | the build entry is killed by `SIGKILL` after leaving the two artifacts: a half-written build is still not a build, so no window, no record, and the next run builds again (建置中斷) |
-| `desktop-verb-build-leaves-no-artifact.json` | the build entry exits 0 and produces nothing: the verb refuses and names the missing application, so a zero exit is not a finished build |
-| `desktop-verb-foreign-record.json` | a completed-build record naming another checkout, with the artifacts present: the verb judges the build missing and builds again |
-| `desktop-verb-unreadable-record.json` | a build record that exists but cannot be read (a torn write): the verb never trusts it, names it unusable, and builds again |
+| `desktop-app-publishes.json` | the normal first run: a checkout with no build, whose build entry leaves the artifacts, a packaging stand-in that writes the product bundle, no installed copy — the verb builds, packages, records, installs and opens; the second boot uses the record and the copy |
+| `desktop-app-published.json` | a published, installed machine: the record's digest matches the placed shell, the installed copy is current — the verb skips build, packaging and install and opens |
+| `desktop-app-installs.json` | a published machine with no installed copy: the verb installs the publication and opens it; the second boot only opens |
+| `desktop-app-foreign.json` | another product's bundle at the applications path: the verb refuses `foreign-application`, replaces nothing and opens nothing |
+| `desktop-app-unreadable-artwork.json` | the app-icon service answers two paths that do not exist: the verb refuses `app-icon-unavailable` before the packaging run |
+| `desktop-app-no-service.json` | the runtime bundle did not load: the CLI row never applies, the tree mounts, and no `uniterra:` line or record is produced |
+| `desktop-app-broken-environment.json` | a valid environment record whose pieces do not run: the service's `ready` rejects and the verb refuses `environment-not-configured: … is not ready (…)` |
+| `desktop-verb-without-checkout.json` | the `desktop` inner argument on a machine with no checkout: the verb refuses before publishing, and the boot fails with its message |
+| `desktop-verb-already-built.json` | a checkout with a completed-build record of its own and both artifacts on disk, and no publication: the new verb packages, installs and opens (the build is skipped) |
+| `desktop-verb-builds-and-launches.json` | the same checkout with no record and no artifacts: the new verb builds, packages, installs and opens |
+| `desktop-verb-build-fails.json` | the build entry exits non-zero: no publication, no install, no open; the next run builds again |
+| `desktop-verb-build-interrupted.json` | the build entry is killed by `SIGKILL` after leaving the two artifacts: a half-written build is still not a build, so no publication |
+| `desktop-verb-build-leaves-no-artifact.json` | the build entry exits 0 and produces nothing: the verb refuses and names the missing application |
+| `desktop-verb-foreign-record.json` | a completed-build record naming another checkout, with the artifacts present: the verb builds again and then packages |
+| `desktop-verb-unreadable-record.json` | a build record that exists but cannot be read (a torn write): the verb never trusts it and builds again |
 | `desktop-verb-recorded-build-gone.json` | a completed-build record naming this checkout while the artifacts are gone: the record alone is not a build, so the verb builds again |
 | `bench-fault-impossible-machine.json` | a description no machine can satisfy: a bench fault, with no result printed |
