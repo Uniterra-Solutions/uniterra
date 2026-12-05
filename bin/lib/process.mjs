@@ -36,6 +36,51 @@ export function isAlive(pid) {
 }
 
 /**
+ * The pids that run from one installed application bundle.
+ *
+ * The search is by executable path, so a development launch from a checkout is
+ * not this application; the pattern is escaped because the path is a regex.
+ * @param {string} destination - the installed `.app` path.
+ * @returns {number[]} the live pids, empty when the application is not running.
+ */
+export function applicationProcessIds(destination) {
+  const pattern = `${join(destination, 'Contents', 'MacOS')}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const outcome = spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' });
+  if (outcome.status !== 0) return [];
+  return outcome.stdout
+    .split('\n')
+    .map(line => Number(line.trim()))
+    .filter(pid => Number.isSafeInteger(pid) && pid > 0);
+}
+
+/**
+ * Close one installed application, gracefully first.
+ *
+ * An update relinks the profiles under the application, so an application of
+ * the older delivery must not stay open across it. SIGTERM lets Electron quit;
+ * a process that outlives the grace period is terminated.
+ * @param {string} destination - the installed `.app` path.
+ * @param {{graceMs?: number, killMs?: number}} [options] - the deadlines.
+ * @returns {Promise<boolean>} whether any process was closed.
+ */
+export async function quitApplication(destination, { graceMs = 5000, killMs = 3000 } = {}) {
+  const pids = applicationProcessIds(destination);
+  if (pids.length === 0) return false;
+  for (const pid of pids) {
+    try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
+  }
+  const deadline = Date.now() + graceMs;
+  while (Date.now() < deadline && applicationProcessIds(destination).length > 0) await sleep(100);
+  const survivors = applicationProcessIds(destination);
+  for (const pid of survivors) {
+    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+  }
+  const killDeadline = Date.now() + killMs;
+  while (Date.now() < killDeadline && applicationProcessIds(destination).length > 0) await sleep(100);
+  return true;
+}
+
+/**
  * The command line a pid carries, when the platform exposes it.
  * @param {number} pid - the process id.
  * @returns {string | undefined} the command line joined with spaces, or undefined when unreadable.

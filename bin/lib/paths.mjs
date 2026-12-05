@@ -159,6 +159,27 @@ export function statePathOf(home) {
 }
 
 /**
+ * The delivery a home was last installed from, as `<home>/source.json` records it.
+ *
+ * The remote entry writes this record when it registers a tree; a checkout
+ * install writes none. The version and the tree are both part of the identity:
+ * a same-version install from another tree still moves the home.
+ * @param {string} home - the product home.
+ * @returns {{version?: string, source?: string}} the recorded version and tree.
+ */
+export function deliveryOf(home) {
+  try {
+    const record = JSON.parse(readFileSync(join(home, 'source.json'), 'utf8'));
+    return {
+      version: typeof record?.version === 'string' && record.version !== '' ? record.version : undefined,
+      source: typeof record?.source === 'string' && record.source !== '' ? record.source : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * The gateway log's path.
  * @param {string} home - the product home.
  * @returns {string} the log path.

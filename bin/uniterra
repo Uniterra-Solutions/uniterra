@@ -24,10 +24,11 @@ import { fileURLToPath } from 'node:url';
 import { CliError } from './lib/errors.mjs';
 import { COMMANDS, commandHelp, suggestCommands, topLevelHelp } from './lib/help.mjs';
 import {
-  childEnvironment, homeOf, installationRootOf, launcherOf, logPathOf,
+  childEnvironment, deliveryOf, homeOf, installationRootOf, launcherOf, logPathOf,
   productVersionOf, runtimeNodeOf, sourceRootOf, statePathOf,
 } from './lib/paths.mjs';
-import { isAlive, readTail, runInherit, which } from './lib/process.mjs';
+import { isAlive, quitApplication, readTail, runInherit, which } from './lib/process.mjs';
+import { closeOldProcesses } from './lib/install.mjs';
 import {
   prepareHome, readGateway, restartGateway, startGateway, stopGateway, gatewayStatus,
 } from './lib/gateway.mjs';
@@ -119,8 +120,32 @@ function statusOf(status) {
   return status === 0 ? 0 : status;
 }
 
+/**
+ * Close the gateway and application an older delivery left running.
+ *
+ * The install relinks the profiles under them; a gateway of another delivery
+ * then serves client bundles the new application's page does not match, which
+ * fails its boot. A same-version repair closes nothing.
+ */
+async function closeOldProcessesForDelivery() {
+  const installed = readAppRecord(appRecordPath(home));
+  return closeOldProcesses({
+    home,
+    root,
+    version,
+    recorded: deliveryOf(home),
+    appRepository: installed.kind === 'ok' ? installed.record.repository : undefined,
+    readGateway,
+    stopGateway,
+    runningApplication,
+    installedAppPath,
+    quitApplication,
+    stdout: line => process.stdout.write(`${line}\n`),
+  });
+}
+
 /** `uniterra install` */
-function commandInstall(args) {
+async function commandInstall(args) {
   if (wantsHelp('install', args)) return 0;
   const binDir = optionValue(args, 'bin-dir');
   const dataDir = optionValue(args, 'data-dir');
@@ -128,6 +153,7 @@ function commandInstall(args) {
   const withApplication = hasFlag(args, 'app');
   const conflict = registrationConflict(root, binDir === undefined ? {} : { binDir });
   if (conflict !== undefined) throw new CliError('registration-conflict', conflict);
+  await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
   if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
   let result;
@@ -159,6 +185,9 @@ async function commandStart(args, { foreground = false } = {}) {
   if (wantsHelp(command, args)) return 0;
   const host = optionValue(args, 'host', '127.0.0.1');
   const portText = optionValue(args, 'port', '0');
+  // An older delivery's gateway is replaced, not attached to; a same-version
+  // one still answers the refusal below without being touched.
+  await closeOldProcessesForDelivery();
   // A running gateway needs no install and no second process; answer before the
   // home is prepared so the refusal is the only thing the user sees.
   const before = await readGateway(home);
@@ -260,6 +289,7 @@ function commandLogs(args) {
 /** `uniterra desktop` */
 async function commandDesktop(args) {
   if (wantsHelp('desktop', args)) return 0;
+  await closeOldProcessesForDelivery();
   const current = await readGateway(home);
   if (current.kind === 'unverified') {
     throw new CliError('gateway-unverified', current.detail);
@@ -290,16 +320,18 @@ async function commandDesktop(args) {
 }
 
 /** `uniterra tui` — and the bare command */
-function commandTui(args) {
+async function commandTui(args) {
   if (wantsHelp('tui', args)) return 0;
+  await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
   if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
   return statusOf(runLauncher(['--profile', 'uniterra', ...args]));
 }
 
 /** `uniterra plugin` */
-function commandPlugin(args) {
+async function commandPlugin(args) {
   if (wantsHelp('plugin', args)) return 0;
+  await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
   if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
   return statusOf(runLauncher(['plugin', ...args]));

@@ -419,9 +419,9 @@ export const untestedCells = Object.freeze([
   },
   {
     id: 'U7',
-    cell: '殼層自己那一次 installer 呼叫失敗 → `uniterra: installer failed (exit N); no profile was started`（`bin/uniterra:60-65`）',
+    cell: '殼層自己那一次 installer 呼叫失敗 → `uniterra: installer failed (exit N); no profile was started`（`bin/uniterra:61-66`）',
     surface: 'data',
-    why: '`launch: \'shell\'` does express an installer failure as an ordinary `failed` boot with the shell\'s own message (testing/bench/README.md), but no sample can place that machine: the bench builds the scratch home by running the same installer itself (`takeSample` → `installHome`), and a placement the app\'s own installer refuses is a bench fault (`impossible-placement`), not a sample. The recovery path (`bin/uniterra:57-65` is the only place the shell refuses before handing over) is therefore untested here; what the model does sample is the boot the shell hands over after a successful install.',
+    why: '`launch: \'shell\'` does express an installer failure as an ordinary `failed` boot with the shell\'s own message (testing/bench/README.md), but no sample can place that machine: the bench builds the scratch home by running the same installer itself (`takeSample` → `installHome`), and a placement the app\'s own installer refuses is a bench fault (`impossible-placement`), not a sample. The recovery path (`bin/uniterra:58-66` is the only place the shell refuses before handing over) is therefore untested here; what the model does sample is the boot the shell hands over after a successful install.',
   },
   {
     id: 'U8',

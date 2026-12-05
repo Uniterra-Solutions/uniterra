@@ -12,12 +12,12 @@ and both refuse while the installed application is running; `uninstall` also rem
 its record; `doctor` reads the installation; `plugin` forwards to the launcher. `help` and `version`
 answer before the home is touched. The entry carries no lifecycle rule of its own: it resolves the
 installation root, the home and the version, refuses the home an independently installed dsh owns, and
-dispatches one function per command (`bin/uniterra:42`–`:45`, `:54`, `:474`). The lifecycle lives in
+dispatches one function per command (`bin/uniterra:43`–`:46`, `:54`, `:474`). The lifecycle lives in
 `bin/lib/gateway.mjs`, the registration in `bin/lib/register.mjs`, the shared readings in
-`bin/lib/process.mjs`, the environment/home resolution in `bin/lib/paths.mjs`, and the update steps in
-`bin/lib/update.mjs`. The application facts
+`bin/lib/process.mjs`, the environment/home resolution in `bin/lib/paths.mjs`, the update steps in
+`bin/lib/update.mjs`, and the old-process close an update runs first in `bin/lib/install.mjs`. The application facts
 the install, update, uninstall and doctor commands need are imported from the `uniterra` bundle
-(`bin/uniterra:37`–`:40`): the CLI removes and inspects that application, it never builds or packages one.
+(`bin/uniterra:38`–`:41`): the CLI removes and inspects that application, it never builds or packages one.
 `scripts/check-cli-lifecycle.mjs` refuses a second launcher, an undispatched help command, a second
 installer path, a gateway that is not on loopback, a registration that can overwrite a foreign file, a home
 that is not the product's, an Electron shell without the external-gateway seam, and a product identity
@@ -27,46 +27,48 @@ that the brand, the packaged shell and the packaging path do not declare alike.
 
 | Entry point | Invocation | Site |
 | --- | --- | --- |
-| CLI, bare | `uniterra` (no arguments) | `bin/uniterra:458` |
-| CLI, help and version | `uniterra --help`, `uniterra help <command>`, `uniterra version` | `bin/uniterra:459`–`:482` |
-| CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:477`–`:507` |
-| CLI, unknown word | any other first word | `bin/uniterra:492` |
-| `assertProductHome` | every command that uses the home | `bin/uniterra:53` |
+| CLI, bare | `uniterra` (no arguments) | `bin/uniterra:490` |
+| CLI, help and version | `uniterra --help`, `uniterra help <command>`, `uniterra version` | `bin/uniterra:491`–`:514` |
+| CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:509`–`:539` |
+| CLI, unknown word | any other first word | `bin/uniterra:524` |
+| `assertProductHome` | every command that uses the home | `bin/uniterra:54` |
 | Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:151`, `:241`, `:282`, `:292`, `:98` |
 | Registration | `register`, `unregister`, `registerService`, `registrationOf`, `registrationConflict` | `bin/lib/register.mjs:230`, `:330`, `:270`, `:352`, `:211` |
 | Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:68`, `:78`, `:123`, `:141` |
 | Process facts | `isAlive`, `commandOf`, `readTail`, `spawnDetached` | `bin/lib/process.mjs:28`, `:43`, `:147`, `:102` |
-| Application facts | `appRecordPath`, `readAppRecord`, `removeAppRecord`, `installedAppPath`, `installedAppState`, `removeApplication`, `removeLegacyApplications`, `runningApplication` | `bin/uniterra:37`–`:40` |
+| Application facts | `appRecordPath`, `readAppRecord`, `removeAppRecord`, `installedAppPath`, `installedAppState`, `removeApplication`, `removeLegacyApplications`, `runningApplication` | `bin/uniterra:38`–`:41` |
 | Update steps | `updateProduct` | `bin/lib/update.mjs:36` |
+| Old-process close | `closeOldProcesses` / `deliveryChanged`; `applicationProcessIds` / `quitApplication` | `bin/lib/install.mjs:59`, `:33`; `bin/lib/process.mjs:46`, `:66` |
 
 ## Branches
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `B01` | bare command | enters the TUI exactly as before: prepare the home, run `dsh --profile uniterra` | `if (first === undefined) return commandTui([])` | `bin/uniterra:458` | `uniterra` | no gateway is started; `B13`'s path |
-| `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:459`, `:463` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:466` excludes `help` and `version` from `assertProductHome` |
-| `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:54` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
-| `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command'` | `bin/uniterra:492` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:239` |
-| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote, and without `--app` ends with the next-step line and exit 0 | `function commandInstall(args) {` | `bin/uniterra:123` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | the install reads `registrationConflict` before `prepareHome` (`bin/uniterra:129`), so a path that already holds a foreign file is refused as `registration-conflict` before any profile is rewritten (`bin/lib/register.mjs:211`); a link an earlier delivery of this product wrote is taken over instead (`bin/lib/register.mjs:170`); the installer is `prepareHome` (`bin/lib/gateway.mjs:121`), which names the launcher this run resolved as `UNITERRA_DSH` — the tree's vendored CLI first, a `dsh` on `PATH` only when the tree has no build (`bin/lib/paths.mjs:123`; `bin/lib/gateway.mjs:127`–`:128`); `--app` takes `B29` |
-| `B06` | start, gateway already running | `already-running`, the existing origin and a hint, exit 1; no install runs and no second process starts | `if (before.kind === 'running') {` | `bin/uniterra:165` | `uniterra start` twice | `startGateway` repeats the check under a start lock (`bin/lib/gateway.mjs:160`, `:71`) |
+| `B01` | bare command | enters the TUI exactly as before: prepare the home, run `dsh --profile uniterra` | `if (first === undefined) return commandTui([])` | `bin/uniterra:490` | `uniterra` | no gateway is started; `B13`'s path |
+| `B02` | help or version | prints the product's help or version and exits 0; no home is read or written, no process starts | `if (first === '-h' \|\| first === '--help')` and `if (first === '-v' \|\| first === '--version')` | `bin/uniterra:491`, `:463` | `uniterra --help` on a machine that never installed | the guard at `bin/uniterra:498` excludes `help` and `version` from `assertProductHome` |
+| `B03` | the other installation's home | stderr `home-isolation: this run would use ~/.dsh …`, exit 1; nothing is prepared, started or registered | `if (resolve(candidate) === resolve(join(homedir(), '.dsh')))` | `bin/uniterra:55` | a shell that exported `DSH_HOME=~/.dsh` | the product home is `~/.uniterra`, or an explicit scratch directory |
+| `B04` | unknown command | stderr `unknown-command: unknown command "strat"`, a nearest-command hint when one exists, exit 1; the launcher is never invoked | `throw new CliError('unknown-command'` | `bin/uniterra:524` | `uniterra strat` → ``did you mean `start`?`` | the suggestion threshold is `bin/lib/help.mjs:239` |
+| `B05` | install | prepares the home, then writes a launcher symlink this tree owns, bash and zsh completions and — with `--service` — a macOS launch agent; prints what it wrote, and without `--app` ends with the next-step line and exit 0 | `function commandInstall(args) {` | `bin/uniterra:148` | `uniterra install --bin-dir /tmp/bin --data-dir /tmp/data` | the install reads `registrationConflict` before `prepareHome` (`bin/uniterra:154`), so a path that already holds a foreign file is refused as `registration-conflict` before any profile is rewritten (`bin/lib/register.mjs:211`); a link an earlier delivery of this product wrote is taken over instead (`bin/lib/register.mjs:170`); the installer is `prepareHome` (`bin/lib/gateway.mjs:121`), which names the launcher this run resolved as `UNITERRA_DSH` — the tree's vendored CLI first, a `dsh` on `PATH` only when the tree has no build (`bin/lib/paths.mjs:123`; `bin/lib/gateway.mjs:127`–`:128`); `--app` takes `B29` |
+| `B06` | start, gateway already running | `already-running`, the existing origin and a hint, exit 1; no install runs and no second process starts | `if (before.kind === 'running') {` | `bin/uniterra:194` | `uniterra start` twice | `startGateway` repeats the check under a start lock (`bin/lib/gateway.mjs:160`, `:71`) |
 | `B07` | start, detached | waits for the gateway to publish its record, then prints the origin, the authenticated URL and the stop hint; the child keeps running | `const ready = await waitFor(() => {` | `bin/lib/gateway.mjs:202` | `uniterra start` on a fresh home | the wait budget is 300 s (`startGateway` default); a child that exits early is `gateway-exited`, a silent one `gateway-not-ready`, both with the log tail |
 | `B08` | start, foreground | runs the gateway in this terminal; the terminal owns its output and exit status | `if (foreground) {` | `bin/lib/gateway.mjs:191` | `uniterra gateway` | the launchd agent runs this arm |
 | `B09` | stop | asks the record's process, sends SIGTERM, waits 12 s, then SIGKILL; reports `gateway stopped` or `stop-forced`; removes the record it owns | `export async function stopGateway(options)` | `bin/lib/gateway.mjs:241` | `uniterra stop` | a record whose process is gone or no longer answers the health route is cleared as stale; a record the CLI cannot ask is refused as `gateway-unverified`, never signalled |
 | `B10` | restart | stops what is recorded, then starts one fresh gateway; prints the new origin | `export async function restartGateway(options)` | `bin/lib/gateway.mjs:282` | `uniterra restart` | the home is prepared once before the stop |
-| `B11` | status | prints running/pid/origin/version/since/url, or `stopped`; exit 0 running, 3 stopped, 1 unreadable; `--json` prints the same fields | `async function commandStatus(args)` | `bin/uniterra:217` | `uniterra status`; `uniterra status --json` | the reading is `readGateway` (`bin/lib/gateway.mjs:98`): record + pid + health route, then the command line |
-| `B12` | logs | prints the last 80 lines (or `--lines N`), or follows with `tail -f`; an absent log is a sentence, not an error | `const tail = readTail(path, lines)` | `bin/uniterra:248` | `uniterra logs --follow` | the log is `<home>/gateway/gateway.log`; `logs` never starts a gateway |
-| `B13` | desktop | attaches to a running gateway by passing its record; without one, prepares the home and opens the desktop application, which starts its own backend; `--start` starts a gateway first and always attaches | `async function commandDesktop(args)` | `bin/uniterra:261` | `uniterra desktop`; `uniterra desktop --start` | the record is `UNITERRA_GATEWAY_STATE` (`bin/uniterra:287`); the application is published and installed by the profile's verb on its first run; closing the window never stops a gateway |
-| `B14` | tui / plugin | `tui` runs the terminal profile with the remaining words; `plugin` forwards the words to the launcher's own plugin command | `function commandTui(args)` and `function commandPlugin(args)` | `bin/uniterra:293`, `:300` | `uniterra tui --resume abc`; `uniterra plugin --profile uniterra add x` | both prepare the home first; neither is parsed by the product |
+| `B11` | status | prints running/pid/origin/version/since/url, or `stopped`; exit 0 running, 3 stopped, 1 unreadable; `--json` prints the same fields | `async function commandStatus(args)` | `bin/uniterra:246` | `uniterra status`; `uniterra status --json` | the reading is `readGateway` (`bin/lib/gateway.mjs:98`): record + pid + health route, then the command line |
+| `B12` | logs | prints the last 80 lines (or `--lines N`), or follows with `tail -f`; an absent log is a sentence, not an error | `const tail = readTail(path, lines)` | `bin/uniterra:277` | `uniterra logs --follow` | the log is `<home>/gateway/gateway.log`; `logs` never starts a gateway |
+| `B13` | desktop | attaches to a running gateway by passing its record; without one, prepares the home and opens the desktop application, which starts its own backend; `--start` starts a gateway first and always attaches | `async function commandDesktop(args)` | `bin/uniterra:290` | `uniterra desktop`; `uniterra desktop --start` | the record is `UNITERRA_GATEWAY_STATE` (`bin/uniterra:317`); the application is published and installed by the profile's verb on its first run; closing the window never stops a gateway |
+| `B14` | tui / plugin | `tui` runs the terminal profile with the remaining words; `plugin` forwards the words to the launcher's own plugin command | `function commandTui(args)` and `function commandPlugin(args)` | `bin/uniterra:323`, `:300` | `uniterra tui --resume abc`; `uniterra plugin --profile uniterra add x` | both prepare the home first; neither is parsed by the product |
 | `B15` | update | refuses while the application runs; if a gateway is running, stops it; runs the installer sync; restarts on the recorded host and port; when a publication is recorded, runs the profile's `install-app` verb to replace the application; prints one line per step | `export async function updateProduct({` | `bin/lib/update.mjs:36` | `uniterra update` | the delivery tree is not replaced; the first publication belongs to the first desktop start, so update replaces only a recorded one (`bin/lib/update.mjs:77`); a sync failure is `update-failed`; a failed replacement is `app-update-failed` and names `install --app` (`:80`–`:86`); the gateway is restarted before the refresh, so a repackage cannot leave it down (`:66`); the app-running refusal is `B30` |
-| `B16` | uninstall | refuses while a gateway runs (`gateway-running`); removes the paths this tree owns, then the installed application and its record; `--purge` also removes the delivery trees the remote entry recorded in `<home>/source.json`, then the home, after refusing `/` and the user's home | `if (current.kind === 'running') {` | `bin/uniterra:335` | `uniterra uninstall --purge` | a foreign launcher or completion is left alone by `unregister` (`bin/lib/register.mjs:330`); after the registration `removeApplication` removes only a bundle carrying this product's identifier (`bin/uniterra:345`), the development bundles an earlier delivery staged are removed (`:347`) and the record is deleted (`:348`); the source record is read before the home is removed (`:354`), and the tree root falls back to `sourceRootOf()` when no record exists (`:360`); the app-running refusal is `B31` |
-| `B17` | doctor | prints one line per check — node, launcher, home, source, runtime, three profiles, command, completions, launch agent, desktop app, desktop record, gateway, docker — and exits 1 only when a required check fails | `async function commandDoctor(args)` | `bin/uniterra:385` | `uniterra doctor --bin-dir /tmp/bin --data-dir /tmp/data` | every check is a read; `--bin-dir`/`--data-dir` check a non-default registration; the `source` row names the remote entry's version and tree, or says the product was not installed from the package; the two `desktop` rows are warnings, not requirements and the `desktop app` row names the product version beside the bundle's own version (`:422`–`:430`) |
-| `B18` | registration ownership | a path that is not this product's registration is refused rather than replaced; a link an earlier delivery of the product wrote is taken over | `if (conflict !== undefined) throw new Error(conflict)` | `bin/lib/register.mjs:236` | a real `uniterra` file in `~/.local/bin`; an upgrade over the previous version's link | `registrationConflict` is read before the home is prepared (`bin/uniterra:129`); an earlier delivery is recognized by the tree its target names (`deliveryTreeOf`, `bin/lib/register.mjs:170`) and replaced by `register`, while `pointsAt` (`:154`) and `ownsRegistration` (`:191`) keep a regular file or a link elsewhere foreign |
+| `B32` | another delivery's processes | an install on a home whose recorded delivery differs (another version or another tree), or whose gateway runs another version, stops the running gateway and closes the installed application before the installer syncs; a same-delivery install closes nothing; the same step runs before `start`, `desktop`, `tui` and `plugin` prepare the home | `await closeOldProcessesForDelivery();` | `bin/uniterra:156` | the 1.0.1 install over a running 1.0.0 gateway; `uniterra install` on a home installed from another tree | the rule is `deliveryChanged` (`bin/lib/install.mjs:33`), the stop/quit are `closeOldProcesses` (`:59`); the application search is by executable path (`bin/lib/process.mjs:46`), so a development launch is not closed; SIGTERM first, SIGKILL after the grace (`:66`); an unverified gateway is `gateway-unverified`, never signalled; a same-version repair must not interrupt a session (`B05`) |
+| `B16` | uninstall | refuses while a gateway runs (`gateway-running`); removes the paths this tree owns, then the installed application and its record; `--purge` also removes the delivery trees the remote entry recorded in `<home>/source.json`, then the home, after refusing `/` and the user's home | `if (current.kind === 'running') {` | `bin/uniterra:367` | `uniterra uninstall --purge` | a foreign launcher or completion is left alone by `unregister` (`bin/lib/register.mjs:330`); after the registration `removeApplication` removes only a bundle carrying this product's identifier (`bin/uniterra:377`), the development bundles an earlier delivery staged are removed (`:347`) and the record is deleted (`:348`); the source record is read before the home is removed (`:354`), and the tree root falls back to `sourceRootOf()` when no record exists (`:360`); the app-running refusal is `B31` |
+| `B17` | doctor | prints one line per check — node, launcher, home, source, runtime, three profiles, command, completions, launch agent, desktop app, desktop record, gateway, docker — and exits 1 only when a required check fails | `async function commandDoctor(args)` | `bin/uniterra:417` | `uniterra doctor --bin-dir /tmp/bin --data-dir /tmp/data` | every check is a read; `--bin-dir`/`--data-dir` check a non-default registration; the `source` row names the remote entry's version and tree, or says the product was not installed from the package; the two `desktop` rows are warnings, not requirements and the `desktop app` row names the product version beside the bundle's own version (`:422`–`:430`) |
+| `B18` | registration ownership | a path that is not this product's registration is refused rather than replaced; a link an earlier delivery of the product wrote is taken over | `if (conflict !== undefined) throw new Error(conflict)` | `bin/lib/register.mjs:236` | a real `uniterra` file in `~/.local/bin`; an upgrade over the previous version's link | `registrationConflict` is read before the home is prepared (`bin/uniterra:154`); an earlier delivery is recognized by the tree its target names (`deliveryTreeOf`, `bin/lib/register.mjs:170`) and replaced by `register`, while `pointsAt` (`:154`) and `ownsRegistration` (`:191`) keep a regular file or a link elsewhere foreign |
 | `B19` | gateway record reading | a record is running only when its pid is alive, its home matches, and either the health route answers for that pid/start time or the command line names `--profile gateway` | `const answered = await probeGateway(state);` | `bin/lib/gateway.mjs:105` | a reused pid after a crash | the health route is the gateway's own (`packages/uniterra-gateway/src/index.js`); the command-line fallback is for a host whose health route is unreachable |
 | `B20` | gateway launch | writes `launch.json` beside the record, spawns `dsh --profile gateway --no-open --host … --port …`, and waits for the gateway itself to write `state.json` | `const args = [` | `bin/lib/gateway.mjs:184` | a fresh start at port 0 | the CLI never writes `state.json`; `acquireStartLock` keeps two starts from both deciding the home is idle (`bin/lib/gateway.mjs:71`) |
 | `B28` | launcher resolution | an explicit `UNITERRA_DSH` wins; otherwise the vendored CLI this delivery built runs on the home's provisioned node (or this process's node before the first provision); a `dsh` on `PATH` is the last arm, for a tree that carries no build | `if (typeof explicit === 'string' && explicit !== '')` | `bin/lib/paths.mjs:124` | `uniterra start` on a machine whose global npm install also carries `@uniterra-solutions/uniterra` | a `dsh` from `PATH` resolves a profile's bundles from *its* install directory first, so a stale copy beside that installation shadows the delivery (2026-12-03: a global 0.21.0 shadowed a fresh 0.23.0); the bench names its shim explicitly (`testing/bench/lib/boot.mjs:301`); `prepareHome` passes the same resolution to the installer (`bin/lib/gateway.mjs:128`) |
-| `B29` | install with `--app` | after the registration, stdout `uniterra: publishing the desktop application (the first run takes a few minutes)`, then the profile's `install-app` verb runs and the command exits with its code; no window opens | `return statusOf(runLauncher(['--profile', 'uniterra', 'install-app']));` | `bin/uniterra:153` | `uniterra install --app` | the flag is read at `bin/uniterra:128`; without it the command prints the next-step line and returns 0 (`:146`–`:149`); the CLI owns neither a build nor an icon, so the work stays in the profile (`packages/uniterra/src/desktop.js:389`) |
+| `B29` | install with `--app` | after the registration, stdout `uniterra: publishing the desktop application (the first run takes a few minutes)`, then the profile's `install-app` verb runs and the command exits with its code; no window opens | `return statusOf(runLauncher(['--profile', 'uniterra', 'install-app']));` | `bin/uniterra:179` | `uniterra install --app` | the flag is read at `bin/uniterra:153`; without it the command prints the next-step line and returns 0 (`:146`–`:149`); the CLI owns neither a build nor an icon, so the work stays in the profile (`packages/uniterra/src/desktop.js:389`) |
 | `B30` | update while the desktop application runs | stderr `app-running: the desktop application is running; quit it before updating`, the quit hint, exit 1; no gateway is stopped and the home is not synced | `if (runningApplication(installedAppPath())) {` | `bin/lib/update.mjs:43` | `uniterra update` with the product's window open | the check is the first step of `updateProduct`, before the gateway is read (`:46`); the message and hint are `:44`–`:45` |
-| `B31` | uninstall while the desktop application runs | stderr `app-running: the desktop application is running; quit it before uninstalling`, the quit hint, exit 1; nothing is unregistered and no file is removed | `if (runningApplication(destination)) {` | `bin/uniterra:326` | `uniterra uninstall` with the product's window open | the destination is `installedAppPath()` (`bin/uniterra:325`); the check precedes the gateway read and `unregister` (`:326`), and `removeApplication` is not reached (`:345`) |
+| `B31` | uninstall while the desktop application runs | stderr `app-running: the desktop application is running; quit it before uninstalling`, the quit hint, exit 1; nothing is unregistered and no file is removed | `if (runningApplication(destination)) {` | `bin/uniterra:358` | `uniterra uninstall` with the product's window open | the destination is `installedAppPath()` (`bin/uniterra:357`); the check precedes the gateway read and `unregister` (`:326`), and `removeApplication` is not reached (`:345`) |
 
 ## Selection paths
 
@@ -75,18 +77,18 @@ The entry: the home guard, then one command.
 ```mermaid
 flowchart TD
   E1(["uniterra [command]"])
-  P1{"first word present?<br/>bin/uniterra:458"}
-  P2{"-h/--help or -v/--version?<br/>bin/uniterra:459"}
-  P3{"home is ~/.dsh?<br/>bin/uniterra:54"}
-  P4{"known command?<br/>bin/uniterra:470"}
+  P1{"first word present?<br/>bin/uniterra:490"}
+  P2{"-h/--help or -v/--version?<br/>bin/uniterra:491"}
+  P3{"home is ~/.dsh?<br/>bin/uniterra:55"}
+  P4{"known command?<br/>bin/uniterra:502"}
   B01["B01 bare: enter the TUI"]
   B02["B02 help/version: print, exit 0"]
   B03["B03 home-isolation refusal"]
   B04["B04 unknown-command refusal with a suggestion"]
-  P5{"start: already running, or foreground?<br/>bin/uniterra:165 / bin/lib/gateway.mjs:191"}
-  P6{"install --app?<br/>bin/uniterra:146"}
+  P5{"start: already running, or foreground?<br/>bin/uniterra:194 / bin/lib/gateway.mjs:191"}
+  P6{"install --app?<br/>bin/uniterra:172"}
   P7{"update: desktop application running?<br/>bin/lib/update.mjs:43"}
-  P8{"uninstall: desktop application running?<br/>bin/uniterra:326"}
+  P8{"uninstall: desktop application running?<br/>bin/uniterra:358"}
   B05["B05 install"]
   B06["B06 start: already running"]
   B07["B07 start: detached"]
@@ -103,6 +105,7 @@ flowchart TD
   B29["B29 install --app: publish and install, no window"]
   B30["B30 update refused: the application is running"]
   B31["B31 uninstall refused: the application is running"]
+  B32["B32 another delivery: stop the gateway and close the application first"]
   E1 --> P1
   P1 -- "no" --> B01
   P1 -- "yes" --> P2
@@ -114,6 +117,8 @@ flowchart TD
   P4 -- "install" --> P6
   P6 -- "no" --> B05
   P6 -- "yes" --> B29
+  P4 -- "install: another delivery" --> B32
+  B32 -- "stopped and closed, continue" --> P6
   P4 -- "start" --> P5
   P5 -- "already running" --> B06
   P5 -- "detached" --> B07
@@ -206,25 +211,25 @@ flowchart TD
   return before the guard; `status`/`logs`/`doctor` read only. Only the commands that need a profile call
   `prepareHome` (`bin/lib/gateway.mjs:121`).
 - **`~/.dsh` is refused even when explicitly set.** The home is the product's; an explicit other home is
-  allowed for tests, but the one an independently installed dsh owns is not (`bin/uniterra:54`).
+  allowed for tests, but the one an independently installed dsh owns is not (`bin/uniterra:55`).
 - **Install owns its own registration, not only its own tree.** A link to an earlier delivery's launcher is
   the registration an upgrade replaces; a regular file, or a link that names no delivery of this product,
   is a `registration-conflict`. The install reads the refusal before `prepareHome`, so a foreign command
   refuses the run before any profile is rewritten. Completions and the launch agent are written beside,
-  never over, another installation's (`bin/lib/register.mjs:211`, `:236`; `bin/uniterra:129`).
+  never over, another installation's (`bin/lib/register.mjs:211`, `:236`; `bin/uniterra:154`).
 - **The CLI removes only the application it owns.** `uninstall` calls `removeApplication`, which refuses a
   bundle whose identifier is not `com.uniterra.desktop` (`packages/uniterra/src/install-app.js:95`,
-  `:150`–`:164`); only then is the record deleted (`bin/uniterra:348`). A bundle someone else installed at
+  `:150`–`:164`); only then is the record deleted (`bin/uniterra:380`). A bundle someone else installed at
   `~/Applications/uniterra.app` is reported, never replaced or removed.
 - **The CLI never builds or packages the desktop itself.** `install --app` ends by running the profile's
-  `install-app` verb (`bin/uniterra:153`), and `update` reaches the same verb when a publication is
+  `install-app` verb (`bin/uniterra:179`), and `update` reaches the same verb when a publication is
   recorded (`bin/lib/update.mjs:79`); the CLI itself only reads, replaces-by-delegation or removes the
   installed copy. The first publication belongs to the first desktop start; `update` replaces a recorded
   one. The build, the packaging and the icon are the `uniterra` bundle's, so the CLI cannot become a
-  second implementation of them (`bin/uniterra:37`–`:40`).
+  second implementation of them (`bin/uniterra:38`–`:41`).
 - **The desktop's gateway is not stopped by the desktop.** `uniterra desktop` attaches when a gateway is
   already running (or when `--start` asked for one), passes its record, and waits for the process; it never
-  calls `stopGateway` after the window closes (`bin/uniterra:261`). `DesktopRemoteHost.stop` is a no-op in
+  calls `stopGateway` after the window closes (`bin/uniterra:290`). `DesktopRemoteHost.stop` is a no-op in
   the vendored seam, and the packaged application ensures its own backend (`EnsuredGatewayHost`). Without a
   gateway the application starts one.
 - **The foreground and detached arms share one launch.** Both write `launch.json` and select
@@ -291,7 +296,7 @@ None — `bin/` holds the entry and five modules; `bin/lib/` has no manifest and
   `install --app`, the `app-running` refusals in `update` and `uninstall`, removal of the installed
   application and its record, and the two `doctor` rows. `B29`–`B31` are new (24 rows now); `B05`, `B13`,
   `B15`, `B16` and `B17` were rewritten, and every `bin/uniterra:` citation was re-mapped from the diff's
-  hunks (the imports shifted the file by +37 lines from `bin/uniterra:118` on). The gateway and registration
+  hunks (the imports shifted the file by +37 lines from `bin/uniterra:119` on). The gateway and registration
   files are untouched by this change, but their citations were re-opened: several `bin/lib/gateway.mjs:`
   sites the earlier rounds recorded did not name the symbol they claimed (`readGateway`, `startGateway`,
   `stopGateway`, `restartGateway`, `gatewayStatus`, and the record graph's predicates), so they were
@@ -301,4 +306,11 @@ None — `bin/` holds the entry and five modules; `bin/lib/` has no manifest and
 - re-check: at the owner-usability change (2026-12-05) `commandDoctor`'s `desktop app` row names the product
   version beside the application bundle's version; no branch row moved (`B17`'s note names the new wording)
   and the `bin/uniterra` citations are unchanged because the edit is one line long.
+- re-check: at the update-close change (2026-12-05, uncommitted at writing) `bin/uniterra` gained
+  `closeOldProcessesForDelivery` and calls it from `install`, `start`, `desktop`, `tui` and `plugin`;
+  `bin/lib/install.mjs` (`deliveryChanged`, `closeOldProcesses`) and `bin/lib/process.mjs`'s
+  `applicationProcessIds`/`quitApplication` entered; `bin/lib/paths.mjs` gained `deliveryOf`. `B32` is new
+  (25 rows). Every `bin/uniterra:` citation was re-mapped mechanically from the diff's hunks
+  (+1 import, +24 helper, +1 install call, +3 start, +1 desktop, +1 tui, +1 plugin), and the single citation
+  to it in `packages/uniterra/AGENTS.md` moved with them; the dispatch graph gained the `B32` node.
 <!-- study:end -->

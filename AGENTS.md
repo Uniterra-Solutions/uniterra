@@ -177,7 +177,7 @@ editing that member; the vendor study is a different map with a different pin an
 
 | File | What it maps | Entry points it owns | Branches |
 | --- | --- | --- | ---: |
-| `bin/AGENTS.md` | The CLI: help, install/update, the gateway lifecycle, and the two frontends | the entry; `dispatch`; the lifecycle commands | 24 |
+| `bin/AGENTS.md` | The CLI: help, install/update, the gateway lifecycle, and the two frontends | the entry; `dispatch`; the lifecycle commands | 25 |
 | `packages/uniterra/AGENTS.md` | The package's two faces: the `desktop`/`install-app` verbs (publish, install and open the packaged application through the environment service, the two records they trust) and the remote entry `npx` runs to deliver a version | the bundle row; `runDesktopVerb`; `runInstallAppVerb`; `publishedAppState`/`publishApplication`; `judgeAppState`; `installedAppState`/`installApplication`; `judgeBuildState`; `adoptDeliveryBuild`; the `bin`; `main(argv)` | 58 |
 | `packages/uniterra-app-icon/AGENTS.md` | The product's mark as the artwork a packaging run brands the application with | the bundle row; the `uniterraAppIcon` service; `packagingAssets`; the render script | 4 |
 | `packages/uniterra-gateway/AGENTS.md` | The headless backend's record: the launch fact, the owner-only state, the health route, and disposal | the bundle row; `apply`; the health route; `writeState` | 13 |
@@ -279,7 +279,7 @@ names (`git show <commit>:<path>`). The requirement text of the four most recent
 - verified: every `path:line` in the ten branch files opens (0 unresolved; this round recounted 1,225 references
   in the ten product files and 176 in the two vendored ones), and every row id appears as a node in a mermaid
   block and as an edge end. The ten files
-  hold 418 rows; the triggers of `scripts/AGENTS.md`'s 67 rows were re-checked verbatim against the lines they
+  hold 419 rows; the triggers of `scripts/AGENTS.md`'s 67 rows were re-checked verbatim against the lines they
   cite (`0` unresolved). The seven mermaid blocks in `scripts/AGENTS.md`, the three in `bin/AGENTS.md` and the
   four in `packages/uniterra/AGENTS.md` were rendered with `npx @mermaid-js/mermaid-cli@11.4.2` before this note
   was written (the `bin` file's dispatch graph was expanded so every row is its own node, and the package file's
