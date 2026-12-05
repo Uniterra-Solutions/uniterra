@@ -79,7 +79,7 @@ export function serviceLinesOf({ services, recordState }) {
   }
   for (const missed of services.unseen) {
     // Named, not dropped: the product sees the record and cannot see inside it.
-    lines.push(`  one more is recorded (process ${String(missed.pid)}) and this product cannot inspect it`);
+    lines.push('  another one is known to be running, and this product cannot inspect it');
   }
   if (services.count > 1) {
     lines.push('  Suggestion: closing an extra one frees memory. This product never closes anything for you.');

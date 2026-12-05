@@ -25,6 +25,9 @@ import {
   footprintBytesOf, groupsOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
 } from './overview.mjs';
 import { boundLocationsOf } from './locations.mjs';
+import {
+  RECLAIM_WORD, reclaimItems, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
+} from './reclaim-space.mjs';
 import { readUpdates, timelineLineOf } from './launches.mjs';
 import {
   bannerLinesOf, bannerOf, bannerVerdictOf, dismissBanner, readSpaceState, writeSpaceState,
@@ -81,16 +84,19 @@ export function measureFootprint({
     // stopped (PRD §3.1). An interrupted one writes nothing: the record keeps
     // the last complete value it had, never half of a new one.
     if (signal?.aborted === true) {
-      return { record: readFootprint(home).record, written: false, reason: 'the measurement was stopped, so the record still holds the last complete measurement', interrupted: true };
+      return { record: readFootprint(home).record, written: false, reason: 'the measurement was stopped, so the last complete measurement is still in use', interrupted: true };
     }
-    const measured = measure(location.path);
+    const measured = measure(location.path, location.excludes === undefined ? {} : { excludes: location.excludes });
     if (measured.entries === 0 && measured.bytes === 0) continue;
     entries.push({
       id: location.id,
       label: location.label,
       path: location.path,
       kind: location.kind,
-      detail: location.detail,
+      ...(location.detail === undefined ? {} : { detail: location.detail }),
+      // The record keeps what this entry does not count, so a later measurement
+      // of the same record does not count those bytes a second time (I1).
+      ...(location.excludes === undefined ? {} : { excludes: location.excludes }),
       bytes: measured.bytes,
       entries: measured.entries,
       measuredAt: measured.measuredAt,
@@ -249,8 +255,16 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
   const banner = args.includes('--banner');
   const dismiss = args.includes('--dismiss');
   const keepIndex = args.indexOf('--keep-versions');
+  const reclaimIndex = args.indexOf('--reclaim');
+  const answerIndex = args.indexOf('--answer');
   const keepValue = keepIndex < 0 ? undefined : args[keepIndex + 1];
-  const acceptable = new Set(['--json', '--refresh', '--details', '--banner', '--dismiss', '--keep-versions', keepValue]);
+  const reclaimValue = reclaimIndex < 0 ? undefined : args[reclaimIndex + 1];
+  const answerValue = answerIndex < 0 ? undefined : args[answerIndex + 1];
+  const acceptable = new Set([
+    '--json', '--refresh', '--details', '--banner', '--dismiss', '--keep-versions', keepValue,
+    '--reclaim', reclaimValue, '--yes', '--answer',
+    ...(answerValue === undefined ? [] : [answerValue]),
+  ]);
   const unknown = args.filter(argument => argument !== undefined && !acceptable.has(argument));
   if (unknown.length > 0) {
     throw new CliError('unknown-option', `\`space\` does not take ${unknown.join(' ')}`, {
@@ -272,6 +286,55 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     }
   }
   const model = spaceModelOf({ home, env, applicationPath });
+  if (reclaimIndex >= 0) {
+    // The one action that deletes. Everything it takes is listed and confirmed
+    // first, and it deletes only what that listing showed (REQ-F-F3-1).
+    const what = reclaimValue === undefined || reclaimValue.startsWith('--') ? 'all' : reclaimValue;
+    if (!['all', 'rebuildable', 'download'].includes(what)) {
+      throw new CliError('unknown-reclaim-target', `--reclaim takes rebuildable or download, not ${JSON.stringify(what)}`, {
+        hint: 'run `uniterra help space` for the options',
+      });
+    }
+    const plan = reclaimPlanOf({ home, what });
+    if (!plan.ok) {
+      stderr(`uniterra: ${plan.reason}. Nothing was deleted.\n`);
+      return { status: 1 };
+    }
+    const listing = reclaimListingOf(plan.items, sizeTextOf);
+    const terminal = process.stdin.isTTY === true;
+    const confirmedFlag = args.includes('--yes');
+    let answer = answerValue;
+    if (!confirmedFlag && terminal && answer === undefined) {
+      for (const line of listing) stdout(`${line}\n`);
+      stdout(`Type the word ${RECLAIM_WORD} to remove them, or press Enter to cancel.\n`);
+      answer = readAnswer();
+    }
+    const verdict = reclaimVerdictOf({ terminal, confirmedFlag, answer });
+    if (!verdict.proceed) {
+      for (const line of reclaimRefusalLinesOf(verdict.reason, listing)) stderr(`${line}\n`);
+      return { status: 1 };
+    }
+    const outcome = reclaimItems({ home, items: plan.items });
+    if (outcome.busy === true) {
+      stderr('uniterra: another uniterra command is changing the disk use right now, so nothing was removed.\n');
+      return { status: 1 };
+    }
+    if (json) {
+      stdout(`${JSON.stringify({
+        command: 'space',
+        reclaimed: {
+          removed: outcome.removed.map(item => ({ id: item.id, path: item.path, bytes: item.bytes })),
+          kept: outcome.kept.map(item => ({ id: item.id, path: item.path, reason: item.reason })),
+          bytes: outcome.bytes,
+        },
+      }, null, 2)}\n`);
+    } else {
+      stdout(`uniterra: removed ${sizeTextOf(outcome.bytes)}.\n`);
+      for (const item of outcome.kept) stdout(`uniterra: kept ${item.path} (${item.reason})\n`);
+      stdout('uniterra: nothing you are using was changed. Run `uniterra space` to see the new figure.\n');
+    }
+    return { status: 0 };
+  }
   if (keepIndex >= 0) {
     // How many trees to keep is the user's decision, and it belongs with the
     // other decisions this file owns (REQ-F-F5 retention preference, D6).
@@ -330,4 +393,20 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
   }
   stdout(overviewTextOf(model));
   return { status: exitFor(model.reading) };
+}
+
+/**
+ * Read one line from the terminal for a confirmation.
+ * @returns {string} the line, or the empty string at end of input.
+ */
+function readAnswer() {
+  const { readSync } = process.getBuiltinModule('node:fs');
+  const buffer = Buffer.alloc(1024);
+  let read;
+  try {
+    read = readSync(0, buffer, 0, buffer.length, null);
+  } catch {
+    return '';
+  }
+  return read > 0 ? buffer.subarray(0, read).toString('utf8') : '';
 }

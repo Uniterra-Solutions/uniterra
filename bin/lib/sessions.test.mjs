@@ -218,3 +218,51 @@ describe('the sessions file', () => {
     assert.equal(Array.isArray(parsed.sessions), true);
   });
 });
+
+describe('every way of starting a backend says who started it', () => {
+  /**
+   * The launch fact the CLI writes before a backend boots.
+   *
+   * Read as the file, because the thing that was wrong was the value written
+   * into it by one of the callers, not the way it is read.
+   * @param {string} repositoryRoot - the checkout.
+   * @param {string} relativePath - the file inside `bin/`.
+   * @returns {string} its source.
+   */
+  function binSource(repositoryRoot, relativePath) {
+    const { readFileSync } = process.getBuiltinModule('node:fs');
+    return readFileSync(join(repositoryRoot, relativePath), 'utf8');
+  }
+
+  const entry = (() => {
+    const { fileURLToPath } = process.getBuiltinModule('node:url');
+    const { dirname } = process.getBuiltinModule('node:path');
+    return dirname(dirname(fileURLToPath(import.meta.url)));
+  })();
+
+  it('the desktop start records that the desktop started it', () => {
+    const source = binSource(entry, 'uniterra');
+    const call = source.slice(source.indexOf('commandDesktop'), source.indexOf('commandTui'));
+    const start = call.slice(call.indexOf('startGateway('), call.indexOf('startGateway(') + 200);
+    assert.match(start, /startedBy: 'desktop'/u, 'a backend the desktop starts must not be recorded as unknown');
+  });
+
+  it('the command-line start records that the command line started it', () => {
+    const source = binSource(entry, 'uniterra');
+    const call = source.slice(source.indexOf('commandStart'), source.indexOf('commandStop'));
+    assert.match(call, /startedBy: 'cli'/u);
+  });
+
+  it('a restart records that the command line started it', () => {
+    const source = binSource(entry, 'uniterra');
+    const call = source.slice(source.indexOf('commandRestart'), source.indexOf('commandStatus'));
+    assert.match(call, /startedBy: 'cli'/u);
+  });
+
+  it('reads "unknown" as something this product cannot name, not as a real origin', () => {
+    const lines = serviceLinesOf({
+      services: { count: 1, services: [{ pid: 1, startedAt: new Date().toISOString(), startedBy: 'unknown' }], unseen: [] },
+    });
+    assert.match(lines[1], /cannot name/u);
+  });
+});

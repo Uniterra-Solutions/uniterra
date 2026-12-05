@@ -33,11 +33,28 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
  * happened or what to do.
  */
 const FORBIDDEN = [
+  // Every word here is on the PRD's list (REQ-A-C-2), and the list is checked
+  // against the PRD below, because a gate that scans a shorter list than the
+  // requirement states is a gate that reports green and means nothing.
+  'record',
+  'home',
   'state.json',
   'gateway-unverified',
+  'process ',
   'the vendored tree',
   'loopback',
-  'process <pid>',
+  'profile',
+]
+
+/**
+ * The words the requirement names, transcribed from PRD REQ-A-C-2.
+ *
+ * Kept as a literal so a change to `FORBIDDEN` is caught by the test that
+ * compares the two, rather than passing unnoticed.
+ */
+export const PRD_FORBIDDEN = [
+  'record', 'home', 'state.json', 'gateway-unverified', 'process <pid>',
+  'the vendored tree', 'loopback', 'profile',
 ]
 
 /**

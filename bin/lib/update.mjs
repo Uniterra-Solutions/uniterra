@@ -131,13 +131,13 @@ export async function updateProduct({
   if (refreshed) {
     const code = refreshApplication()
     if (code !== 0) {
-      throw new CliError('app-update-failed', 'the home was updated, but the desktop application could not be replaced. Run `uniterra install --app` to retry the application. Your conversations and settings are unchanged.', {
+      throw new CliError('app-update-failed', 'uniterra was updated, but the desktop application could not be replaced. Your conversations and settings are unchanged. Run `uniterra install --app` to retry the application.', {
         hint: 'run `uniterra install --app` to retry the application',
       })
     }
     stdout('uniterra: the desktop application was replaced from this delivery')
   }
-  stdout('uniterra: home is in line with this delivery')
+  stdout('uniterra: uniterra is up to date with this delivery')
   // Only now, with the new version in place and already started once, does the
   // old tree go (D4, REQ-F-F5-7).
   let retention
@@ -175,7 +175,7 @@ export async function updateProduct({
  */
 export function retentionMayRun({ launches, version }) {
   if (launches?.current === undefined) {
-    return { mayRun: true, reason: 'no earlier start is recorded, so there is no version the user is on to protect beyond this one' }
+    return { mayRun: true, reason: 'no earlier start is known, so there is no version to protect beyond this one' }
   }
   if (launches.current.version !== version) {
     return {

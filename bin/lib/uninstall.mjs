@@ -144,9 +144,12 @@ export function purgeVerdictOf({ terminal, confirmedFlag, answer }) {
  * @returns {string[]} the lines.
  */
 export function purgeRefusalLinesOf(reason, listing) {
+  // Both arms say that nothing was deleted (PRD §3.1: "refuse and print the
+  // list; never delete by default"). A refusal that only explains itself leaves
+  // the person unsure whether the deletion happened anyway.
   const head = reason === 'cancelled'
     ? ['uniterra: cancelled. Nothing was deleted and the product is still registered.']
-    : ['uniterra: this would delete everything above, so it needs a confirmation this terminal cannot ask for.'];
+    : ['uniterra: this would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted, and the product is still registered.'];
   if (reason === 'needs-confirmation') {
     head.push(`uniterra: run it where you can type the word, or add the non-interactive flag if you are certain.`);
   }

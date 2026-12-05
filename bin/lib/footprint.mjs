@@ -27,7 +27,7 @@
 import {
   closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 /** The record shape this module writes and reads. A different number is a different format. */
 export const FOOTPRINT_SCHEMA_VERSION = 1;
@@ -82,6 +82,7 @@ function isFootprint(value) {
     if (!KINDS.includes(entry.kind)) return false;
     if (!Number.isSafeInteger(entry.bytes) || entry.bytes < 0) return false;
     if (!Number.isSafeInteger(entry.entries) || entry.entries < 0) return false;
+    if (entry.excludes !== undefined && (!Array.isArray(entry.excludes) || entry.excludes.some(path => typeof path !== 'string'))) return false;
     if (typeof entry.measuredAt !== 'string' || entry.measuredAt === '') return false;
   }
   return true;
@@ -218,9 +219,10 @@ export function acquireFootprintLock(home) {
  * path this user may not enter is counted as zero entries rather than failing
  * the whole measurement.
  * @param {string} path - the directory or file.
+ * @param {{excludes?: string[]}} [options] - paths inside it that another entry counts.
  * @returns {{bytes: number, entries: number, measuredAt: string}} the measurement.
  */
-export function measure(path) {
+export function measure(path, { excludes = [] } = {}) {
   const measuredAt = new Date().toISOString();
   let stats;
   try {
@@ -229,6 +231,10 @@ export function measure(path) {
     return { bytes: 0, entries: 0, measuredAt };
   }
   if (!stats.isDirectory()) return { bytes: stats.size, entries: 1, measuredAt };
+  // A path inside `path` that another entry already counts is skipped here, so
+  // no byte is counted twice and the total stays a partition of the disk
+  // (I1, REQ-F-F2-2).
+  const skipped = new Set(excludes.map(excluded => resolve(excluded)));
   let bytes = 0;
   let entries = 0;
   const pending = [path];
@@ -241,8 +247,9 @@ export function measure(path) {
       continue;
     }
     for (const dirent of dirents) {
-      entries += 1;
       const child = join(current, dirent.name);
+      if (skipped.has(resolve(child))) continue;
+      entries += 1;
       if (dirent.isDirectory()) { pending.push(child); continue; }
       if (!dirent.isFile()) continue;
       let childStats;

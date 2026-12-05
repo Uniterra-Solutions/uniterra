@@ -67,7 +67,7 @@ test('an update with no recorded application only syncs the home', async () => {
   // writes anything (REQ-F-F4-1).
   assert.deepEqual(lines, [
     'uniterra: this update replaces the current version in place.',
-    'uniterra: home is in line with this delivery',
+    'uniterra: uniterra is up to date with this delivery',
   ])
 })
 
@@ -78,14 +78,14 @@ test('an update restarts the gateway and then replaces a recorded application', 
   })
   const result = await updateProduct(options)
   assert.deepEqual(calls, ['stop', 'prepare', 'start:127.0.0.1:6123', 'refresh'])
-  assert.equal(lines.at(-1), 'uniterra: home is in line with this delivery')
+  assert.equal(lines.at(-1), 'uniterra: uniterra is up to date with this delivery')
   assert.equal(lines[0], 'uniterra: this update replaces the current version in place.')
   assert.equal(result.refreshed, true)
   assert.deepEqual(lines, [
     'uniterra: this update replaces the current version in place.',
     'uniterra: gateway restarted at http://127.0.0.1:6123',
     'uniterra: the desktop application was replaced from this delivery',
-    'uniterra: home is in line with this delivery',
+    'uniterra: uniterra is up to date with this delivery',
   ])
 })
 

@@ -82,12 +82,12 @@ function acquireStartLock(home) {
       if (error?.code !== 'EEXIST') throw error;
       const holder = Number(readFileSync(path, 'utf8').trim());
       if (Number.isSafeInteger(holder) && isAlive(holder)) {
-        throw new CliError('start-in-progress', `process ${String(holder)} is already starting this home's gateway`);
+        throw new CliError('start-in-progress', 'another uniterra command is already starting the background service');
       }
       rmSync(path, { force: true });
     }
   }
-  throw new CliError('start-in-progress', 'another start holds this home\'s lock');
+  throw new CliError('start-in-progress', 'another uniterra command is already starting the background service');
 }
 
 /**
@@ -100,15 +100,15 @@ export async function readGateway(home) {
   if (read.kind === 'absent') return { kind: 'stopped', stale: false };
   if (read.kind === 'unreadable') return { kind: 'unreadable', detail: read.detail };
   const state = read.state;
-  if (state.home !== home) return { kind: 'stopped', stale: true, detail: `the record names ${state.home}, not ${home}` };
-  if (!isAlive(state.pid)) return { kind: 'stopped', stale: true, detail: `the recorded process ${String(state.pid)} is gone` };
+  if (state.home !== home) return { kind: 'stopped', stale: true, detail: 'the background service belongs to a different installation' };
+  if (!isAlive(state.pid)) return { kind: 'stopped', stale: true, detail: 'the background service is no longer running' };
   const answered = await probeGateway(state);
   if (answered === true) return { kind: 'running', state };
   if (answered === false) {
-    return { kind: 'stopped', stale: true, detail: `process ${String(state.pid)} no longer answers as this home's gateway` };
+    return { kind: 'stopped', stale: true, detail: 'the background service stopped answering' };
   }
   if (isGatewayCommand(commandOf(state.pid))) return { kind: 'running', state };
-  return { kind: 'unverified', detail: `process ${String(state.pid)} could not be asked; run \`uniterra status\` from a shell that can inspect processes` };
+  return { kind: 'unverified', detail: 'uniterra cannot read the state of its background service.' };
 }
 
 /**
@@ -131,7 +131,7 @@ export function prepareHome(root, home) {
     env: childEnvironment(home, explicit),
   });
   if (result.error !== undefined) {
-    throw new CliError('installer-failed', `the home could not be prepared: ${result.error.message}`);
+    throw new CliError('installer-failed', 'uniterra could not prepare its own folder.');
   }
   return result.status ?? 1;
 }
@@ -159,7 +159,7 @@ export async function startGateway(options) {
   } = options;
   const current = await readGateway(home);
   if (current.kind === 'running') {
-    throw new CliError('already-running', `a gateway is already serving this home at ${current.state.origin}`, {
+    throw new CliError('already-running', 'uniterra is already running a background service.', {
       hint: 'run `uniterra status` to inspect it, or `uniterra restart` to replace it',
     });
   }
@@ -168,7 +168,7 @@ export async function startGateway(options) {
   }
   if (current.kind === 'unreadable') {
     throw new CliError('state-unreadable', current.detail, {
-      hint: 'run `uniterra stop` to clear the record and start again',
+      hint: 'run `uniterra stop`, then start again',
     });
   }
   const directory = gatewayDirOf(home);

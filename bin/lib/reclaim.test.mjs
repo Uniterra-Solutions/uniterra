@@ -26,6 +26,7 @@ import {
   DEFAULT_KEEP_VERSIONS, planRetention, removalLogPathOf, runRetention, tooDangerousToRemove,
 } from './reclaim.mjs';
 import { TRASH_PREFIX } from './locations.mjs';
+import { footprintPathOf, writeFootprint } from './footprint.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-reclaim-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -60,6 +61,30 @@ function deliver(m, version, installedAt, bytes = 100) {
 /** Record one successful start of a tree. */
 function start(m, version, tree, at) {
   appendLaunch(m.home, { version, source: tree, at: new Date(at) });
+}
+
+/**
+ * A complete footprint record for whatever trees the machine now carries.
+ *
+ * A removal needs a record it can read (I7), so every case that expects one to
+ * happen has to leave the machine in the state a real install would: measured.
+ * @param {object} m - the machine.
+ * @param {string[]} versions - the versions present.
+ */
+function measured(m, versions) {
+  mkdirSync(join(m.home, 'occupancy'), { recursive: true });
+  writeFootprint(m.home, {
+    measuredAt: '2026-12-05T00:00:00.000Z',
+    entries: versions.map(version => ({
+      id: `tree/${version}`,
+      label: `Source ${version}`,
+      path: join(m.sourceRoot, version),
+      kind: 'in-use',
+      bytes: 100,
+      entries: 1,
+      measuredAt: '2026-12-05T00:00:00.000Z',
+    })),
+  });
 }
 
 describe('choosing what to remove', () => {
@@ -159,6 +184,7 @@ describe('removing a tree', () => {
     deliver(m, '1.0.0', '2026-12-01T00:00:00.000Z');
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
+    measured(m, ['1.0.0', '1.0.1', '1.0.2']);
     const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
     assert.equal(outcome.busy, false);
     assert.deepEqual(outcome.removed.map(tree => tree.version), ['1.0.0']);
@@ -173,8 +199,10 @@ describe('removing a tree', () => {
     deliver(m, '1.0.0', '2026-12-01T00:00:00.000Z', 4 * 1024 ** 2);
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
+    measured(m, ['1.0.0', '1.0.1', '1.0.2']);
     runRetention({ home: m.home, sourceRoot: m.sourceRoot });
-    const lines = readFileSync(removalLogPathOf(m.home), 'utf8').trim().split('\n');
+    const lines = readFileSync(removalLogPathOf(m.home), 'utf8')
+      .trim().split('\n').filter(line => line.includes('removed 1.0.0'));
     assert.equal(lines.length, 1);
     // Kept trees are named newest first, the order the plan keeps them in.
     assert.match(lines[0], /removed 1\.0\.0 \(4 MB\) — not in use; kept 1\.0\.2, 1\.0\.1/u);
@@ -192,6 +220,7 @@ describe('removing a tree', () => {
     const m = machine();
     deliver(m, '1.0.0', '2026-12-01T00:00:00.000Z');
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
+    measured(m, ['1.0.0', '1.0.1']);
     const half = join(m.sourceRoot, `${TRASH_PREFIX}1.0.0-2026-12-04T00-00-00-000Z-99`);
     mkdirSync(half, { recursive: true });
     writeFileSync(join(half, 'left.bin'), 'x');
@@ -224,6 +253,7 @@ describe('one writer at a time', () => {
     deliver(m, '1.0.0', '2026-12-01T00:00:00.000Z');
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
+    measured(m, ['1.0.0', '1.0.1', '1.0.2']);
     const { acquireFootprintLock } = process.getBuiltinModule('node:fs');
     // Hold the lock the way the measurement half would.
     const footprint = process.getBuiltinModule('node:fs');
@@ -254,5 +284,87 @@ describe('paths this must never touch', () => {
 
   it('allows a version tree below a source root', () => {
     assert.equal(tooDangerousToRemove('/Users/x/.local/share/uniterra/source/1.0.0', '/Users/x/.uniterra'), false);
+  });
+});
+
+// --- I7 / REQ-A-C-3: a removal needs a record it can use ---------------
+
+describe('a machine this product cannot account for', () => {
+  /**
+   * A machine with two trees past the keep count, so a working record would
+   * remove one — which is what makes "removed nothing" a real observation.
+   */
+  function threeTrees() {
+    const m = machine();
+    deliver(m, '1.0.0', '2026-12-01T00:00:00.000Z');
+    deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
+    deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
+    return m;
+  }
+
+  /** A complete footprint record for a machine, as the writer would leave it. */
+  function recordFor(m) {
+    mkdirSync(join(m.home, 'occupancy'), { recursive: true });
+    writeFootprint(m.home, {
+      measuredAt: '2026-12-05T00:00:00.000Z',
+      entries: ['1.0.0', '1.0.1', '1.0.2'].map(version => ({
+        id: `tree/${version}`,
+        label: `Source ${version}`,
+        path: join(m.sourceRoot, version),
+        kind: 'in-use',
+        bytes: 100,
+        entries: 1,
+        measuredAt: '2026-12-05T00:00:00.000Z',
+      })),
+    });
+  }
+
+  it('removes nothing when nothing has ever been measured', () => {
+    const m = threeTrees();
+    const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
+    assert.equal(outcome.refused, true);
+    assert.deepEqual(outcome.removed, []);
+    assert.deepEqual(readdirSync(m.sourceRoot).sort(), ['1.0.0', '1.0.1', '1.0.2']);
+    assert.match(outcome.log.join('\n'), /removed nothing/u);
+  });
+
+  it('removes nothing when the record is damaged', () => {
+    const m = threeTrees();
+    recordFor(m);
+    writeFileSync(footprintPathOf(m.home), '{"schemaVersion":1,"entries":[{"id"');
+    const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
+    assert.equal(outcome.refused, true);
+    assert.deepEqual(readdirSync(m.sourceRoot).sort(), ['1.0.0', '1.0.1', '1.0.2']);
+  });
+
+  it('removes nothing when the record comes from a version it cannot read', () => {
+    const m = threeTrees();
+    mkdirSync(join(m.home, 'occupancy'), { recursive: true });
+    const body = '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}';
+    writeFileSync(footprintPathOf(m.home), body);
+    const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
+    assert.equal(outcome.refused, true);
+    assert.deepEqual(readdirSync(m.sourceRoot).sort(), ['1.0.0', '1.0.1', '1.0.2']);
+    assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
+  });
+
+  it('removes the old tree once a usable record exists', () => {
+    // The control: the same machine, with a record it can read.
+    const m = threeTrees();
+    recordFor(m);
+    const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
+    assert.notEqual(outcome.refused, true);
+    assert.deepEqual(outcome.removed.map(tree => tree.version), ['1.0.0']);
+    assert.deepEqual(readdirSync(m.sourceRoot).sort(), ['1.0.1', '1.0.2']);
+  });
+
+  it('does not finish an interrupted removal either when it cannot account for the machine', () => {
+    const m = threeTrees();
+    const half = join(m.sourceRoot, `${TRASH_PREFIX}1.0.0-old`);
+    mkdirSync(half, { recursive: true });
+    writeFileSync(join(half, 'left.bin'), 'x');
+    const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
+    assert.equal(outcome.refused, true);
+    assert.equal(existsSync(half), true, 'an interrupted removal waits for a usable record too');
   });
 });

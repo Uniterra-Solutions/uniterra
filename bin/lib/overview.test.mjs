@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, ut
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { readFootprint } from './footprint.mjs';
 
 import {
   footprintBytesOf, footnoteOf, groupsOf, offersOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
@@ -367,5 +368,132 @@ describe('a record from another release', () => {
     assert.equal(measured.written, false);
     assert.match(measured.reason, /schema 42/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
+  });
+});
+
+// --- I1 against the disk itself, not just against itself ---------------
+
+describe('the footprint is what is on disk, counted once', () => {
+  /**
+   * The true size of a set of paths, measured independently of the record.
+   *
+   * This is the oracle the identity actually needs: not "the three groups add up
+   * to the number we printed" (that only says our arithmetic is consistent) but
+   * "the number we printed is what is on the disk".
+   * @param {string[]} paths - the paths the footnote says are covered.
+   * @returns {number} the bytes.
+   */
+  function trueBytesOf(paths) {
+    let total = 0;
+    const seen = new Set();
+    for (const path of paths) {
+      const pending = [path];
+      while (pending.length > 0) {
+        const current = pending.pop();
+        let stats;
+        try {
+          stats = statSync(current);
+        } catch {
+          continue;
+        }
+        if (!stats.isDirectory()) {
+          const real = `${current}:${String(stats.ino)}`;
+          if (seen.has(real)) continue;
+          seen.add(real);
+          total += stats.size;
+          continue;
+        }
+        let names;
+        try {
+          names = readdirSync(current);
+        } catch {
+          continue;
+        }
+        for (const name of names) pending.push(join(current, name));
+      }
+    }
+    return total;
+  }
+
+  it('counts a tree with build output once, not twice', () => {
+    // The case that was missing: a delivered tree that actually carries the
+    // build output a real install produces.
+    const m = machine();
+    const tree = deliver(m, '1.0.2', 4000);
+    mkdirSync(join(tree, '.archives'), { recursive: true });
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const true_bytes = trueBytesOf(model.paths);
+    const error = Math.abs(model.totalBytes - true_bytes) / true_bytes;
+    assert.ok(
+      error < 0.05,
+      `reported ${String(model.totalBytes)} against ${String(true_bytes)} on disk (${(error * 100).toFixed(1)}% error)`,
+    );
+  });
+
+  it('puts every byte of a tree in exactly one group', () => {
+    const m = machine();
+    deliver(m, '1.0.2', 4000);
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const ids = model.record.entries.map(entry => entry.id);
+    assert.equal(new Set(ids).size, ids.length);
+    const treeEntry = model.record.entries.find(entry => entry.id === 'tree/1.0.2');
+    const buildEntry = model.record.entries.find(entry => entry.id === 'build-output/1.0.2');
+    assert.ok(buildEntry.bytes > 0);
+    // The two entries must partition the tree: their sum is the tree on disk,
+    // which is false the moment the tree entry also counts what is inside it.
+    assert.ok(buildEntry.bytes > 0);
+    const combined = treeEntry.bytes + buildEntry.bytes;
+    const whole = (() => {
+      let total = 0;
+      const pending = [join(m.sourceRoot, '1.0.2')];
+      while (pending.length > 0) {
+        const current = pending.pop();
+        const stats = statSync(current);
+        if (!stats.isDirectory()) { total += stats.size; continue; }
+        for (const name of readdirSync(current)) pending.push(join(current, name));
+      }
+      return total;
+    })();
+    assert.equal(combined, whole, 'the two pieces must add up to the tree on disk');
+  });
+
+  it('counts a real machine the way du does', () => {
+    const m = machine();
+    const tree = deliver(m, '1.0.2', 8000);
+    mkdirSync(join(m.home, 'profiles', 'uniterra'), { recursive: true });
+    writeFileSync(join(m.home, 'profiles', 'uniterra', 'package.json'), '{}'.repeat(500));
+    writeFileSync(join(tree, 'uniterra-1.0.2.tar.gz'), 'x'.repeat(3000));
+    mkdirSync(join(m.sourceRoot, '.archives'), { recursive: true });
+    writeFileSync(join(m.sourceRoot, '.archives', 'uniterra-1.0.1.tar.gz'), 'x'.repeat(2000));
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const true_bytes = trueBytesOf(model.paths);
+    const error = Math.abs(model.totalBytes - true_bytes) / true_bytes;
+    assert.ok(error < 0.05, `error ${(error * 100).toFixed(1)}%`);
+  });
+});
+
+describe('the record remembers what an entry does not count', () => {
+  it('keeps the excluded paths, so measuring again does not double count', () => {
+    const m = machine();
+    deliver(m, '1.0.2', 4000);
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const reading = readFootprint(m.home);
+    assert.equal(reading.kind, 'ok');
+    const tree = reading.record.entries.find(entry => entry.id === 'tree/1.0.2');
+    assert.ok(Array.isArray(tree.excludes), 'the tree entry must record what it leaves to other entries');
+    assert.ok(tree.excludes.length > 0);
+  });
+
+  it('measures the same total twice in a row', () => {
+    const m = machine();
+    deliver(m, '1.0.2', 4000);
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const first = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }).totalBytes;
+    measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const second = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }).totalBytes;
+    assert.equal(second, first);
   });
 });

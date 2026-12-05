@@ -13,7 +13,7 @@
   },
   "scripts": {
     "build:vendored-dsh": "node scripts/build-vendored-dsh.mjs",
-    "test:unit": "node --test bin/lib/*.test.mjs packages/uniterra-gateway/src/*.test.mjs packages/uniterra/bootstrap/*.test.mjs packages/uniterra/src/*.test.mjs scripts/install-uniterra.test.mjs",
+    "test:unit": "node --test bin/lib/*.test.mjs packages/uniterra-gateway/src/*.test.mjs packages/uniterra/bootstrap/*.test.mjs packages/uniterra/src/*.test.mjs scripts/*.test.mjs scripts/install-uniterra.test.mjs",
     "verify:linux": "testing/docker/run.sh"
   }
 }

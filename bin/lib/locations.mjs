@@ -38,6 +38,7 @@ const DESKTOP_BUILD = join('vendor', 'dsh-harness', 'apps', 'desktop', '.desktop
  *   path: string,
  *   kind: 'in-use' | 'rebuildable' | 'download-cache' | 'archive' | 'trash',
  *   detail?: string,
+ *   excludes?: string[],
  * }} Location
  */
 
@@ -148,13 +149,22 @@ export function boundLocationsOf({ home, env, userHome, applicationPath }) {
 
   // The delivered trees: each version's build output, then each version itself.
   const { versions, trash } = treesOf(sourceRoot);
-  for (const tree of versions) locations.push(...buildOutputOf(tree.path, tree.version));
+  // A tree is counted as two disjoint pieces, never as a tree plus the pieces
+  // inside it: the build output that can be reclaimed, and everything else in
+  // the tree, which is what an install actually is. Counting the whole tree and
+  // its build output would report the same bytes twice and make the total larger
+  // than the disk (I1, REQ-F-F2-2).
   for (const tree of versions) {
+    const output = buildOutputOf(tree.path, tree.version);
+    for (const location of output) locations.push(location);
     locations.push({
       id: `tree/${tree.version}`,
       label: `Source ${tree.version}`,
       path: tree.path,
       kind: 'in-use',
+      // The reclaimable pieces are counted on their own, so this entry counts
+      // everything except them.
+      excludes: output.map(location => location.path),
       detail: 'a delivered version; the retention rule removes the ones that are no longer in use',
     });
   }

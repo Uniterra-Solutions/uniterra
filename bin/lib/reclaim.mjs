@@ -227,7 +227,7 @@ export function finishInterruptedRemovals(sourceRoot) {
  * @param {{version?: string, source?: string}} [options.delivery] - the delivery record.
  * @param {number} [options.keepVersions] - how many trees to keep.
  * @param {Date} [options.now] - the clock.
- * @returns {{busy: boolean, plan: object | undefined, removed: object[], kept: object[], log: string[]}} the outcome.
+ * @returns {{busy: boolean, refused?: boolean, reason?: string, plan: object | undefined, removed: object[], kept: object[], log: string[]}} the outcome.
  */
 export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, now = new Date() }) {
   let release;
@@ -240,17 +240,41 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
   try {
     const runId = `${now.toISOString().replace(/[:.]/gu, '-')}-${String(process.pid)}`;
     const lines = [];
-    const interrupted = finishInterruptedRemovals(sourceRoot);
+    const reading = readFootprint(home);
+    // Finishing an interrupted removal also deletes, so it takes the same gate:
+    // a `.trash-*` name is this product's own mark, but the decision to spend a
+    // removal is still one that needs a usable record.
+    const interrupted = reading.kind === 'ok'
+      ? finishInterruptedRemovals(sourceRoot)
+      : { finished: [], failed: [] };
     for (const name of interrupted.finished) {
       lines.push(`${now.toISOString()} runId=${runId} removed an interrupted removal (${name})`);
     }
-    const reading = readFootprint(home);
+    // I7 / REQ-A-C-3: a removal must be able to prove what it is removing, and
+    // the proof comes from the record. A machine that has never been measured,
+    // or whose record is damaged, or whose record this version cannot read, is
+    // not a machine where this product knows enough to delete several gigabytes
+    // — so it removes nothing and says why.
+    if (reading.kind !== 'ok') {
+      const reason = reading.kind === 'absent'
+        ? 'nothing has been measured on this machine yet, so no version tree could be proven safe to remove'
+        : `the footprint record cannot be used (${reading.detail}), so no version tree could be proven safe to remove`;
+      return {
+        busy: false,
+        refused: true,
+        reason,
+        plan: undefined,
+        removed: [],
+        kept: [],
+        log: [`${now.toISOString()} runId=${runId} removed nothing — ${reason}`],
+      };
+    }
     const plan = planRetention({
       home,
       sourceRoot,
       delivery,
       keepVersions,
-      entries: reading.kind === 'ok' ? reading.record.entries : [],
+      entries: reading.record.entries,
     });
     const keptText = plan.keep.length === 0
       ? 'nothing'

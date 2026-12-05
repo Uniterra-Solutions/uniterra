@@ -152,7 +152,7 @@ export function footnoteOf({ paths, home, uncategorised = [] }) {
     `What this total covers (nothing outside it is counted):`,
     ...paths.map(path => `  ${path}`),
     'The application itself is listed under "In use" and is never offered for removal; removing it is uninstall\'s job.',
-    `This reading covers ${home} only. Another installation made with a different home is not counted here, and this product cannot enumerate those.`,
+    'This reading covers this machine\'s main installation only. Another installation that keeps its data elsewhere is not counted here, and this product cannot list those.',
   ];
   if (uncategorised.length > 0) {
     lines.push(`These locations are known but could not be placed in a category: ${uncategorised.join(', ')}`);

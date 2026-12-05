@@ -187,7 +187,7 @@ Exit codes:
      a purge was not confirmed
 `,
   space: `Usage: uniterra space [--json] [--refresh] [--keep-versions N]
-                     [--banner] [--dismiss]
+                     [--banner] [--dismiss] [--reclaim [WHAT] [--yes]]
 
 Show how much disk this product uses, split into what is in use, what can be
 reclaimed, and what was already marked for removal. Every size carries the
@@ -201,6 +201,12 @@ Options:
   --refresh           measure again now (a few seconds); without it the command
                       reads the last measurement and says how old it is
   --keep-versions N   keep the last N versions instead of the last two
+  --reclaim [WHAT]    remove what can be removed: all (the default),
+                      rebuildable (rebuilt in about 2.5 minutes, no download) or
+                      download (fetched again on the next build). Lists every
+                      path and size, then asks you to type REMOVE
+  --yes               with --reclaim, confirm without asking
+  --answer WORD       answer the confirmation from a script
   --banner            ask whether this launch should mention disk use at all
   --dismiss           record that the person said "not now" (for thirty days)
 
@@ -208,7 +214,8 @@ Exit codes:
   0  a measurement was shown
   1  this machine has never been measured, or the record cannot be read
 
-Nothing is deleted by this command, and merely looking writes nothing.
+Merely looking writes nothing and deletes nothing. Only --reclaim deletes, and
+only after listing every path and asking you to confirm.
 `,
   doctor: `Usage: uniterra doctor
 

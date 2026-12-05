@@ -89,6 +89,22 @@ describe('who may purge', () => {
     assert.match(lines.join('\n'), /needs a confirmation/u);
     assert.match(lines.join('\n'), /non-interactive flag/u);
   });
+
+  it('says nothing was deleted when no terminal could ask', () => {
+    // The requirement is that a refused purge says it deleted nothing, in both
+    // arms: a person who is told only "this needs confirmation" cannot tell
+    // whether anything happened.
+    const lines = purgeRefusalLinesOf('needs-confirmation', ['This will delete 1.0 GB:']);
+    assert.match(lines.join('\n'), /Nothing was deleted/u);
+    assert.match(lines.join('\n'), /still registered/u);
+  });
+
+  it('says nothing was deleted in every refusal arm', () => {
+    for (const reason of ['cancelled', 'needs-confirmation']) {
+      const text = purgeRefusalLinesOf(reason, ['This will delete 1.0 GB:']).join('\n');
+      assert.match(text, /Nothing was deleted/u, reason);
+    }
+  });
 });
 
 describe('where a purge looks', () => {
