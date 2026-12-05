@@ -639,17 +639,24 @@ function runProfileInstall(plan, work, home) {
   const launcher = launcherInvocation();
   // The launcher's own forwarder refuses to run when a declared bundle does not
   // resolve from the profile (it cannot load the profile it is asked to install
-  // into), and a missing bundle is exactly the state this step repairs. That
-  // profile gets the invocation the forwarder would have run; one that is only
-  // behind on versions still resolves, so it keeps the forwarder.
-  const direct = reserved || work.missing.length > 0;
+  // into), and a missing bundle is exactly the state this step repairs. A
+  // profile whose bundle sits at the wrong version resolves fine, so it used to
+  // keep the forwarder — but the forwarder runs a plain `pnpm install`, which
+  // answers "Already up to date" when its lockfile and modules record agree with
+  // package.json even though the tree still holds the older package. The repair
+  // then reported failure for something it had never actually attempted.
+  //
+  // Both states therefore take the invocation the forwarder would have run, so
+  // this run can pass the flag that makes pnpm look at the tree. It is the same
+  // `pnpm install` either way; only the caller changes.
+  const direct = reserved || work.missing.length > 0 || work.stale.length > 0;
   const command = direct
     ? 'pnpm install'
     : launcher.display + ' plugin --profile ' + plan.name + ' install';
   const because = reserved
     ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile'
     : direct
-      ? ' in the profile directory, because a missing declared bundle cannot be resolved for the launcher\'s forwarder'
+      ? ' in the profile directory, because the launcher\'s forwarder would run a plain install that cannot repair what this profile needs'
       : '';
   const reasons = [];
   if (work.missing.length > 0) {
@@ -672,10 +679,19 @@ function runProfileInstall(plan, work, home) {
   // directory, and it asks a terminal first. The start this repair exists for
   // may be a detached one, so the run answers for the user instead of hanging.
   const confirmPurge = '--config.confirmModulesPurge=false';
-  // A package that is gone from a hoisted tree is not what `pnpm install`
-  // checks: its own record still says the lockfile is satisfied. `--force` makes
-  // the repair real instead of a 200 ms "up to date" over a missing bundle.
-  const installArgs = ['install', confirmPurge, ...(work.missing.length > 0 ? ['--force'] : [])];
+  // What `pnpm install` checks is its own record, not the tree: a bundle that is
+  // gone from a hoisted tree, or one the home left behind at an older version,
+  // is invisible to it, and it answers "Already up to date" in under a second
+  // while the tree still holds the wrong thing. `--force` makes the repair real
+  // for both: it re-checks what is actually on disk instead of trusting the
+  // lockfile and the modules manifest.
+  //
+  // It is scoped to exactly those two cases. A run with nothing stale and
+  // nothing missing stays a plain `install`, so the ordinary start does not pay
+  // for a full re-check; and `--force` was measured to leave a package the user
+  // installed themselves (one no manifest declares) in place.
+  const needsForce = work.missing.length > 0 || work.stale.length > 0;
+  const installArgs = ['install', confirmPurge, ...(needsForce ? ['--force'] : [])];
   const result = direct
     ? spawnSync('pnpm', installArgs, { cwd: plan.dir, stdio: 'inherit' })
     : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install', confirmPurge], {
