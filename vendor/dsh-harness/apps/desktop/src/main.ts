@@ -33,6 +33,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopRemoteHost } from './remote-host.ts'
+import { resolveMachineTarget } from './remote-switch.ts'
 import { EnsuredGatewayHost, ensureGateway } from './gateway-ensure.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
@@ -577,10 +578,21 @@ async function main(): Promise<void> {
     // backend and this shell only attaches; a packaged launch with no record ensures the product's
     // gateway, which outlives the window; an unpackaged launch is the development shell and starts
     // its own Host, because a maintainer's build has no installed product home to attach to.
+    // The launch record this shell attaches to, named here because the seam
+    // between the CLI and the shell is exactly this variable.
     const gatewayState = process.env.UNITERRA_GATEWAY_STATE
+    // A launch that carries a record was already decided by the CLI, which owns
+    // tunnels, so the shell attaches to exactly what it was handed. Otherwise the
+    // machine the user last chose decides, read afresh on every start: changing
+    // that choice is a stop and a start of the backend, not a second window.
+    const chosen = gatewayState === undefined || gatewayState === ''
+      ? resolveMachineTarget(resolveDshHome())
+      : undefined
     const host = gatewayState !== undefined && gatewayState !== ''
       ? new DesktopRemoteHost(gatewayState)
-      : !app.isPackaged
+      : chosen?.kind === 'remote'
+        ? DesktopRemoteHost.forTunnel(chosen.url)
+        : !app.isPackaged
         ? new DesktopHostProcess(resources.node, resources.dsh, activeProject,
           hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
           primaryRuntime,

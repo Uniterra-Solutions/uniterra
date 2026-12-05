@@ -88,12 +88,44 @@ export async function probeGatewayRecord(record: GatewayRecord): Promise<void> {
  */
 export class DesktopRemoteHost {
   readonly #record: GatewayRecord
+  readonly #attaches: boolean
 
   /**
-   * @param statePath - the gateway record named by the CLI.
+   * @param source - the gateway record's path, or a record this class built.
    */
-  constructor(statePath: string) {
-    this.#record = readGatewayRecord(statePath)
+  constructor(source: string | GatewayRecord) {
+    if (typeof source === 'string') {
+      this.#record = readGatewayRecord(source)
+      this.#attaches = true
+    } else {
+      this.#record = source
+      this.#attaches = false
+    }
+  }
+
+  /**
+   * Attach to a tunnel this computer's loopback exposes.
+   *
+   * A remote machine is reached through a tunnel the CLI owns, which terminates
+   * on this computer's own loopback, so the address built here must still pass the
+   * same loopback rule as a record read from disk. Going round that rule for a
+   * tunnel would be the one way this feature could widen the shell's trust
+   * boundary, and it does not.
+   *
+   * @param url - the address the tunnel answers on.
+   * @returns the host.
+   */
+  static forTunnel(url: string): DesktopRemoteHost {
+    let parsed: URL
+    try {
+      parsed = new URL(url)
+    } catch {
+      throw new Error(`desktop: the tunnel named an invalid address ${JSON.stringify(url)}`)
+    }
+    if (!isLoopback(parsed.hostname)) {
+      throw new Error(`desktop: the tunnel at ${parsed.hostname} is not a loopback address`)
+    }
+    return new DesktopRemoteHost({ pid: 0, home: '', origin: url, url, injections: [], startedAt: '', version: '' })
   }
 
   /**
@@ -101,7 +133,10 @@ export class DesktopRemoteHost {
    * @returns the address and boot injections the Web document needs.
    */
   async start(): Promise<{ url: string; injections: readonly unknown[] }> {
-    await probeGatewayRecord(this.#record)
+    // A tunnel is not a record the CLI published: there is no process id to
+    // compare and no boot injections to read. Connecting through it proves the
+    // path, which is exactly what the CLI did before handing it over.
+    if (this.#attaches) await probeGatewayRecord(this.#record)
     return { url: this.#record.url, injections: this.#record.injections }
   }
 
