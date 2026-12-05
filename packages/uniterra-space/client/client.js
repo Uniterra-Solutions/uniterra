@@ -127,14 +127,23 @@ window.__ModuleLoader__.load({
       // The answer is read once per launch: the banner reports a condition that
       // changes over days, not over seconds, and asking again would be the
       // product interrupting twice for the same fact.
-      const pending = readBanner()
       ctx.slots.inject(SLOT, () => ctx.slots.register({
         name: SLOT,
         id: BANNER_ID,
-        inject: () => ({ model: pending }),
-      }, componentProps => {
+      }, () => {
+        // The host's answer arrives asynchronously, so the component waits for
+        // it rather than being handed the promise: a promise carries no
+        // `.show`, and a banner that reads one renders nothing at all, every
+        // time, which is what this used to do.
+        const [model, setModel] = React.useState(undefined)
         const [visible, setVisible] = React.useState(true)
-        const { model } = componentProps
+        React.useEffect(() => {
+          let live = true
+          readBanner().then(answer => {
+            if (live) setModel(answer)
+          })
+          return () => { live = false }
+        }, [])
         if (model === undefined || model.show !== true || !visible) return null
         return h(SpaceBanner, {
           model,

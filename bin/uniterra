@@ -38,6 +38,7 @@ import {
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
 import { planRetention, runRetention } from './lib/reclaim.mjs';
+import { clearPendingTidy, notePendingTidy, tidyOwedBy } from './lib/pending-tidy.mjs';
 import { refusalLines } from './lib/refusals.mjs';
 import { servicesOf } from './lib/sessions.mjs';
 import { measure } from './lib/footprint.mjs';
@@ -239,6 +240,31 @@ function recordStart(origin) {
     appendLaunch(home, { version, source: root, origin });
   } catch (error) {
     process.stderr.write(`uniterra: this start could not be recorded (${error?.message ?? String(error)}); no old version will be removed until it is\n`);
+    return;
+  }
+  payPendingTidy();
+}
+
+/**
+ * Pay the tidy-up an update left owed, now that this version has started.
+ *
+ * Quiet on purpose: this runs on the start path, where the product being up
+ * matters more than a gigabyte. A failure changes nothing and is not reported
+ * as if something were wrong with the start.
+ */
+function payPendingTidy() {
+  const owed = tidyOwedBy({ home, version });
+  if (!owed.owes) return;
+  try {
+    const outcome = runRetention({ home, sourceRoot: sourceRootOf(process.env), delivery: deliveryOf(home) });
+    clearPendingTidy(home);
+    for (const tree of outcome.removed ?? []) {
+      process.stderr.write(tree.removed === true
+        ? `uniterra: removed version ${tree.version} — it was not in use\n`
+        : `uniterra: could not remove version ${tree.version}; it will be finished later\n`);
+    }
+  } catch {
+    // The note stays, so the next start tries again.
   }
 }
 
@@ -408,7 +434,14 @@ async function commandUpdate(args) {
       // once the version now installed has been started at least once (D4).
       const verdict = retentionMayRun({ launches: history, version });
       if (!verdict.mayRun) {
-        process.stdout.write(`uniterra: no old version was removed this time — ${verdict.reason}. It happens after the next start.\n`);
+        // The update is done but nobody has seen this version start, so the old
+        // trees stay and the note is paid by that start (D4, REQ-F-F5-7).
+        try {
+          notePendingTidy(home, { version, reason: verdict.reason });
+        } catch {
+          // A note that cannot be written only costs a later tidy-up, never the update.
+        }
+        process.stdout.write(`uniterra: the old version was kept for now — ${verdict.reason}. It is removed after this version starts.\n`);
         return { busy: false, removed: [], log: [] };
       }
       return runRetention({ home, sourceRoot, delivery });

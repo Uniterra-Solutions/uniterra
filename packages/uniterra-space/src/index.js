@@ -25,6 +25,7 @@ import { readSpaceState } from '../../../bin/lib/banner.mjs'
 import { spaceModelOf } from '../../../bin/lib/space.mjs'
 import { bannerOf, bannerVerdictOf, dismissBanner } from '../../../bin/lib/banner.mjs'
 import { sizeText } from '../../../bin/lib/footprint.mjs'
+import { unmeasuredTextOf } from '../../../bin/lib/overview.mjs'
 
 /** The plugin's name, used by the loader in diagnostics; equal to the package name. */
 export const name = 'uniterra-space'
@@ -67,9 +68,17 @@ function bannerModelOf(home) {
     return { status: 'refused', reason: `this window cannot read its disk use (${error?.message ?? String(error)})`, show: false }
   }
   if (model.reading.kind !== 'ok') {
-    // Never measured, or measured and damaged: no sentence is owed, because a
-    // banner exists to report a number and there is no number (I3, I8).
-    return { status: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged', show: false }
+    // Never measured, or measured and damaged: no banner is owed, because a
+    // banner reports a number and there is no number (I3). But the two readings
+    // are different facts and the window has to say which (I8, REQ-F-F2-5): a
+    // person whose record is damaged would otherwise be told to measure again
+    // over a record that is broken.
+    const notice = unmeasuredTextOf(model.reading)
+    return {
+      status: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged',
+      show: false,
+      notice: { heading: notice.heading, detail: notice.detail, next: notice.command },
+    }
   }
   const verdict = bannerVerdictOf({
     totalBytes: model.totalBytes,

@@ -142,11 +142,13 @@ test('the retention rule runs once the new version has been started', () => {
   assert.equal(verdict.mayRun, true)
 })
 
-test('a machine with no start history at all may still tidy up', () => {
-  // A machine upgraded into this feature has no history: refusing to tidy would
-  // leave the very trees this release exists to remove.
+test('a machine with no start history at all does not tidy up', () => {
+  // D4 is a conjunction, and this is the case where neither half holds. A machine
+  // upgraded into this feature has never been seen to start the new version, so
+  // nothing may be deleted on the strength of it.
   const verdict = retentionMayRun({ launches: { current: undefined }, version: '1.0.2' })
-  assert.equal(verdict.mayRun, true)
+  assert.equal(verdict.mayRun, false)
+  assert.match(verdict.reason, /has not been seen to start/u)
 })
 
 test('an update refuses with plain words that name the next step and the data', async () => {

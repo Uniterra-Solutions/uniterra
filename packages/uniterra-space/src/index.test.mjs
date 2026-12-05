@@ -137,14 +137,19 @@ describe('the bundle mounts where a window exists', () => {
 });
 
 describe('what the window is told', () => {
-  it('says no on a machine that was never measured', async () => {
+  it('says a machine was never measured, which is not the same as damaged', async () => {
     const { routes } = mount(home());
     const answer = await askBanner(routes);
     assert.equal(answer.show, false);
     assert.equal(answer.status, 'unmeasured');
+    assert.match(answer.notice.heading, /has not measured/u);
   });
 
-  it('says no on a machine whose record is damaged', async () => {
+  it('says the record is damaged rather than that nothing was measured', async () => {
+    // I8 / REQ-F-F2-5: the two readings are different, and the window must say
+    // which. A silent "no banner" here tells the person nothing, and the
+    // version that said "not measured yet" sent them to measure over a damaged
+    // record — the exact failure the invariant exists to prevent.
     const h = home();
     mkdirSync(join(h, 'occupancy'), { recursive: true });
     writeFileSync(join(h, 'occupancy', 'footprint.json'), '{"schemaVersion":1,"entries":[');
@@ -153,6 +158,21 @@ describe('what the window is told', () => {
     assert.equal(answer.show, false);
     assert.equal(answer.status, 'damaged');
     assert.equal(answer.totalBytes, undefined);
+    assert.equal(typeof answer.notice?.heading, 'string');
+    assert.match(answer.notice.heading, /cannot read/u);
+    assert.match(answer.notice.heading, /damaged|cannot read/u);
+    assert.equal(answer.notice.next, 'uniterra space --refresh');
+  });
+
+  it('says the record is from another version rather than that nothing was measured', async () => {
+    const h = home();
+    mkdirSync(join(h, 'occupancy'), { recursive: true });
+    writeFileSync(join(h, 'occupancy', 'footprint.json'), '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}');
+    const { routes } = mount(h);
+    const answer = await askBanner(routes);
+    assert.equal(answer.show, false);
+    assert.equal(answer.status, 'damaged');
+    assert.match(answer.notice.heading, /cannot read/u);
   });
 
   it('says no when the footprint is small', async () => {

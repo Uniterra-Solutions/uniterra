@@ -31,59 +31,47 @@ const PLAIN = Object.freeze({
   'gateway-unverified': {
     message: 'uniterra cannot read the state of its background service.',
     safe: 'Nothing you saved has been lost.',
-    next: 'Run `uniterra doctor`; if the problem continues, quit and reopen the app.',
+    next: 'Run `uniterra doctor`.',
   },
   'state-unreadable': {
     message: "The background service's status file is inconsistent.",
     safe: 'Your conversations and settings are intact.',
-    next: 'Run `uniterra stop`, then reopen the app.',
+    next: 'Run `uniterra stop`.',
   },
   'home-unavailable': {
     message: 'This app has not finished its first-time setup.',
     safe: 'Anything you have already saved is still there.',
-    next: 'In Terminal, run `uniterra install` once, then reopen the app.',
+    next: 'Run `uniterra install`.',
   },
   'app-running': {
     message: 'Close the uniterra window before updating.',
     safe: 'Your work will not be lost.',
-    next: 'Close the window from its menu, then run the command again.',
+    next: 'Close the window from its menu.',
   },
   'gateway-running': {
     message: "uniterra's background service is still running.",
     safe: 'Your conversations and settings are kept.',
     next: 'Run `uniterra stop`, then try again.',
   },
-  'gateway-exited': {
-    message: "uniterra's background service did not start.",
-    safe: 'Your conversations and settings are untouched.',
-    next: 'Run `uniterra doctor` to see what is wrong.',
-  },
-  'gateway-not-ready': {
-    message: "uniterra's background service did not finish starting in time.",
-    safe: 'Your conversations and settings are untouched.',
-    next: 'Run `uniterra doctor` to see what is wrong.',
-  },
-  'machine-tool-missing': {
-    message: 'This machine needs the Xcode Command Line Tools to build uniterra.',
-    safe: 'Nothing was downloaded.',
-    next: 'Install them (`xcode-select --install`), then try again.',
-  },
-  'registration-conflict': {
-    message: 'Another program already uses the command name `uniterra`.',
-    safe: 'uniterra did not replace it, and nothing was changed.',
-    next: 'Run `uniterra install --bin-dir <another folder>` to install it elsewhere.',
-  },
-  'home-unusable': {
-    message: 'uniterra could not prepare its own folder.',
-    safe: 'Your conversations and settings have not been touched.',
-    next: 'Run `uniterra doctor` to see what is wrong.',
-  },
-  'installer-failed': {
-    message: 'uniterra could not finish preparing its own folder.',
-    safe: 'Your conversations and settings have not been touched.',
-    next: 'Run `uniterra doctor` to see what is wrong.',
-  },
 });
+
+/**
+ * The refusals this release deliberately did NOT rewrite.
+ *
+ * REQ-F-F8-3 names four messages and forbids widening the scope, and the reason
+ * is in that requirement's failure shape: widening it broke a flow model's
+ * verbatim assertion once already, for a message almost nobody meets. These
+ * codes therefore keep the sentences their own code paths raise.
+ */
+export const OUT_OF_SCOPE = Object.freeze([
+  'gateway-exited',
+  'gateway-not-ready',
+  'machine-tool-missing',
+  'registration-conflict',
+  'home-unusable',
+  'installer-failed',
+  'foreign-application',
+]);
 
 /**
  * The plain-language form of a refusal, or undefined when this release does not

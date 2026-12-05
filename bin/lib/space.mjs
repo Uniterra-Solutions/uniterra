@@ -136,12 +136,15 @@ export function measureFootprint({
  */
 export function spaceModelOf({ home, env = process.env, now = new Date(), applicationPath }) {
   const reading = readFootprint(home);
-  const locations = boundLocationsOf({ home, env, userHome: homedir(), applicationPath });
   if (reading.kind !== 'ok') {
+    // Nothing has been measured, so there is no covered range to name yet. This
+    // must not be derived from the disk: listing the source root here would make
+    // "merely looking" walk it, which is the cost REQ-F-F2-4 promises the person
+    // will not pay for a machine that was never measured.
     return {
       home,
       reading,
-      paths: locations.map(location => location.path),
+      paths: [],
       totalBytes: 0,
       reclaimableBytes: 0,
       groups: [],
@@ -160,7 +163,10 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
     home,
     reading,
     record,
-    paths: locations.map(location => location.path),
+    // The covered paths a person reconciles against come from the record when
+    // there is one: a footnote built from the disk at read time would describe a
+    // different machine than the total above it (REQ-A-C-1).
+    paths: record.entries.map(entry => entry.path),
     groups,
     totalBytes: footprintBytesOf(record),
     reclaimableBytes: reclaimableBytesOf(record),
@@ -371,19 +377,33 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
         volume: model.volume,
         state: readSpaceState(home),
       })
-      : { show: false, reason: 'nothing has been measured on this machine yet' };
+      : { show: false, reason: 'there is no usable measurement to speak about' };
     const text = verdict.show
       ? bannerOf({ totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes }, sizeTextOf)
       : undefined;
+    // A record that cannot be read is not the same as one that was never
+    // taken, and this surface must say which (I8, REQ-F-F2-5). Saying "not
+    // measured yet" here would send the person to measure again over a record
+    // that is damaged, which is the failure the invariant exists to prevent.
+    const notice = model.reading.kind === 'ok' ? undefined : unmeasuredTextOf(model.reading);
     if (json) {
       stdout(`${JSON.stringify({
         command: 'space',
         banner: verdict.show
           ? { show: true, reason: verdict.reason, ...text }
           : { show: false, reason: verdict.reason },
+        ...(notice === undefined ? {} : {
+          state: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged',
+          notice: { heading: notice.heading, detail: notice.detail, next: notice.command },
+        }),
       }, null, 2)}\n`);
-    } else if (text !== undefined) {
-      for (const line of bannerLinesOf(text)) stdout(`${line}\n`);
+    } else {
+      if (text !== undefined) for (const line of bannerLinesOf(text)) stdout(`${line}\n`);
+      if (notice !== undefined) {
+        stdout(`${notice.heading}\n`);
+        stdout(`${notice.detail}\n`);
+        stdout(`Run \`${notice.command}\` to measure it.\n`);
+      }
     }
     return { status: 0 };
   }

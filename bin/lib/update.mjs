@@ -174,8 +174,15 @@ export async function updateProduct({
  * @returns {{mayRun: boolean, reason: string}} the verdict.
  */
 export function retentionMayRun({ launches, version }) {
+  // D4 is a conjunction: the update has happened AND the new version has been
+  // started at least once. A machine with no start history at all satisfies
+  // neither half, and saying "there is nothing to protect" would let an update
+  // delete gigabytes on a version nobody has seen boot yet.
   if (launches?.current === undefined) {
-    return { mayRun: true, reason: 'no earlier start is known, so there is no version to protect beyond this one' }
+    return {
+      mayRun: false,
+      reason: 'this machine has not been seen to start any version yet',
+    }
   }
   if (launches.current.version !== version) {
     return {
