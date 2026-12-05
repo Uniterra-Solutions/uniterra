@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-05
+
+### Added
+
+- **The product now knows what it occupies.** A durable record of the delivery's own footprint is written
+  when a measurement happens — at the end of an install, a build and a clean — and every presenting path
+  reads that record instead of walking the tree. `uniterra space` answers what is in use, what can be
+  reclaimed and what a report is worth, with the age of the number beside it; a path that never measured
+  says so rather than reporting zero, and a record that cannot be read says it is damaged rather than
+  pretending it never existed.
+- **Reclaiming has a door.** `uniterra space --reclaim` lists each item with its size, separates the
+  rebuildable artifacts from the download cache, names what each costs to restore, and asks for
+  confirmation before it removes anything. It deletes only what it listed, and rewrites the record after.
+- **An update says what it costs, before and after.** The disk a delivery will take and the net change on
+  the home are printed around an update instead of being discovered later.
+- **A first install states the price first.** Disk, time and the tools it needs are named before anything
+  downloads, the stages are named as they run, and a cancelled install leaves no partial tree behind.
+- **One calm banner when the footprint crosses a threshold**, in the window and not over it, shown once
+  until the reader answers, and a one-line recent-updates timeline beside it.
+- **`uniterra status` says how many background services are running and who started them**, and the
+  application that starts a backend now records itself as the one that did.
+- **`packages/uniterra-space`**, the bundle behind the banner, mounted in the desktop and gateway profiles.
+
+### Fixed
+
+- **The version repair now repairs.** A profile whose bundle sat at another version took a forwarder that
+  answered `Already up to date` without reading the tree, so a home left by an earlier delivery stayed
+  broken while the install reported it finished. A profile at the wrong version now takes a direct install
+  that looks at the tree, and one whose lockfile records an older pin is repaired rather than trusted.
+- **The CLI entry could not load, and nothing tested that it could.** `bin/uniterra` imported an export that
+  had moved; every unit test passed because no test ever loaded the entry. An import-graph check and a real
+  load now stand in front of it.
+- **Installing over a machine that never had an application printed no residual list.** `uninstall` crashed
+  on the missing record before it reached the list — on exactly the machines the list exists for.
+- **Failure messages a person reads are now in a person's words**, including the entry's own, and a standing
+  check keeps the forbidden vocabulary out.
+- **A peer suffix no longer rides into the version a pin is compared with.**
+
 ## [1.0.2] — 2026-12-05
 
 ### Fixed
