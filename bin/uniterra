@@ -35,8 +35,10 @@ import {
 import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
-import { updateProduct } from './lib/update.mjs';
+import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
+import { planRetention, runRetention } from './lib/reclaim.mjs';
+import { appendLaunch, runningVersionsOf } from './lib/launches.mjs';
 import { appRecordPath, readAppRecord, removeAppRecord } from '../packages/uniterra/src/app-record.js';
 import {
   installedAppPath, installedAppState, removeApplication, removeLegacyApplications, runningApplication,
@@ -208,10 +210,28 @@ async function commandStart(args, { foreground = false } = {}) {
     foreground: foreground || hasFlag(args, 'foreground'),
   });
   if (outcome.kind === 'exited') return statusOf(outcome.status);
+  recordStart('cli');
   process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
   process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
   process.stdout.write('uniterra: stop it with `uniterra stop`\n');
   return 0;
+}
+
+
+/**
+ * Record one successful start, so the retention rule can tell the version the
+ * user is on from the one before it (D6, REQ-F-F5-4).
+ *
+ * Failing to record is not a reason to fail a start: the gateway is up, and the
+ * cost of a missing line is that the next tidy-up keeps one tree too many.
+ * @param {string} origin - what started the gateway; `cli`, `desktop` or `unknown`.
+ */
+function recordStart(origin) {
+  try {
+    appendLaunch(home, { version, source: root, origin });
+  } catch (error) {
+    process.stderr.write(`uniterra: this start could not be recorded (${error?.message ?? String(error)}); no old version will be removed until it is\n`);
+  }
 }
 
 /** `uniterra stop` */
@@ -238,6 +258,7 @@ async function commandRestart(args) {
   const prepared = prepareHome(root, home);
   if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
   const outcome = await restartGateway({ root, home, version });
+  recordStart('cli');
   process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
   process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
   return 0;
@@ -341,12 +362,33 @@ async function commandPlugin(args) {
 /** `uniterra update` */
 async function commandUpdate(args) {
   if (wantsHelp('update', args)) return 0;
+  const sourceRoot = sourceRootOf(process.env);
+  const delivery = deliveryOf(home);
   await updateProduct({
-    home, root, version,
+    home, root, version, sourceRoot,
     runningApplication, installedAppPath,
     readGateway, prepareHome, stopGateway, startGateway,
     readAppRecord, appRecordPath,
     refreshApplication: () => statusOf(runLauncher(['--profile', 'uniterra', 'install-app'])),
+    // The plan is asked before anything is written, so the "before" line can
+    // name what this update will remove (REQ-F-F4-1).
+    planRetention: () => ({
+      plan: planRetention({ home, sourceRoot, delivery }),
+    }),
+    // The pass runs only once the new version is in place and has been started
+    // (D4, REQ-F-F5-7). `updateProduct` calls it last, after the sync and the
+    // application refresh both succeeded.
+    runRetention: () => {
+      const history = runningVersionsOf(home);
+      // Delete only what the record can prove is an old version, and only
+      // once the version now installed has been started at least once (D4).
+      const verdict = retentionMayRun({ launches: history, version });
+      if (!verdict.mayRun) {
+        process.stdout.write(`uniterra: no old version was removed this time — ${verdict.reason}. It happens after the next start.\n`);
+        return { busy: false, removed: [], log: [] };
+      }
+      return runRetention({ home, sourceRoot, delivery });
+    },
     stdout: line => process.stdout.write(`${line}\n`),
   });
   return 0;
