@@ -23,6 +23,15 @@ export {
   acquireRemoteLock, remoteRecordMode, pickFreeLocalPort, isLocalPortFree, isPortInRange,
 } from './remote-record.js'
 
+/**
+ * The sentences a person reads about remote machines. The desktop and the CLI
+ * both import this one table, which is what makes their words identical.
+ */
+export {
+  REMOTE_FAILURES, REMOTE_NOTICES, remoteSentence, remoteReasons,
+  remoteDroppedSentence, remoteRetrySentence,
+} from './remote-messages.js'
+
 /** The plugin's name, used by the loader in diagnostics. */
 export const name = 'uniterra'
 

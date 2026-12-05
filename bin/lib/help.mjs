@@ -8,7 +8,7 @@
 export const COMMANDS = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
   'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'space', 'plugin', 'help', 'version',
+  'space', 'remote', 'plugin', 'help', 'version',
 ];
 
 const TOP_LEVEL = `uniterra — run the product from the terminal
@@ -38,6 +38,7 @@ Frontends:
   tui           enter the terminal interface (the default)
 
 Other:
+  remote        manage the other machines this installation can reach
   plugin        manage a profile's plugins (forwarded to the launcher)
   help          print this help, or one command's help
   version       print the product version
@@ -230,6 +231,14 @@ Options:
 Exit codes:
   0  every required check passed
   1  at least one required check failed
+`,
+  remote: `Usage: uniterra remote <subcommand> [options] [--json]
+
+Manage the other machines this installation can reach: list, add, edit, test,
+use (and use --local), current, connect, disconnect and remove. Which machine is
+shown is one record, read by this command and by the desktop.
+
+Run \`uniterra help remote\` for the subcommands, their options and the exit codes.
 `,
   plugin: `Usage: uniterra plugin [arguments...]
 

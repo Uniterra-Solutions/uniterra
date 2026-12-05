@@ -37,6 +37,7 @@ import {
 } from './lib/register.mjs';
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
+import { commandRemote, remoteHelp } from './lib/remote.mjs';
 import { measureFootprint } from './lib/footprint-write.mjs';
 import { reclaimItems } from './lib/reclaim-space-write.mjs';
 import { planRetention, runRetention } from './lib/reclaim.mjs';
@@ -683,7 +684,12 @@ async function dispatch(argv) {
   }
   switch (first) {
     case 'help':
-      process.stdout.write(rest.length === 0 ? topLevelHelp() : commandHelp(rest[0]));
+      // `remote`'s own help lists its nine subcommands and exit codes; the
+      // top-level entry keeps only the one line, so the long text lives with
+      // the code that implements it.
+      process.stdout.write(rest.length === 0
+        ? topLevelHelp()
+        : rest[0] === 'remote' ? remoteHelp() : commandHelp(rest[0]));
       return 0;
     case 'version':
       process.stdout.write(`${version}\n`);
@@ -702,6 +708,7 @@ async function dispatch(argv) {
     case 'desktop': return commandDesktop(rest);
     case 'tui': return commandTui(rest);
     case 'plugin': return commandPlugin(rest);
+    case 'remote': return commandRemote(rest, { home });
     default: {
       const near = suggestCommands(first);
       throw new CliError('unknown-command', `unknown command ${JSON.stringify(first)}`, {

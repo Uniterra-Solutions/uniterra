@@ -59,8 +59,23 @@ const brandPath = join(repoRoot, 'packages', 'uniterra', 'src', 'brand.js');
 const commands = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
   'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'plugin', 'space', 'help', 'version',
+  'plugin', 'space', 'remote', 'help', 'version',
 ];
+
+/**
+ * The words the dispatch answers before a command name is a command.
+ *
+ * `help` and `version` are listed and dispatched like the rest, so they need no
+ * entry here; these are the spellings that answer the same question and are not
+ * command names in their own right.
+ */
+const DISPATCH_NON_COMMANDS = ['-h', '--help', '-v', '--version'];
+
+/** The module that owns the remote record, whose mutable fields are checked. */
+const remoteRecordPath = join(repoRoot, 'packages', 'uniterra', 'src', 'remote-record.js');
+
+/** The module that owns the remote sentences, which the CLI and desktop share. */
+const remoteMessagesPath = join(repoRoot, 'packages', 'uniterra', 'src', 'remote-messages.js');
 
 const violations = [];
 
@@ -116,10 +131,80 @@ function checkCommands() {
   const source = read(entryPath);
   const helpSource = read(helpPath);
   if (source === '' || helpSource === '') return;
+
+  // Direction one: every command this list names is documented and dispatched.
   for (const command of commands) {
     require(helpSource, `'${command}'`, helpPath, 'command-help', `the help list omits ${command}`);
     if (command === 'help' || command === 'version') continue;
     require(source, `case '${command}':`, entryPath, 'command-dispatch', `the entry does not dispatch ${command}`);
+  }
+
+  // Direction two: every command the entry can dispatch is named in the list.
+  // Without this, a command can be reachable and undocumented — invisible to
+  // the person who needs it and to the agent that would drive it.
+  const dispatched = new Set()
+  for (const match of source.matchAll(/case '([a-z][a-z-]*)':/gu)) dispatched.add(match[1])
+  for (const word of DISPATCH_NON_COMMANDS) dispatched.delete(word)
+  for (const word of dispatched) {
+    if (!commands.includes(word)) {
+      violations.push({
+        file: rel(entryPath), line: 0, rule: 'command-undocumented',
+        message: `the entry dispatches ${JSON.stringify(word)}, which the command list does not name`,
+      })
+    }
+  }
+
+  // Direction three: the remote feature's own list, the record's mutable
+  // fields, and the shared sentences are named where they are read.
+  const remoteSource = read(join(repoRoot, 'bin', 'lib', 'remote.mjs'), { required: false })
+  if (remoteSource !== '') {
+    require(remoteSource, "from '../../packages/uniterra/src/remote-record.js'", join(repoRoot, 'bin', 'lib', 'remote.mjs'),
+      'remote-owner', 'the remote command does not read the one module that owns the record');
+    require(remoteSource, "from '../../packages/uniterra/src/remote-messages.js'", join(repoRoot, 'bin', 'lib', 'remote.mjs'),
+      'remote-sentences', 'the remote command writes its own sentences instead of using the shared table');
+  }
+  require(read(remoteMessagesPath), 'REMOTE_FAILURES', remoteMessagesPath,
+    'remote-sentences', 'the shared sentence table is gone');
+  checkRemoteFields();
+}
+
+/**
+ * Every mutable field of the remote record is changed by at least one
+ * subcommand.
+ *
+ * The table in `remote-record.js` names, per field, the subcommands that change
+ * it. When the desktop gains a setting and the CLI does not follow, this fails;
+ * that is the only way the rule survives without a reviewer remembering it.
+ */
+function checkRemoteFields() {
+  const source = read(remoteRecordPath);
+  if (source === '') return;
+  const block = /export const MUTABLE_FIELDS = \[([\s\S]*?)\n\]/u.exec(source);
+  if (block === null) {
+    violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: 'the mutable-field table is gone' });
+    return;
+  }
+  const fields = [...block[1].matchAll(/field: '([^']+)', changedBy: \[([^\]]*)\]/gu)]
+  if (fields.length === 0) {
+    violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: 'the mutable-field table names no field' });
+    return;
+  }
+  const remoteSource = read(join(repoRoot, 'bin', 'lib', 'remote.mjs'), { required: false })
+  for (const [, field, changedBy] of fields) {
+    const owners = [...changedBy.matchAll(/'([^']+)'/gu)].map(match => match[1])
+    if (owners.length === 0) {
+      violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: `no subcommand changes ${JSON.stringify(field)}` });
+      continue
+    }
+    // Each named subcommand must actually exist in the command module.
+    for (const owner of owners) {
+      if (remoteSource !== '' && !remoteSource.includes(`function subtask${owner[0].toUpperCase()}${owner.slice(1)}(`)) {
+        violations.push({
+          file: rel(remoteRecordPath), line: 0, rule: 'remote-fields',
+          message: `${JSON.stringify(field)} is said to be changed by ${JSON.stringify(owner)}, which the command module does not implement`,
+        })
+      }
+    }
   }
 }
 

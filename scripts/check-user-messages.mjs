@@ -75,6 +75,10 @@ const SOURCES = [
   'bin/lib/banner.mjs',
   'bin/lib/status.mjs',
   'bin/lib/sessions.mjs',
+  // The remote feature prints sentences a person reads on failure. Its words are
+  // the product's, so they are held to the product's vocabulary like the rest.
+  'bin/lib/remote.mjs',
+  'packages/uniterra/src/remote-messages.js',
   'packages/uniterra/bootstrap/install-report.mjs',
   'packages/uniterra/bootstrap/main.js',
 ]
