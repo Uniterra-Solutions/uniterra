@@ -12,6 +12,17 @@
 
 import { runDesktopVerb, runInstallAppVerb } from './desktop.js'
 
+/**
+ * The record of remote machines, re-exported so the CLI and the desktop both
+ * reach it through this bundle instead of opening the file themselves. There is
+ * one parser and one writer for that file, and it is `remote-record.js`.
+ */
+export {
+  REMOTE_SCHEMA_VERSION, MUTABLE_FIELDS, PORT_RANGE,
+  remoteRecordPath, readRemoteRecord, writeRemoteRecord, updateRemoteRecord,
+  acquireRemoteLock, remoteRecordMode, pickFreeLocalPort, isLocalPortFree, isPortInRange,
+} from './remote-record.js'
+
 /** The plugin's name, used by the loader in diagnostics. */
 export const name = 'uniterra'
 
