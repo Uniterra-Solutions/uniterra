@@ -568,6 +568,131 @@ function installedVersionAt(plan, bundle) {
   }
 }
 
+/** The lockfile pnpm keeps beside a profile's manifest. */
+const lockfileName = 'pnpm-lock.yaml';
+
+/**
+ * The versions a profile's lockfile records for its declared dependencies.
+ *
+ * Read from the lockfile's `importers` entry for the profile itself — the
+ * `specifier` pnpm resolved — rather than from `packages`, which also lists
+ * transitive dependencies a repair must not touch.
+ *
+ * A lockfile that cannot be read is `undefined`: the caller treats an unreadable
+ * lockfile as one that must be regenerated, because a repair that cannot prove
+ * the lockfile agrees with the manifest cannot rely on pnpm trusting it.
+ * @param profileDir - the profile directory.
+ * @returns {Record<string, string> | undefined} bundle name to version, or
+ *   `undefined` when there is no lockfile or it cannot be parsed.
+ */
+function lockfileVersions(profileDir) {
+  let text;
+  try {
+    text = readFileSync(join(profileDir, lockfileName), 'utf8');
+  } catch {
+    // No lockfile at all: pnpm resolves from package.json, which is what this
+    // installer wants, so there is nothing stale to repair.
+    return {};
+  }
+  // The lockfile is YAML, and this reads the one shape pnpm writes for the
+  // profile importer rather than parsing YAML in general: `importers:` then a
+  // block per importer, each with `dependencies:` and, per dependency,
+  // `specifier:`. A file that does not have that shape is treated as unusable.
+  const versions = {};
+  let inImporters = false;
+  let inDependencies = false;
+  let importerIndent;
+  let dependencyIndent;
+  let bundle;
+  for (const raw of text.split('\n')) {
+    if (raw.trim() === '') continue;
+    const indent = raw.length - raw.trimStart().length;
+    const line = raw.trim();
+    if (line === 'importers:') {
+      inImporters = true;
+      continue;
+    }
+    if (!inImporters) continue;
+    // Leaving the importers block: any other top-level key ends it.
+    if (indent === 0) {
+      inImporters = false;
+      continue;
+    }
+    // The importer itself, two spaces in: `.` for the profile directory.
+    if (importerIndent === undefined) {
+      if (line.startsWith('.')) importerIndent = indent;
+      continue;
+    }
+    if (line === 'dependencies:') {
+      inDependencies = true;
+      dependencyIndent = undefined;
+      continue;
+    }
+    if (!inDependencies) continue;
+    // A sibling block (`optionalDependencies:`) ends the dependencies block.
+    if (indent <= importerIndent && line.endsWith(':')) {
+      inDependencies = false;
+      continue;
+    }
+    if (dependencyIndent === undefined) {
+      if (!line.endsWith(':')) continue;
+      dependencyIndent = indent;
+      bundle = line.slice(0, -1).trim().replace(/^['"]|['"]$/gu, '');
+      continue;
+    }
+    if (indent <= dependencyIndent) {
+      inDependencies = false;
+      continue;
+    }
+    // `version:` under a dependency is the version pnpm resolved, which is what
+    // this comparison needs. `specifier:` is the request as written in
+    // package.json, and for a git dependency that is a URL, not a version.
+    const resolved = /^version:\s*['"]?([^'"\s]+)['"]?$/u.exec(line);
+    if (resolved !== null && bundle !== undefined) versions[bundle] = resolved[1];
+  }
+  return versions;
+}
+
+/**
+ * The declared third-party bundles whose locked version differs from what the
+ * profile's manifest asks for.
+ *
+ * This is the state an old home is left in when a delivery changes a pin: the
+ * manifest says the new version, the lockfile still records the one the previous
+ * delivery wanted. pnpm resolves from the lockfile, so left alone it installs
+ * the old package again; with `--frozen-lockfile` it refuses outright. Either
+ * way the repair cannot succeed until the lockfile is regenerated.
+ *
+ * Only `third-party` members are considered, so an own bundle is never dragged
+ * into a dependency install (`staleBundles` draws the same line).
+ * @param plan - the profile to read.
+ * @param members - every bundled member, with its origin and profiles.
+ * @returns {{bundle: string, locked: string, declared: string}[]} the rows.
+ */
+function lockfileMismatches(plan, members) {
+  const locked = lockfileVersions(plan.dir);
+  if (locked === undefined) {
+    // An unreadable lockfile cannot be shown to agree with the manifest.
+    return [{ bundle: lockfileName, locked: 'unreadable', declared: 'regenerated' }];
+  }
+  const declared = declaredDependencyNames(plan.dir);
+  const rows = [];
+  for (const member of members) {
+    if (member.origin !== 'third-party' || !member.profiles.includes(plan.name)) continue;
+    if (!declared.includes(member.bundle)) continue;
+    // The comparison is against the pin the manifest declares, because that is
+    // the claim the profile has to end up holding. The string in the profile's
+    // own package.json may be a git spec rather than a version, so it is not
+    // what this asks about.
+    const recorded = locked[member.bundle];
+    // Absent from the lockfile means pnpm has never resolved it; that is the
+    // missing case, not a pin that moved.
+    if (recorded === undefined || recorded === member.version) continue;
+    rows.push({ bundle: member.bundle, locked: recorded, declared: member.version });
+  }
+  return rows;
+}
+
 /**
  * The declared bundles a profile has at a version other than the one
  * `manifests/bundled.json` pins.
@@ -649,7 +774,7 @@ function runProfileInstall(plan, work, home) {
   // Both states therefore take the invocation the forwarder would have run, so
   // this run can pass the flag that makes pnpm look at the tree. It is the same
   // `pnpm install` either way; only the caller changes.
-  const direct = reserved || work.missing.length > 0 || work.stale.length > 0;
+  const direct = reserved || work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
   const command = direct
     ? 'pnpm install'
     : launcher.display + ' plugin --profile ' + plan.name + ' install';
@@ -668,7 +793,13 @@ function runProfileInstall(plan, work, home) {
         work.stale.map(entry => entry.bundle + ' ' + entry.installed + ' -> ' + entry.pinned).join(', ') + ')',
     );
   }
-  const unaccounted = [...work.missing, ...work.stale.map(entry => entry.bundle)].join(', ');
+  if (work.locked.length > 0) {
+    reasons.push(
+      String(work.locked.length) + ' locked at another version (' +
+        work.locked.map(entry => entry.bundle + ' ' + entry.locked + ' -> ' + entry.declared).join(', ') + ')',
+    );
+  }
+  const unaccounted = [...work.missing, ...work.stale.map(entry => entry.bundle), ...work.locked.map(entry => entry.bundle)].join(', ');
   console.log(
     label + ' ' + profilesDirName + '/' + plan.name + ': ' + reasons.join('; ') +
       "; running '" + command + '\'' +
@@ -690,7 +821,25 @@ function runProfileInstall(plan, work, home) {
   // nothing missing stays a plain `install`, so the ordinary start does not pay
   // for a full re-check; and `--force` was measured to leave a package the user
   // installed themselves (one no manifest declares) in place.
-  const needsForce = work.missing.length > 0 || work.stale.length > 0;
+  const needsForce = work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
+  // A lockfile that records an older pin than the manifest now asks for is the
+  // one thing `--force` cannot repair: pnpm resolves from the lockfile, and
+  // under `--frozen-lockfile` it refuses the mismatch outright. Removing it is
+  // what makes pnpm resolve from package.json again, and it is done only when
+  // the comparison actually found a difference — a profile whose lockfile (or
+  // profile) agrees with the manifest is never touched here.
+  if (work.locked.length > 0) {
+    try {
+      rmSync(join(plan.dir, lockfileName), { force: true });
+    } catch (error) {
+      installFailed(
+        profilesDirName + '/' + plan.name + ': the lockfile records ' +
+          work.locked.map(entry => entry.bundle + ' at ' + entry.locked).join(', ') +
+          ' but the manifest asks for ' + work.locked.map(entry => entry.declared).join(', ') +
+          ', and it could not be removed so pnpm can resolve again: ' + (error?.message ?? String(error)),
+      );
+    }
+  }
   const installArgs = ['install', confirmPurge, ...(needsForce ? ['--force'] : [])];
   const result = direct
     ? spawnSync('pnpm', installArgs, { cwd: plan.dir, stdio: 'inherit' })
@@ -966,11 +1115,16 @@ function install(home) {
   //    reason for that refusal.
   const missingByProfile = new Map(plans.map(plan => [plan.name, missingBundles(plan, members)]));
   const staleByProfile = new Map(plans.map(plan => [plan.name, staleBundles(plan, members)]));
+  const lockfileByProfile = new Map(plans.map(plan => [plan.name, lockfileMismatches(plan, members)]));
   const workOf = plan => ({
     missing: missingByProfile.get(plan.name),
     stale: staleByProfile.get(plan.name),
+    locked: lockfileByProfile.get(plan.name),
   });
-  const needsWork = plan => workOf(plan).missing.length > 0 || workOf(plan).stale.length > 0;
+  const needsWork = plan => {
+    const work = workOf(plan);
+    return work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
+  };
   const firstInstalls = plans.filter(plan => !plan.installed);
   const needingInstall = plans.filter(needsWork);
   if (needingInstall.length > 0) {
@@ -1009,6 +1163,17 @@ function install(home) {
         'profiles/' + plan.name + ': the install finished, but these declared bundles are still not at the ' +
           'version manifests/bundled.json pins: ' +
           stillStale.map(entry => entry.bundle + ' ' + entry.installed + ' (pinned ' + entry.pinned + ')').join(', '),
+      );
+    }
+    // The lockfile is the third half of the same claim: an install that left it
+    // recording an older pin has not finished, whatever it printed, because the
+    // next install on this profile resolves from that file and puts the old
+    // version back.
+    const stillLocked = lockfileMismatches(plan, members);
+    if (stillLocked.length > 0) {
+      installFailed(
+        'profiles/' + plan.name + ': the install finished, but the lockfile still records another version: ' +
+          stillLocked.map(entry => entry.bundle + ' ' + entry.locked + ' (the manifest asks for ' + entry.declared + ')').join(', '),
       );
     }
     installActions += 1;

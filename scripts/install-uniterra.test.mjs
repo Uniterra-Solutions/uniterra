@@ -75,6 +75,32 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 writeFileSync(join(process.env.STUB_ROOT, 'pnpm-ran'), args.join(' '));
+const { existsSync } = await import('node:fs');
+const cwd = process.cwd();
+const lockPath = join(cwd, 'pnpm-lock.yaml');
+const wanted = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).dependencies ?? {};
+if (existsSync(lockPath)) {
+  // What pnpm really does with a lockfile: it resolves from it. A lockfile that
+  // records a different version than package.json asks for is a mismatch it
+  // refuses outright, and it never silently re-resolves.
+  const text = readFileSync(lockPath, 'utf8');
+  for (const [bundle, version] of Object.entries(wanted)) {
+    const at = text.indexOf(bundle + ':');
+    if (at < 0) continue;
+    const block = text.slice(at, at + 200);
+    const specifier = /specifier:\s*(\S+)/.exec(block);
+    // A git dependency's specifier is a URL; pnpm compares the specifier it
+    // records against the one package.json asks for, and resolves the version
+    // from it. The stub compares the two the same way, so a lockfile written for
+    // an older package does not match a package.json that now asks for a newer
+    // one.
+    if (specifier !== null && specifier[1] !== version) {
+      process.stderr.write(' WARN  specifiers in the lockfile do not match specifiers in package.json\\n');
+      process.stderr.write('  - ' + bundle + ' (lockfile: ' + specifier[1] + ', manifest: ' + version + ')\\n');
+      process.exit(1);
+    }
+  }
+}
 if (!args.includes('--force')) {
   // What pnpm prints when its lockfile and modules manifest say the tree is
   // current: nothing installed, exit 0.
@@ -90,6 +116,15 @@ for (const member of manifest.members) {
   mkdirSync(pkg, { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: member.bundle, version: member.version }, null, 2) + '\\n');
 }
+// A real install rewrites the lockfile to the versions it resolved, which is how
+// the profile stops asking for the old pin on the next run.
+const lines = ["lockfileVersion: '9.0'", '', 'importers:', '', '  .:', '    dependencies:'];
+for (const member of manifest.members) {
+  if (member.origin !== 'third-party' || !(member.bundle in declared)) continue;
+  lines.push('      ' + member.bundle + ':', '        specifier: ' + declared[member.bundle], '        version: ' + member.version);
+}
+lines.push('', 'packages:', '');
+writeFileSync(join(process.cwd(), 'pnpm-lock.yaml'), lines.join('\\n') + '\\n');
 process.stdout.write('reinstalled\\n');
 `);
   chmodSync(path, 0o755);
@@ -294,6 +329,144 @@ test('a profile whose bundle sits at an older version is actually brought to the
       skill.version,
       `the profile still holds ${installed}; the install reported success without repairing it`,
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A profile whose lockfile records the version the *previous* delivery pinned.
+ *
+ * This is what an old home looks like: pnpm wrote a lockfile when the last
+ * installer ran, and it still names the older package. pnpm resolves from that
+ * file, so left alone the repair installs the old version again — and under
+ * `--frozen-lockfile` it refuses instead.
+ * @param {string} dir - the profile directory.
+ * @param {Record<string, string>} versions - bundle name to the version the lockfile records.
+ */
+function writeLockfile(dir, versions) {
+  const lines = ["lockfileVersion: '9.0'", '', 'importers:', '', '  .:', '    dependencies:'];
+  for (const [bundle, version] of Object.entries(versions)) {
+    lines.push(`      ${bundle}:`, `        specifier: ${version}`, `        version: ${version}`);
+  }
+  lines.push('', 'packages:', '');
+  writeFileSync(join(dir, 'pnpm-lock.yaml'), `${lines.join('\n')}\n`);
+}
+
+/**
+ * The profile manifest's declared dependencies, as the installer reads them.
+ * @param {string} dir - the profile directory.
+ * @returns {Record<string, string>} the declared dependencies.
+ */
+function declaredOf(dir) {
+  return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies ?? {};
+}
+
+/** Run the installer over one home with the stub launcher and stub pnpm. */
+function runInstaller(root, home) {
+  const stub = writeStub(root);
+  const bins = writePnpmStub(root);
+  return spawnSync(process.execPath, [installer, '--home', home], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DSH_HOME: home,
+      UNITERRA_DSH: stub,
+      STUB_MARKER: join(root, 'stub-ran'),
+      STUB_MANIFEST: manifestPath,
+      STUB_ROOT: root,
+      PATH: `${bins}:${process.env.PATH ?? ''}`,
+    },
+  });
+}
+
+test('a home whose tree is right but whose lockfile records an older pin is repaired', () => {
+  // The case `--force` alone cannot fix, isolated from every other one: the
+  // installed package is already at the version the manifest pins, so nothing is
+  // stale and nothing is missing — but the lockfile still records what the
+  // previous delivery wanted. pnpm resolves from that file, so a later install
+  // on this profile would put the old version back, and under
+  // `--frozen-lockfile` it refuses the profile outright.
+  const root = mkdtempSync(join(tmpdir(), 'uniterra-oldhome-'));
+  const home = join(root, 'home');
+  try {
+    for (const name of manifest.profiles) writeProfile(home, name);
+    const dir = join(home, 'profiles', 'uniterra');
+    const skill = memberOf('pdd-software-development');
+    const older = '1.18.2';
+    assert.notEqual(older, skill.version);
+    // The tree is already correct; only the lockfile is from the older delivery.
+    writePackage(join(dir, 'node_modules', skill.bundle), skill.bundle, skill.version);
+    writeLockfile(dir, { [skill.bundle]: older });
+
+    const run = runInstaller(root, home);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    // Named as a lockfile disagreement, which is the state this case isolates:
+    // the tree is already right, so nothing here is "stale" or "missing".
+    assert.match(
+      run.stdout,
+      new RegExp(`locked at another version \\(${skill.bundle} ${older.replaceAll('.', '\\.')} ->`, 'u'),
+      `the lockfile disagreement was not reported: ${run.stdout}`,
+    );
+    // And the lockfile itself no longer records the old pin.
+    const locked = readFileSync(join(dir, 'pnpm-lock.yaml'), 'utf8');
+    assert.equal(
+      locked.includes(`specifier: ${older}`),
+      false,
+      'the lockfile still asks for the old version',
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an old home whose lockfile and manifest both lag behind is brought to the manifest version', () => {
+  // Older still: the profile's own package.json names the old pin too, so the
+  // lockfile agrees with it. The generator's sync rewrites package.json to the
+  // new pin; the lockfile then disagrees with it, and that disagreement is what
+  // this case needs the repair to notice.
+  const root = mkdtempSync(join(tmpdir(), 'uniterra-oldhome-'));
+  const home = join(root, 'home');
+  try {
+    for (const name of manifest.profiles) writeProfile(home, name);
+    const dir = join(home, 'profiles', 'uniterra');
+    const skill = memberOf('pdd-software-development');
+    const older = '1.18.2';
+    // Rewind package.json to the older pin, and give the lockfile the same one.
+    const manifestOf = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    manifestOf.dependencies[skill.bundle] = older;
+    writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifestOf, null, 2)}\n`);
+    writePackage(join(dir, 'node_modules', skill.bundle), skill.bundle, older);
+    writeLockfile(dir, { [skill.bundle]: older });
+
+    const run = runInstaller(root, home);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    const installed = JSON.parse(readFileSync(join(dir, 'node_modules', skill.bundle, 'package.json'), 'utf8')).version;
+    assert.equal(installed, skill.version, `the profile still holds ${installed}`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a profile whose lockfile already agrees is not made to reinstall', () => {
+  // The other half of the rule: the check must not turn every install into a
+  // full reinstall. A home that is already right runs no install at all.
+  const root = mkdtempSync(join(tmpdir(), 'uniterra-agreed-'));
+  const home = join(root, 'home');
+  try {
+    for (const name of manifest.profiles) writeProfile(home, name);
+    for (const name of manifest.profiles) {
+      const dir = join(home, 'profiles', name);
+      const declared = declaredOf(dir);
+      const locked = {};
+      for (const [bundle, wanted] of Object.entries(declared)) locked[bundle] = wanted;
+      writeLockfile(dir, locked);
+    }
+    const run = runInstaller(root, home);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.equal(existsSync(join(root, 'pnpm-ran')), false, 'a home that already agrees must not be reinstalled');
+    assert.match(run.stdout, /already installed; declared dependencies present at the pinned versions, no install run/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
