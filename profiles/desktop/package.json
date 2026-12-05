@@ -18,6 +18,7 @@
         "uniterra-runtime",
         "uniterra-app-icon",
         "uniterra-plugin-manager",
+        "uniterra-space",
         "@deepseek-ai/dsh-web-app",
         "dshmarket",
         "ds-bot",
@@ -37,6 +38,7 @@
       "uniterra-runtime",
       "uniterra-app-icon",
       "uniterra-plugin-manager",
+      "uniterra-space",
       "@deepseek-ai/dsh-web-app",
       "dshmarket",
       "ds-bot",
@@ -50,7 +52,8 @@
       "uniterra-startup-check": "0.0.0",
       "uniterra-runtime": "0.0.0",
       "uniterra-app-icon": "0.0.0",
-      "uniterra-plugin-manager": "0.0.0"
+      "uniterra-plugin-manager": "0.0.0",
+      "uniterra-space": "0.0.0"
     }
   }
 }

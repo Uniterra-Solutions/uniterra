@@ -28,6 +28,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { removeStateOf, statePathOf, writeState } from './state.js';
+import { recordSession } from '../../../bin/lib/sessions.mjs';
 
 /** The plugin's name, used by the loader in diagnostics. */
 export const name = 'uniterra-gateway';
@@ -69,9 +70,13 @@ export function apply(ctx) {
   // published, and the file is removed once read.
   const target = statePathOf(home);
   let version = '0.0.0';
+  let startedBy = 'unknown';
   try {
     const launch = JSON.parse(readFileSync(join(home, 'gateway', 'launch.json'), 'utf8'));
     if (typeof launch.version === 'string') version = launch.version;
+    // What asked for this start travels with the launch file, so `status` can
+    // say who opened this one instead of guessing (D11, REQ-F-F9-1).
+    if (typeof launch.startedBy === 'string' && launch.startedBy !== '') startedBy = launch.startedBy;
   } catch {
     // A hand boot carries no launch file; the record still names the address.
   }
@@ -121,6 +126,14 @@ export function apply(ctx) {
     try {
       writeState(target, state);
       written = state;
+      // The trace belongs to the same moment as the record: a backend that
+      // published an address is one this product can say exists, and a backend
+      // that never got this far never claims to.
+      try {
+        recordSession(home, { pid: process.pid, startedBy, origin, version });
+      } catch (error) {
+        process.stderr.write(`${name}: could not record this start (${error?.message ?? String(error)}); \`status\` will report one fewer service than is running\n`);
+      }
     } catch (error) {
       process.stderr.write(`${name}: could not publish ${target}: ${error?.message ?? String(error)}\n`);
     }

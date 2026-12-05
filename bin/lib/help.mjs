@@ -8,7 +8,7 @@
 export const COMMANDS = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
   'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'plugin', 'help', 'version',
+  'space', 'plugin', 'help', 'version',
 ];
 
 const TOP_LEVEL = `uniterra — run the product from the terminal
@@ -23,6 +23,7 @@ Lifecycle:
   update        bring the home in line with this delivery
   uninstall     remove the application and the registration (the home stays unless --purge)
   doctor        check the installation, home and gateway
+  space         show how much disk this product uses, and what can be removed
 
 Gateway:
   start         start the gateway in the background and print its address
@@ -163,20 +164,58 @@ Exit codes:
      was replaced
   1  the sync failed, or the recorded application could not be replaced
 `,
-  uninstall: `Usage: uniterra uninstall [--purge] [--bin-dir DIR]
+  uninstall: `Usage: uniterra uninstall [--purge [--yes]] [--bin-dir DIR]
 
 Remove what this installation owns: the installed desktop application and its
 registration, the launcher symlink, both completion files, and the launch agent.
 The home, sessions and credentials stay unless --purge is given.
 
+Either way the command ends by listing what is still on disk and how large it
+is, measured at that moment.
+
 Options:
-  --purge         remove the product home as well
+  --purge         also remove the product home and the source trees this was
+                  built from (several gigabytes, measured and listed first)
+  --yes           with --purge, confirm without asking; without it a purge asks
+                  you to type DELETE, and refuses when there is no terminal
   --bin-dir DIR   where the command was registered
   --data-dir DIR  where completions were written
 
 Exit codes:
   0  removed
-  1  the gateway or the application is running, or a path could not be removed
+  1  the gateway or the application is running, a path could not be removed, or
+     a purge was not confirmed
+`,
+  space: `Usage: uniterra space [--json] [--refresh] [--keep-versions N]
+                     [--banner] [--dismiss] [--reclaim [WHAT] [--yes]]
+
+Show how much disk this product uses, split into what is in use, what can be
+reclaimed, and what was already marked for removal. Every size carries the
+moment it was measured.
+
+The application itself is listed under "In use" and is never offered for
+removal here; removing it is \`uninstall\`'s job.
+
+Options:
+  --json              print the same figures so a program can read them
+  --refresh           measure again now (a few seconds); without it the command
+                      reads the last measurement and says how old it is
+  --keep-versions N   keep the last N versions instead of the last two
+  --reclaim [WHAT]    remove what can be removed: all (the default),
+                      rebuildable (rebuilt in about 2.5 minutes, no download) or
+                      download (fetched again on the next build). Lists every
+                      path and size, then asks you to type REMOVE
+  --yes               with --reclaim, confirm without asking
+  --answer WORD       answer the confirmation from a script
+  --banner            ask whether this launch should mention disk use at all
+  --dismiss           record that the person said "not now" (for thirty days)
+
+Exit codes:
+  0  a measurement was shown
+  1  this machine has never been measured, or the record cannot be read
+
+Merely looking writes nothing and deletes nothing. Only --reclaim deletes, and
+only after listing every path and asking you to confirm.
 `,
   doctor: `Usage: uniterra doctor
 

@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { updateProduct } from './update.mjs'
+import { retentionMayRun, updateProduct } from './update.mjs'
 
 /**
  * An update with every effect recorded.
@@ -63,7 +63,12 @@ test('an update with no recorded application only syncs the home', async () => {
   const result = await updateProduct(options)
   assert.deepEqual(calls, ['prepare'])
   assert.equal(result.refreshed, false)
-  assert.deepEqual(lines, ['uniterra: home is in line with this delivery'])
+  // The first line is the disk statement an update owes the user before it
+  // writes anything (REQ-F-F4-1).
+  assert.deepEqual(lines, [
+    'uniterra: this update replaces the current version in place.',
+    'uniterra: uniterra is up to date with this delivery',
+  ])
 })
 
 test('an update restarts the gateway and then replaces a recorded application', async () => {
@@ -73,11 +78,14 @@ test('an update restarts the gateway and then replaces a recorded application', 
   })
   const result = await updateProduct(options)
   assert.deepEqual(calls, ['stop', 'prepare', 'start:127.0.0.1:6123', 'refresh'])
+  assert.equal(lines.at(-1), 'uniterra: uniterra is up to date with this delivery')
+  assert.equal(lines[0], 'uniterra: this update replaces the current version in place.')
   assert.equal(result.refreshed, true)
   assert.deepEqual(lines, [
+    'uniterra: this update replaces the current version in place.',
     'uniterra: gateway restarted at http://127.0.0.1:6123',
     'uniterra: the desktop application was replaced from this delivery',
-    'uniterra: home is in line with this delivery',
+    'uniterra: uniterra is up to date with this delivery',
   ])
 })
 
@@ -117,4 +125,50 @@ test('a sync failure stops before the gateway is restarted or the application to
   })
   await assert.rejects(() => updateProduct(options), error => error.code === 'update-failed')
   assert.deepEqual(calls, ['stop'])
+})
+
+// --- the retention gate (D4, REQ-F-F5-7) --------------------------------
+
+test('the retention rule does not run when the newest start is an older version', () => {
+  // The user updated but has not started the new version yet: whatever else is
+  // true, this is not the moment to delete gigabytes.
+  const verdict = retentionMayRun({ launches: { current: { version: '1.0.1' } }, version: '1.0.2' })
+  assert.equal(verdict.mayRun, false)
+  assert.match(verdict.reason, /has not been started yet/u)
+})
+
+test('the retention rule runs once the new version has been started', () => {
+  const verdict = retentionMayRun({ launches: { current: { version: '1.0.2' } }, version: '1.0.2' })
+  assert.equal(verdict.mayRun, true)
+})
+
+test('a machine with no start history at all does not tidy up', () => {
+  // D4 is a conjunction, and this is the case where neither half holds. A machine
+  // upgraded into this feature has never been seen to start the new version, so
+  // nothing may be deleted on the strength of it.
+  const verdict = retentionMayRun({ launches: { current: undefined }, version: '1.0.2' })
+  assert.equal(verdict.mayRun, false)
+  assert.match(verdict.reason, /has not been seen to start/u)
+})
+
+test('an update refuses with plain words that name the next step and the data', async () => {
+  const { options } = fixture({ runningApplication: () => true })
+  await assert.rejects(() => updateProduct(options), error => {
+    assert.match(error.message, /Close the uniterra window/u)
+    assert.match(error.message, /will not be lost/u)
+    return true
+  })
+})
+
+test('a failed sync says what the version trees now occupy', async () => {
+  const { options } = fixture({ prepareHome: () => 7, sourceRoot: '/src' })
+  await assert.rejects(
+    () => updateProduct({ ...options, measureAt: () => ({ bytes: 3 * 1024 ** 3 }) }),
+    error => {
+      assert.match(error.message, /could not finish this update/u)
+      assert.match(error.message, /3\.0 GB/u)
+      assert.match(error.message, /conversations and settings are unchanged/u)
+      return true
+    },
+  )
 })

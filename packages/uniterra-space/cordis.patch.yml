@@ -1,0 +1,17 @@
+# Space awareness is a bundle layer of every profile that shows a window: the
+# desktop profile serves the page the banner lives on, and the gateway serves the
+# same page to a browser. The host half answers one question — should this launch
+# mention disk use — and the browser half draws that answer.
+#
+# The row's `name` MUST equal package.json's `name` — it is the specifier the
+# loader resolves for this bundle — and the same package carries the banner: its
+# manifest declares `dsh.client`, so the Web surface serves `client/client.js`
+# for this one row.
+#
+# The row mounts only in a profile launched by dsh: without a profileContext
+# there is no home to read the footprint record from, and the row is not
+# mounted. The same guard is what the other product bundles use.
+- insert:
+    - id: uniterra-space
+      name: uniterra-space
+      disabled: !!js "!ctx.get('profileContext')"

@@ -16,7 +16,7 @@
  * and names the next step. See `bin/lib/help.mjs` for the per-command contract.
  */
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,20 @@ import {
 import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
-import { updateProduct } from './lib/update.mjs';
+import { retentionMayRun, updateProduct } from './lib/update.mjs';
+import { commandSpace } from './lib/space.mjs';
+import { measureFootprint } from './lib/footprint-write.mjs';
+import { reclaimItems } from './lib/reclaim-space-write.mjs';
+import { planRetention, runRetention } from './lib/reclaim.mjs';
+import { clearPendingTidy, notePendingTidy, tidyOwedBy } from './lib/pending-tidy.mjs';
+import { refusalLines } from './lib/refusals.mjs';
+import { servicesOf } from './lib/sessions.mjs';
+import { measure } from './lib/walk.mjs';
+import {
+  purgeListingOf, purgePathsOf, purgeRefusalLinesOf, purgeVerdictOf, residualLinesOf, tooDangerousToRemove,
+} from './lib/uninstall.mjs';
+import { serviceLinesOf, statusJsonOf } from './lib/status.mjs';
+import { appendLaunch, runningVersionsOf } from './lib/launches.mjs';
 import { appRecordPath, readAppRecord, removeAppRecord } from '../packages/uniterra/src/app-record.js';
 import {
   installedAppPath, installedAppState, removeApplication, removeLegacyApplications, runningApplication,
@@ -54,8 +67,8 @@ const version = productVersionOf(root);
  */
 function assertProductHome(candidate) {
   if (resolve(candidate) === resolve(join(homedir(), '.dsh'))) {
-    throw new CliError('home-isolation', 'this run would use ~/.dsh, the home an independently installed dsh owns', {
-      hint: 'unset DSH_HOME to use ~/.uniterra, or point DSH_HOME at a scratch directory',
+    throw new CliError('home-isolation', 'this run would use the folder an independently installed dsh keeps its data in', {
+      hint: 'unset DSH_HOME to use uniterra\'s own folder, or point DSH_HOME at a scratch directory',
     });
   }
 }
@@ -155,7 +168,7 @@ async function commandInstall(args) {
   if (conflict !== undefined) throw new CliError('registration-conflict', conflict);
   await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (prepared !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
   let result;
   try {
     result = register({ root, home, ...(binDir === undefined ? {} : { binDir }), ...(dataDir === undefined ? {} : { dataDir }), service });
@@ -192,7 +205,7 @@ async function commandStart(args, { foreground = false } = {}) {
   // home is prepared so the refusal is the only thing the user sees.
   const before = await readGateway(home);
   if (before.kind === 'running') {
-    throw new CliError('already-running', `a gateway is already serving this home at ${before.state.origin}`, {
+    throw new CliError('already-running', 'uniterra is already running a background service.', {
       hint: 'run `uniterra status` to inspect it, or `uniterra restart` to replace it',
     });
   }
@@ -201,16 +214,60 @@ async function commandStart(args, { foreground = false } = {}) {
     throw new CliError('invalid-port', `--port must be an integer from 0 through 65535, got ${JSON.stringify(portText)}`);
   }
   const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (prepared !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
   const outcome = await startGateway({
     root, home, version, host, port,
     foreground: foreground || hasFlag(args, 'foreground'),
+    startedBy: 'cli',
   });
   if (outcome.kind === 'exited') return statusOf(outcome.status);
+  recordStart('cli');
   process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
   process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
   process.stdout.write('uniterra: stop it with `uniterra stop`\n');
   return 0;
+}
+
+
+/**
+ * Record one successful start, so the retention rule can tell the version the
+ * user is on from the one before it (D6, REQ-F-F5-4).
+ *
+ * Failing to record is not a reason to fail a start: the gateway is up, and the
+ * cost of a missing line is that the next tidy-up keeps one tree too many.
+ * @param {string} origin - what started the gateway; `cli`, `desktop` or `unknown`.
+ */
+function recordStart(origin) {
+  try {
+    appendLaunch(home, { version, source: root, origin });
+  } catch (error) {
+    process.stderr.write('uniterra: this start could not be noted down; no old version will be removed until it is\n');
+    return;
+  }
+  payPendingTidy();
+}
+
+/**
+ * Pay the tidy-up an update left owed, now that this version has started.
+ *
+ * Quiet on purpose: this runs on the start path, where the product being up
+ * matters more than a gigabyte. A failure changes nothing and is not reported
+ * as if something were wrong with the start.
+ */
+function payPendingTidy() {
+  const owed = tidyOwedBy({ home, version });
+  if (!owed.owes) return;
+  try {
+    const outcome = runRetention({ home, sourceRoot: sourceRootOf(process.env), delivery: deliveryOf(home) });
+    clearPendingTidy(home);
+    for (const tree of outcome.removed ?? []) {
+      process.stderr.write(tree.removed === true
+        ? `uniterra: removed version ${tree.version} — it was not in use\n`
+        : `uniterra: could not remove version ${tree.version}; it will be finished later\n`);
+    }
+  } catch {
+    // The note stays, so the next start tries again.
+  }
 }
 
 /** `uniterra stop` */
@@ -222,7 +279,7 @@ async function commandStop(args) {
     return 0;
   }
   if (outcome.kind === 'stale') {
-    process.stdout.write(`uniterra: cleared a stale record (${outcome.detail})\n`);
+    process.stdout.write('uniterra: cleared a leftover note from an earlier run\n');
     return 0;
   }
   process.stdout.write(outcome.kind === 'forced'
@@ -235,8 +292,9 @@ async function commandStop(args) {
 async function commandRestart(args) {
   if (wantsHelp('restart', args)) return 0;
   const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
-  const outcome = await restartGateway({ root, home, version });
+  if (prepared !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
+  const outcome = await restartGateway({ root, home, version, startedBy: 'cli' });
+  recordStart('cli');
   process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
   process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
   return 0;
@@ -246,21 +304,37 @@ async function commandRestart(args) {
 async function commandStatus(args) {
   if (wantsHelp('status', args)) return 0;
   const status = await gatewayStatus(home);
+  // The services answer is read from the traces the backends left, and every
+  // pid in it is checked against the operating system without being signalled
+  // (REQ-F-F9-1, REQ-F-F9-3).
+  const services = servicesOf({
+    home,
+    recorded: status.state === 'running'
+      ? { pid: status.pid, origin: status.origin, startedAt: status.startedAt, version: status.version }
+      : undefined,
+  });
   if (hasFlag(args, 'json')) {
-    process.stdout.write(JSON.stringify(status, null, 2) + '\n');
-  } else if (status.state === 'running') {
-    process.stdout.write(`running  pid ${String(status.pid)}  ${status.origin}\n`);
-    process.stdout.write(`          version ${status.version}  since ${status.startedAt}\n`);
-    process.stdout.write(`          open ${status.url}\n`);
+    process.stdout.write(JSON.stringify(statusJsonOf({ status, services }), null, 2) + '\n');
   } else if (status.state === 'unreadable') {
-    process.stderr.write(`uniterra: the gateway record is unreadable: ${status.detail}\n`);
+    // The sentence, the safety of the user's data, and one next step — never the
+    // internal file name the reading carried (REQ-F-F8-1, REQ-A-C-2).
+    process.stderr.write('uniterra: uniterra cannot read the state of its background service.\n');
+    process.stderr.write('uniterra: Your conversations and settings are intact.\n');
+    process.stderr.write('uniterra: Run `uniterra stop`, then reopen the app. For the detail, run `uniterra doctor`.\n');
+    process.stderr.write('uniterra: [state-unreadable]\n');
     return 1;
   } else if (status.state === 'unverified') {
-    process.stdout.write(`unverified  ${status.detail}\n`);
+    for (const line of serviceLinesOf({ services, recordState: status.state })) process.stdout.write(`${line}\n`);
+    process.stdout.write('uniterra: one background service is known to be running and this product cannot inspect it.\n');
+    process.stdout.write(`uniterra: Run \`uniterra doctor\` to see what is wrong. Your conversations and settings are untouched.\n`);
     return 1;
   } else {
-    process.stdout.write(`stopped  ${home}\n`);
-    if (status.stale === true) process.stdout.write(`          ${status.detail}\n`);
+    for (const line of serviceLinesOf({ services, recordState: status.state })) process.stdout.write(`${line}\n`);
+    if (status.state === 'running') {
+      process.stdout.write(`  version ${status.version}, open ${status.url}\n`);
+    } else if (status.stale === true) {
+      process.stdout.write(`  (${status.detail})\n`);
+    }
   }
   return status.state === 'running' ? 0 : status.state === 'stopped' ? 3 : 1;
 }
@@ -276,7 +350,7 @@ function commandLogs(args) {
   const path = logPathOf(home);
   const tail = readTail(path, lines);
   if (tail.kind === 'absent') {
-    process.stdout.write('uniterra: no gateway log yet; the gateway has not been started on this home\n');
+    process.stdout.write('uniterra: there is no log yet; uniterra has not been started on this machine\n');
     return 0;
   }
   if (tail.kind === 'unreadable') throw new CliError('log-unreadable', tail.detail);
@@ -298,14 +372,14 @@ async function commandDesktop(args) {
   let prepared = false;
   if (!attach && hasFlag(args, 'start')) {
     const code = prepareHome(root, home);
-    if (code !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(code)})`);
+    if (code !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
     prepared = true;
-    await startGateway({ root, home, version });
+    await startGateway({ root, home, version, startedBy: 'desktop' });
     attach = true;
   }
   if (!prepared) {
     const code = prepareHome(root, home);
-    if (code !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(code)})`);
+    if (code !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
   }
   if (!attach) {
     process.stderr.write('uniterra: no gateway is running; the desktop will start its own backend (run `uniterra start` to attach one)\n');
@@ -324,7 +398,7 @@ async function commandTui(args) {
   if (wantsHelp('tui', args)) return 0;
   await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (prepared !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
   return statusOf(runLauncher(['--profile', 'uniterra', ...args]));
 }
 
@@ -333,19 +407,47 @@ async function commandPlugin(args) {
   if (wantsHelp('plugin', args)) return 0;
   await closeOldProcessesForDelivery();
   const prepared = prepareHome(root, home);
-  if (prepared !== 0) throw new CliError('home-unusable', `the home at ${home} could not be prepared (installer exit ${String(prepared)})`);
+  if (prepared !== 0) throw new CliError('home-unusable', 'uniterra could not finish setting up its own folder.');
   return statusOf(runLauncher(['plugin', ...args]));
 }
 
 /** `uniterra update` */
 async function commandUpdate(args) {
   if (wantsHelp('update', args)) return 0;
+  const sourceRoot = sourceRootOf(process.env);
+  const delivery = deliveryOf(home);
   await updateProduct({
-    home, root, version,
+    home, root, version, sourceRoot,
     runningApplication, installedAppPath,
     readGateway, prepareHome, stopGateway, startGateway,
     readAppRecord, appRecordPath,
     refreshApplication: () => statusOf(runLauncher(['--profile', 'uniterra', 'install-app'])),
+    // The plan is asked before anything is written, so the "before" line can
+    // name what this update will remove (REQ-F-F4-1).
+    planRetention: () => ({
+      plan: planRetention({ home, sourceRoot, delivery }),
+    }),
+    // The pass runs only once the new version is in place and has been started
+    // (D4, REQ-F-F5-7). `updateProduct` calls it last, after the sync and the
+    // application refresh both succeeded.
+    runRetention: () => {
+      const history = runningVersionsOf(home);
+      // Delete only what the record can prove is an old version, and only
+      // once the version now installed has been started at least once (D4).
+      const verdict = retentionMayRun({ launches: history, version });
+      if (!verdict.mayRun) {
+        // The update is done but nobody has seen this version start, so the old
+        // trees stay and the note is paid by that start (D4, REQ-F-F5-7).
+        try {
+          notePendingTidy(home, { version, reason: verdict.reason });
+        } catch {
+          // A note that cannot be written only costs a later tidy-up, never the update.
+        }
+        process.stdout.write(`uniterra: the old version was kept for now — ${verdict.reason}. It is removed after this version starts.\n`);
+        return { busy: false, removed: [], log: [] };
+      }
+      return runRetention({ home, sourceRoot, delivery });
+    },
     stdout: line => process.stdout.write(`${line}\n`),
   });
   return 0;
@@ -356,8 +458,9 @@ async function commandUninstall(args) {
   if (wantsHelp('uninstall', args)) return 0;
   const destination = installedAppPath();
   if (runningApplication(destination)) {
-    throw new CliError('app-running', 'the desktop application is running; quit it before uninstalling', {
-      hint: 'quit the application from its menu, then run `uniterra uninstall` again',
+    throw new CliError('app-running', 'Close the uniterra window before uninstalling.', {
+      safe: 'Your conversations and settings are kept.',
+      hint: 'close the window from its menu, then run `uniterra uninstall` again',
     });
   }
   const current = await readGateway(home);
@@ -365,8 +468,9 @@ async function commandUninstall(args) {
     throw new CliError('gateway-unverified', current.detail);
   }
   if (current.kind === 'running') {
-    throw new CliError('gateway-running', 'the gateway is running; stop it before uninstalling', {
-      hint: 'run `uniterra stop` first',
+    throw new CliError('gateway-running', "uniterra's background service is still running.", {
+      safe: 'Your conversations and settings are kept.',
+      hint: 'run `uniterra stop`, then uninstall again',
     });
   }
   const removed = unregister({ root, binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
@@ -378,24 +482,74 @@ async function commandUninstall(args) {
   if (!removal.ok) throw new CliError(removal.reason, removal.detail);
   for (const note of removeLegacyApplications()) process.stdout.write(`uniterra: ${note.detail}\n`);
   removeAppRecord(appRecordPath(home));
+  // What is still on disk is measured now, because an uninstall leaves the user
+  // to meet its leftovers months later if it does not say (REQ-F-F7-1).
+  const candidates = purgePathsOf({
+    home,
+    delivery: sourceRecordOf(home),
+    defaultSourceRoot: sourceRootOf(),
+  });
+  const residuals = candidates
+    .filter(candidate => existsSync(candidate.path))
+    .map(candidate => ({
+      id: candidate.id,
+      path: candidate.path,
+      bytes: measure(candidate.path).bytes,
+      description: describeResidual(candidate.id),
+    }));
   if (hasFlag(args, 'purge')) {
-    const target = resolve(home);
-    if (target === resolve('/') || target === resolve(homedir())) {
-      throw new CliError('refused-purge', `refusing to remove ${target}`);
+    const listing = purgeListingOf(residuals);
+    const terminal = process.stdin.isTTY === true;
+    const confirmedFlag = hasFlag(args, 'yes');
+    let answer;
+    if (!confirmedFlag && terminal) {
+      for (const line of listing) process.stdout.write(`${line}\n`);
+      answer = readOneLine();
     }
-    const delivery = sourceRecordOf(home);
-    rmSync(target, { recursive: true, force: true });
-    process.stdout.write(`uniterra: removed ${target}\n`);
-    // The remote entry's trees are the delivered program, not the home's data:
-    // a purge that kept them would leave gigabytes of source behind after the
-    // command that installed it is gone.
-    const trees = delivery === undefined ? sourceRootOf() : resolve(delivery.root);
-    if (trees !== resolve('/') && trees !== resolve(homedir()) && existsSync(trees)) {
-      rmSync(trees, { recursive: true, force: true });
-      process.stdout.write(`uniterra: removed ${trees}\n`);
+    const verdict = purgeVerdictOf({ terminal, confirmedFlag, answer });
+    if (!verdict.proceed) {
+      for (const line of purgeRefusalLinesOf(verdict.reason, listing)) process.stderr.write(`${line}\n`);
+      // D10: without a confirmation nothing is deleted and the registration
+      // stays, so the same command can be run again with the user certain.
+      return 1;
     }
+    for (const residual of residuals) {
+      if (tooDangerousToRemove(residual.path, homedir())) {
+        throw new CliError('refused-purge', `uniterra will not remove ${residual.path}. Nothing was deleted. Run \`uniterra doctor\` to see where it is installed.`);
+      }
+      rmSync(residual.path, { recursive: true, force: true });
+      process.stdout.write(`uniterra: removed ${residual.path}\n`);
+    }
+    return 0;
   }
+  for (const line of residualLinesOf(residuals, home)) process.stdout.write(`${line}\n`);
   return 0;
+}
+
+/**
+ * One thing an uninstall left on disk, in the user's words.
+ * @param {string} id - the residual's id.
+ * @returns {string} the description.
+ */
+function describeResidual(id) {
+  return id === 'home'
+    ? 'your conversations, settings and credentials'
+    : 'the source this was built from';
+}
+
+/**
+ * Read one line from the terminal, for a confirmation a person types.
+ * @returns {string} the line, or the empty string at end of input.
+ */
+function readOneLine() {
+  const buffer = Buffer.alloc(1024);
+  let fd;
+  try {
+    fd = readSync(0, buffer, 0, buffer.length, null);
+  } catch {
+    return '';
+  }
+  return fd > 0 ? buffer.subarray(0, fd).toString('utf8') : '';
 }
 
 /**
@@ -437,7 +591,7 @@ async function commandDoctor(args) {
   );
   check('runtime', runtimeNodeOf(home) !== undefined, runtimeNodeOf(home) ?? 'not provisioned yet (first start provisions it)', false);
   for (const profile of ['uniterra', 'desktop', 'gateway']) {
-    check(`profile ${profile}`, existsSync(join(home, 'profiles', profile, 'package.json')), join(home, 'profiles', profile), false);
+    check('a profile of this product', existsSync(join(home, 'profiles', profile, 'package.json')), join(home, 'profiles', profile), false);
   }
   const registration = registrationOf(root, { binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
   check('command', registration.launcher, registration.command);
@@ -480,6 +634,34 @@ function launchable(launcher) {
   return which(launcher.command) !== undefined || existsSync(launcher.command);
 }
 
+/** `uniterra space` */
+async function commandSpaceReport(args) {
+  if (wantsHelp('space', args)) return 0;
+  // A measurement may take tens of seconds, so Ctrl-C stops it and the last
+  // complete record survives (PRD §3.1).
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once('SIGINT', stop);
+  let outcome;
+  try {
+    outcome = commandSpace({
+      args,
+      home,
+      env: process.env,
+      signal: controller.signal,
+      // The entry hands the writer in: `space.mjs` must not reach the measuring
+      // modules even transitively, so a refresh is wired here and nowhere else.
+      measure: measureFootprint,
+      reclaimItems,
+      stdout: text => process.stdout.write(text),
+      stderr: text => process.stderr.write(text),
+    });
+  } finally {
+    process.off('SIGINT', stop);
+  }
+  return outcome.status;
+}
+
 /**
  * Dispatch one invocation.
  * @param {string[]} argv - the arguments after the program name.
@@ -510,6 +692,7 @@ async function dispatch(argv) {
     case 'update': return commandUpdate(rest);
     case 'uninstall': return commandUninstall(rest);
     case 'doctor': return commandDoctor(rest);
+    case 'space': return commandSpaceReport(rest);
     case 'start': return commandStart(rest);
     case 'gateway': return commandStart(rest, { foreground: true });
     case 'stop': return commandStop(rest);
@@ -534,9 +717,21 @@ try {
   process.exitCode = await dispatch(process.argv.slice(2));
 } catch (error) {
   if (error instanceof CliError) {
-    process.stderr.write(`uniterra: ${error.code}: ${error.message}\n`);
-    if (error.detail !== undefined && error.detail !== '') process.stderr.write(`${error.detail}\n`);
-    if (error.hint !== undefined) process.stderr.write(`uniterra: ${error.hint}\n`);
+    // A person reads three things: what went wrong, whether their data is safe,
+    // and one next step (REQ-F-F8-1). The code and the exit status are unchanged,
+    // so a script or an agent that branches on them is unaffected (REQ-F-F8-2).
+    const plain = refusalLines({
+      code: error.code,
+      message: error.message,
+      ...(error.hint === undefined ? {} : { hint: error.hint }),
+      ...(error.detail === undefined ? {} : { detail: error.detail }),
+    });
+    for (const line of plain.lines) process.stderr.write(`${line}\n`);
+    // Raw diagnostics come after the sentence, never instead of it. The stable
+    // code travels with them, so a script or an agent can still match on it
+    // while a person never has to read it.
+    if (plain.detail !== undefined && plain.detail !== '') process.stderr.write(`${plain.detail}\n`);
+    process.stderr.write(`uniterra: [${error.code}]\n`);
     process.exitCode = error.exitCode;
   } else if (error?.code === 'EPIPE') {
     process.exitCode = 0;
