@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] — 2026-12-05
+
+### Fixed
+
+- **An update closes the processes the older delivery left running.** Installing a new delivery relinks the
+  profiles under whatever runs on the home. A gateway from before the update kept serving after the new
+  installation, and the new application attached to it and failed at its first client-plugin script (a
+  `plugins/??…` request whose revision the old gateway no longer served). `install` now stops the running
+  gateway and closes the installed application before the home moves, whenever the home belongs to another
+  delivery — another version, or the same version from another tree. The same happens on the paths that
+  prepare a home for a frontend (`start`, `desktop`, `tui`, `plugin`). A same-delivery install closes
+  nothing, so a repair never interrupts a session.
+
 ## [1.0.1] — 2026-12-05
 
 ### Fixed
