@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-05
+
+### Fixed
+
+- **A damaged installed copy no longer wedges the desktop verb.** `uniterra desktop` read any destination
+  without a readable `Info.plist` as another product's application and refused forever with
+  `foreign-application: no Info.plist at … Nothing was replaced.` A path that is not a bundle cannot launch
+  anything, and it is what this product's own interrupted replacement leaves behind; it is now reported as
+  damaged and a fresh copy is installed, so the next start opens the application again. A readable bundle
+  carrying another identifier is still refused and left untouched.
+- **Replacing the application no longer deletes the installed copy before the new one exists.** The old
+  copy is renamed aside, the staged copy is renamed into its name, and only then is the old copy removed; a
+  failed rename restores it. An interrupted delete can no longer leave an empty `~/Applications/uniterra.app`
+  that every later start refuses, and `uniterra install --app` and `uniterra update` inherit the repair.
+
 ## [1.1.0] — 2026-12-05
 
 ### Added
