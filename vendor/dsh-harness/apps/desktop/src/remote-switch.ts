@@ -124,12 +124,23 @@ export class MachineRecordUnreadable extends Error {
   /** The code the failure names. */
   readonly code = 'remote-list-unreadable'
 
+  /** The product home whose list could not be read. */
+  readonly home: string
+
   /**
+   * Declared above and assigned here rather than written as a parameter
+   * property. The vendored tree writes parameter properties elsewhere, but this
+   * file is the one a person runs WITHOUT a build to check the window's
+   * decisions from a script (`node --experimental-strip-types`), and that mode
+   * refuses parameter properties outright — so the shortcut would take the file's
+   * whole import graph out of reach of the cheapest way to verify it.
+   *
    * @param home - the product home whose list could not be read.
    */
-  constructor(readonly home: string) {
+  constructor(home: string) {
     super(`remote-list-unreadable: the list of machines in ${home} could not be read, so this window will not guess which machine to show. The file was left as it was.`)
     this.name = 'MachineRecordUnreadable'
+    this.home = home
   }
 }
 

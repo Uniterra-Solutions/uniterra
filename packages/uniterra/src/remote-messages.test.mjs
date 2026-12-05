@@ -41,9 +41,11 @@ const FORBIDDEN = ['record', 'home', 'state.json', 'gateway-unverified', 'proces
 test('the ten failures carry the reasons the requirement names', () => {
   assert.deepEqual(Object.keys(REMOTE_FAILURES), [
     'host-unreachable',
-    'user-rejected',
+    // An authentication failure names no cause. `user-rejected` and
+    // `key-rejected` are deliberately absent: on this SSH path the far machine
+    // will not say which it was, so no code can produce either, and a sentence
+    // nothing can say would advertise a distinction the product does not make.
     'auth-rejected',
-    'key-rejected',
     'passphrase-required',
     'passphrase-invalid',
     'password-rejected',
@@ -98,22 +100,25 @@ test('a sentence names the machine and the next step it asks for', () => {
     '連不到 workshop.example。請確認那台機器開著、而且在同一個網路裡。',
   )
   assert.equal(
-    remoteSentence('user-rejected', { host: 'attic', user: 'builder' }).sentence,
-    'attic 不接受使用者 builder。請確認使用者名稱。',
+    remoteSentence('auth-rejected', { host: 'attic' }).sentence,
+    'attic 沒有接受這次連線。這台機器分不出是使用者名稱不對，還是這把 key 不被接受——你登入後檢查這兩件事就好。',
   )
-  assert.match(remoteSentence('key-rejected', { host: 'attic', fingerprint: 'SHA256:xyz' }).sentence, /SHA256:xyz/u)
   // F8 states plainly that starting the far end uses the SSH connection.
   assert.match(remoteSentence('remote-backend-down', FACTS).sentence, /SSH/u)
   // F7 must not promise to install anything by itself.
   assert.match(remoteSentence('remote-not-installed', FACTS).sentence, /沒有安裝 uniterra/u)
 })
 
-test('wrong user and rejected key are different sentences when the product knows which it is', () => {
-  // The requirement is explicit that these two must not be confused: meeting the
-  // wrong sentence sends the person to fix the wrong thing.
-  const user = remoteSentence('user-rejected', FACTS).sentence
-  const key = remoteSentence('key-rejected', FACTS).sentence
-  assert.notEqual(user, key)
+test('the table offers no sentence that names one cause of an authentication failure', () => {
+  // The earlier requirement asked for two different sentences here. Measured on
+  // a real sshd, the far machine gives one indistinguishable answer, so the
+  // product cannot know which cause it is — and a table entry for either would
+  // be a sentence no code can reach that still reads like a promise the product
+  // can tell them apart. Both are gone (2026-12-06, the chair's ruling A).
+  assert.equal(Object.hasOwn(REMOTE_FAILURES, 'user-rejected'), false)
+  assert.equal(Object.hasOwn(REMOTE_FAILURES, 'key-rejected'), false)
+  // And the reason an agent branches on for this failure is the honest one.
+  assert.equal(Object.hasOwn(REMOTE_FAILURES, 'auth-rejected'), true)
 })
 
 test('an authentication failure the far machine will not explain names both causes', () => {
@@ -134,7 +139,9 @@ test('an authentication failure the far machine will not explain names both caus
 })
 
 test('a missing fact leaves no empty bracket in the sentence', () => {
-  const answer = remoteSentence('key-rejected', {})
+  // The N2 sentence names both the port and the machine, and either can be
+  // absent; a blank fact must read as a word, never as "."
+  const answer = remoteSentence('local-port-in-use', {})
   assert.equal(answer.sentence.includes('（）'), false)
   assert.equal(answer.sentence.includes('()'), false)
 })

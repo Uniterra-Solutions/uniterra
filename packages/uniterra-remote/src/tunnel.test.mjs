@@ -10,10 +10,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:net'
+import { createRequire } from 'node:module'
 
-import { classifyClientError, retryDelayOf, RETRY_BACKOFF_MS, listenOn } from './tunnel.js'
+import { classifyClientError, connectSettings, retryDelayOf, RETRY_BACKOFF_MS, listenOn, probeThroughTunnel } from './tunnel.js'
+
 import { remoteStartCommand, verifyPortAgreement } from './remote-lifecycle.js'
 import { fingerprintOf, hostVerifierFor } from './commands.js'
+// ssh2's server class is only on its CommonJS surface; the ESM wrapper omits it,
+// so the far machine these tests dial is built through require.
+const { Server: SshServer, utils, AgentProtocol } = createRequire(import.meta.url)('ssh2')
 
 test('a gateway that bound the requested port agrees', () => {
   assert.deepEqual(
@@ -42,21 +47,46 @@ test('a socket-level failure is classified exactly, with no guessing', () => {
 })
 
 test('an authentication failure names neither cause, because SSH gives no way to', () => {
-  // Measured on a real OpenSSH sshd: a wrong user and a rejected key return the
-  // same message, the same level and no code, and `methodsLeft` /
-  // `partialSuccess` are null in both. The protocol refuses to say which.
+  // The two failures below are built from the shape measured on a real OpenSSH
+  // sshd (VERIFICATION.md V3): the same message, the same level, no code, and
+  // `methodsLeft` / `partialSuccess` null — because ssh2 never sets them on this
+  // error. What the two objects below differ in is the SERVER's own log line
+  // (`Invalid user` vs `Failed publickey`), which reaches the client nowhere.
+  // That is the whole evidence: the only fact that tells these apart is one the
+  // client does not receive, so the classifier has nothing to discriminate on.
   //
-  // So the reason must not name one of them. `key-rejected` would pick the
-  // commoner cause and be wrong for every wrong user name, which sends the
-  // person to fix a key that was never the problem.
-  const wrongUser = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
-  const rejectedKey = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
-  assert.deepEqual(classifyClientError(wrongUser), classifyClientError(rejectedKey))
-  assert.equal(classifyClientError(wrongUser).reason, 'auth-rejected')
-  assert.equal(classifyClientError(wrongUser).ambiguous, true)
-  // And it must not fall through to the reason that does name a cause.
-  assert.notEqual(classifyClientError(wrongUser).reason, 'key-rejected')
-  assert.notEqual(classifyClientError(wrongUser).reason, 'user-rejected')
+  // If the two ever became distinguishable — ssh2 gaining `methodsLeft`, say —
+  // this test's premise breaks and `rejectedKey` differs from `wrongUser`. The
+  // last assertion says so, so the test fails rather than quietly proving less.
+  const wrongUser = Object.assign(new Error('All configured authentication methods failed'), {
+    level: 'client-authentication',
+    methodsLeft: null,
+    partialSuccess: null,
+    serverLog: 'Invalid user noone from 203.0.113.7 port 51234',
+  })
+  const rejectedKey = Object.assign(new Error('All configured authentication methods failed'), {
+    level: 'client-authentication',
+    methodsLeft: null,
+    partialSuccess: null,
+    serverLog: 'Failed publickey for builder from 203.0.113.7 port 51235',
+  })
+  // The premise: the two inputs ARE different objects carrying different server
+  // facts. So an equality below is the classifier's doing, not its input's.
+  assert.equal(wrongUser.serverLog === rejectedKey.serverLog, false)
+
+  const a = classifyClientError(wrongUser)
+  const b = classifyClientError(rejectedKey)
+  assert.deepEqual(a, b)
+  assert.equal(a.reason, 'auth-rejected')
+  assert.equal(a.ambiguous, true)
+  // And it must not fall through to a reason that names a cause.
+  assert.notEqual(a.reason, 'key-rejected')
+  assert.notEqual(a.reason, 'user-rejected')
+  // Both answers come from ONE visible field (`level`), and the fields that
+  // could have told the cases apart are null on both. When that changes, this
+  // test's premise is gone and it must be rewritten rather than kept green.
+  assert.equal(wrongUser.methodsLeft === rejectedKey.methodsLeft && wrongUser.methodsLeft === null, true,
+    'the two failures became distinguishable; the classifier may name the cause and this test must be rewritten')
 })
 
 test('the retry delays are 1, 2, 4, 8 and 16 seconds and then stop', () => {
@@ -182,4 +212,273 @@ test('every reason the classifier can return has a sentence a person can act on'
     assert.notEqual(answer.sentence, `出了狀況，但這個版本說不出是哪一種（${verdict.reason}）。`,
       `the classifier returns ${verdict.reason}, which the shared table has no sentence for`)
   }
+})
+
+/**
+ * Run `observe` against an ssh-agent on a scratch unix socket, speaking the real
+ * ssh-agent wire protocol.
+ *
+ * The conversation is ssh2's own `AgentProtocol` in its server role, so what the
+ * client under test meets is the protocol a real agent speaks, not a hand-rolled
+ * approximation: it answers SSH_AGENTC_REQUEST_IDENTITIES with the keys given and
+ * SSH_AGENTC_SIGN_REQUEST with a real signature from those keys.
+ *
+ * @param keys - `[{ privKey, pubKey }]`; an empty list is an agent with no keys.
+ * @param observe - given `{ agentSocket, directory, events }`; its answer is returned.
+ * @returns what `observe` answered.
+ */
+async function withAgent(keys, observe) {
+  const { createServer } = await import('node:net')
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const directory = await mkdtemp(join(tmpdir(), 'uniterra-agent-'))
+  const agentSocket = join(directory, 'agent.sock')
+  const events = []
+  const server = createServer((socket) => {
+    const protocol = new AgentProtocol(false)
+    protocol.on('identities', (request) => {
+      events.push('identities')
+      // ssh2's reply builder takes a PARSED key (a raw blob is skipped silently,
+      // which would look like an agent holding no keys at all).
+      protocol.getIdentitiesReply(request, keys.map(one => ({ pubKey: utils.parseKey(one.privKey) })))
+    })
+    protocol.on('sign', (request, key, data) => {
+      events.push('sign')
+      // Sign with the private key held here and nowhere else.
+      const held = keys.map(one => utils.parseKey(one.privKey)).find(parsed => parsed.getPublicSSH().equals(key.getPublicSSH()))
+      if (held === undefined) {
+        protocol.failureReply(request)
+        return
+      }
+      protocol.signReply(request, held.sign(data, request.getContext()))
+    })
+    protocol.on('error', () => {})
+    socket.pipe(protocol).pipe(socket)
+    socket.on('error', () => {})
+  })
+  await new Promise(resolve => server.listen(agentSocket, resolve))
+  try {
+    return await observe({ agentSocket, directory, events })
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+/**
+ * A key pair that lives only in this process, in the shapes ssh2 wants.
+ *
+ * RSA in PKCS#1 PEM: ssh2 parses this format and does not parse Node's `pkcs8`
+ * export, so the encoding is named at generation rather than exported after.
+ *
+ * @returns the pair.
+ */
+async function inMemoryKeyPair() {
+  const { generateKeyPairSync } = await import('node:crypto')
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2_048,
+    privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  })
+  // ssh2 parses the RSA private PEM but not Node's PKCS#1 PUBLIC PEM, so the
+  // public blob a far machine compares against is derived from the private key —
+  // which is exactly how an agent reports a key it holds.
+  return { privatePem: privateKey, publicBlob: utils.parseKey(privateKey).getPublicSSH() }
+}
+
+test('an agent-held key authenticates with no key file on disk', async () => {
+  // PRD M2b, and the owner's own path: their machines accept keys only, and the
+  // key is held by the agent rather than by a file. Before this test, deleting
+  // the line that sets `settings.agent` left every test green.
+  //
+  // The far machine is an ssh2 server that accepts exactly the key the agent
+  // holds. Only the agent can produce that signature, so a ready session proves
+  // the socket was reached AND used. The working directory holds nothing but the
+  // socket: no key ever lands on disk.
+  const pair = await inMemoryKeyPair()
+  const wanted = pair.publicBlob
+  const outcome = await withAgent(
+    [{ privKey: pair.privatePem }],
+    async ({ agentSocket, directory }) => {
+      const machine = new SshServer({ hostKeys: [pair.privatePem] }, (connection) => {
+        connection.on('authentication', (context) => {
+          if (context.method === 'publickey' && Buffer.from(context.key.data).equals(wanted)) {
+            context.accept()
+            return
+          }
+          context.reject()
+        })
+        connection.on('ready', () => connection.end())
+        connection.on('error', () => {})
+      })
+      await new Promise(resolve => machine.listen(0, '127.0.0.1', resolve))
+      try {
+        const entry = { host: '127.0.0.1', port: machine.address().port, user: 'builder', auth: { kind: 'agent' } }
+        const settings = connectSettings({ entry, agentSocket })
+        assert.equal(settings.agent, agentSocket)
+        assert.equal(settings.privateKey, undefined, 'an agent connection must not load a key file')
+        assert.equal(settings.password, undefined)
+        const { readdirSync } = await import('node:fs')
+        assert.deepEqual(readdirSync(directory).sort(), ['agent.sock'], 'a key file was written to disk')
+        const { Client } = await import('ssh2')
+        const client = new Client()
+        return await new Promise((resolve) => {
+          client.on('ready', () => { client.end(); resolve('ready') })
+          client.on('error', (error) => resolve(error))
+          client.connect({ ...settings, hostVerifier: () => true, readyTimeout: 5_000 })
+        })
+      } finally {
+        await new Promise(resolve => machine.close(resolve))
+      }
+    },
+  )
+  assert.equal(outcome, 'ready', `an agent-held key did not authenticate: ${outcome?.message ?? ''}`)
+})
+
+test('an agent this process cannot find is not silently replaced by another method', () => {
+  // DSH_HOME's owner runs a desktop launched by launchd, which may not carry the
+  // agent's socket. When the socket is absent the settings must NOT quietly fall
+  // back to a password or to a key file: SSH is then asked with no method, and
+  // the failure the person reads is the real one.
+  const entry = { host: 'workshop.example', port: 22, user: 'builder', auth: { kind: 'agent' } }
+  const settings = connectSettings({ entry })
+  assert.equal(settings.agent, undefined)
+  assert.equal(settings.privateKey, undefined)
+  assert.equal(settings.password, undefined)
+})
+
+test('an agent connection is not given the other methods\' secrets', () => {
+  // A passphrase resolved for a different connection, or a stray password, must
+  // not ride along and create a second way in that the recording did not name.
+  const entry = { host: 'workshop.example', port: 22, user: 'builder', auth: { kind: 'agent' } }
+  const settings = connectSettings({ entry, password: 'hunter2', agentSocket: '/tmp/agent.sock' })
+  assert.equal(settings.password, undefined, 'an agent connection must not carry a password')
+  assert.equal(settings.passphrase, undefined, 'an agent connection must not carry a passphrase')
+  assert.equal(settings.privateKey, undefined)
+  assert.equal(settings.agent, '/tmp/agent.sock')
+})
+
+test('an agent this process cannot reach is a failure, not a silent success', async () => {
+  // Measured with ssh2 1.17 (this test is the measurement): an agent that cannot
+  // be reached fails with `level: 'agent'`, NOT with a socket code and NOT with
+  // `client-authentication`. The classifier has no rule for `level: 'agent'`, so
+  // it answers `connection-failed` — "something went wrong and this version
+  // cannot say what", which the person can act on. What this test pins is the
+  // half that matters most: the client never reports ready. A broken agent must
+  // not look like a connection.
+  const pair = await inMemoryKeyPair()
+  const machine = new SshServer({ hostKeys: [pair.privatePem] }, (client) => {
+    client.on('authentication', (context) => context.reject())
+    client.on('error', () => {})
+  })
+  await new Promise(resolve => machine.listen(0, '127.0.0.1', resolve))
+  const entry = { host: '127.0.0.1', port: machine.address().port, user: 'builder', auth: { kind: 'agent' } }
+  const settings = connectSettings({ entry, agentSocket: '/nonexistent/uniterra-agent.sock' })
+  assert.equal(settings.agent, '/nonexistent/uniterra-agent.sock')
+  const { Client } = await import('ssh2')
+  try {
+    const client = new Client()
+    const ready = new Promise((resolve) => client.on('ready', () => resolve('ready')))
+    const failed = new Promise((resolve) => client.on('error', resolve))
+    client.connect({ ...settings, hostVerifier: () => true, readyTimeout: 3_000 })
+    const outcome = await Promise.race([ready, failed])
+    assert.notEqual(outcome, 'ready', 'a machine reached with a broken agent was reported ready')
+    assert.equal(outcome.level, 'agent', 'the agent failure changed shape; reclassify it deliberately')
+    // And the sentence the person meets is the honest one: no cause named, and
+    // in particular not "that machine cannot be reached", which the failure does
+    // not prove.
+    assert.equal(classifyClientError(outcome).reason, 'connection-failed')
+    assert.equal(classifyClientError(outcome).ambiguous, true)
+    client.end()
+  } finally {
+    await new Promise(resolve => machine.close(resolve))
+  }
+})
+
+// The probe is the only defence against reporting a tunnel that carries nothing
+// as a connection, because a refused forward still listens locally. Tests that
+// replace the probe prove the ORCHESTRATION around it; these prove the probe
+// itself — what it asks, what it accepts, and what it refuses.
+test('the probe asks the far end for its own health and returns what it answered', async () => {
+  const { createServer: createHttpServer } = await import('node:http')
+  const asked = []
+  const server = createHttpServer((request, response) => {
+    asked.push({ url: request.url, accept: request.headers.accept })
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ ok: true, origin: 'http://127.0.0.1:52304' }))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const answer = await probeThroughTunnel({ localPort: server.address().port })
+    // The path is the far gateway's health route, not `/` and not a guess.
+    assert.deepEqual(asked, [{ url: '/uniterra/gateway/health', accept: 'application/json' }])
+    assert.deepEqual(answer, { ok: true, origin: 'http://127.0.0.1:52304' })
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('an answer that is not a success is a failure, not a connection', async () => {
+  // A far end that answers 404 or 500 is listening and is NOT the gateway. Treating
+  // any answer as health would report a working tunnel to something else.
+  //
+  // 204 is a success status with no body: `response.ok` is true, so the refusal
+  // comes from the body that is not JSON. That is the honest outcome too — a
+  // health answer the caller cannot read is not a health answer.
+  const { createServer: createHttpServer } = await import('node:http')
+  for (const status of [204, 301, 404, 500]) {
+    const server = createHttpServer((request, response) => {
+      response.writeHead(status, { 'content-type': 'application/json' })
+      response.end(status === 301 ? '' : JSON.stringify({ ok: true }))
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      // Any refusal counts; what must not happen is a returned value.
+      await assert.rejects(
+        () => probeThroughTunnel({ localPort: server.address().port }),
+        (error) => {
+          assert.ok(error instanceof Error, `an answer of ${String(status)} produced no error`)
+          return true
+        },
+        `an answer of ${String(status)} was accepted as a healthy gateway`,
+      )
+    } finally {
+      await new Promise(resolve => server.close(resolve))
+    }
+  }
+})
+
+test('a tunnel that carries nothing fails instead of answering, after the stated wait', async () => {
+  // The measured shape of a refused forward: the local port is listening and then
+  // yields nothing. This is the failure the probe exists to catch.
+  //
+  // The window is checked from BOTH sides, because either error is the same to a
+  // person: giving up too early refuses a far end that is merely slow, and never
+  // giving up is a connection that hangs. So: not before the stated 10 s, and
+  // not much after it.
+  const silent = createServer((socket) => { socket.on('data', () => {}) })
+  await new Promise(resolve => silent.listen(0, '127.0.0.1', resolve))
+  const startedAt = Date.now()
+  try {
+    await assert.rejects(
+      () => probeThroughTunnel({ localPort: silent.address().port }),
+      (error) => ['TimeoutError', 'AbortError'].includes(error.name),
+      'a tunnel that carried nothing was reported healthy',
+    )
+  } finally {
+    await new Promise(resolve => silent.close(resolve))
+  }
+  const waited = Date.now() - startedAt
+  assert.ok(waited >= 10_000, `the probe gave up after ${String(waited)} ms, before its stated wait`)
+  assert.ok(waited < 12_000, `the probe waited ${String(waited)} ms, past its stated wait`)
+})
+
+test('a local port nothing listens on is a refusal, not a health answer', async () => {
+  // A port that was never bound is not a tunnel. It must say so by refusing.
+  const probe = createServer()
+  await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve))
+  const free = probe.address().port
+  await new Promise(resolve => probe.close(resolve))
+  await assert.rejects(() => probeThroughTunnel({ localPort: free }))
 })

@@ -351,8 +351,19 @@ scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
 scripts/check-bench-monopoly.mjs        → exit 0
 scripts/check-runtime-environment.mjs   → exit 0
 scripts/check-vendor-audit.mjs          → 乾淨 worktree 上 **PASS**（本機因 .desktop-build 噪音 exit 2）
-apps/desktop tests/remote-switch.spec    → 15 passed
+apps/desktop tests/remote-switch.spec    → 15 passed（**驗的是純函式，不是 Electron 畫面**）
 ```
+
+**最後一行的限定語（不可省略）**：這 15 個 spec 在 `vendor/dsh-harness` 根目錄用 vitest 跑，
+import 的是 `apps/desktop/src/remote-switch.ts` 的**純函式**。它們分三組：
+
+- 「視窗顯示哪台」（9 個）：讀 `remote.json`、決定顯示本機／某台、損壞時具名拒絕；
+- 「斷線時說甚麼」（3 個）：句子含「工作還在那台機器上」、退避 1/2/4/8/16 秒後停、不同時報重試與用盡；
+- 「隧道不得放寬的信任邊界」（2 個）：非 loopback 的位址被拒，loopback 被接受。
+
+它**沒有**開任何視窗。所以 **#77 的「指示器畫在視窗上」「切換就地重載」「不產生第二個進程」
+仍然是未驗**，需要真人看；#77 的第 1、4、5、7、9 條也只有這層純函式的證據。
+把這 15 個算成 GUI 已驗是錯的。
 
 ### 需要董事長或 Praxis 決定的兩件事
 
@@ -398,7 +409,7 @@ scripts/check-cli-lifecycle.mjs         → exit 0（17 commands）
 scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
 scripts/check-bench-monopoly.mjs        → exit 0
 scripts/check-runtime-environment.mjs   → exit 0
-apps/desktop tests/remote-switch.spec   → 15 passed
+apps/desktop tests/remote-switch.spec   → 15 passed（純函式，不是 GUI；見上一節的限定語）
 ```
 
 **本輪仍然沒做到的事**：沒有在真正的 macOS keychain 上驗刪除（用注入的存放驗邏輯，不是驗 `security` 指令本身）；
