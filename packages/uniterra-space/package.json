@@ -1,0 +1,30 @@
+{
+  "name": "uniterra-space",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Space awareness as a profile bundle: the host half answers whether this launch should mention disk use at all, and the browser half shows that one sentence in the window, with the same figures `uniterra space` reports",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./client/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "client",
+    "locale",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

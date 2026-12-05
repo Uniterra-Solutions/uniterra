@@ -1,0 +1,140 @@
+/**
+ * Space awareness, host half: the one question a launch asks about disk.
+ *
+ * A person will not go looking for a space overview, so the product is allowed to
+ * say one sentence about disk when the window opens — and only one, and only
+ * when the disk is genuinely tight. This half decides whether that sentence is
+ * owed; the browser half draws it.
+ *
+ * The decision is not made here. It is made by the same four functions the
+ * command line uses (`bin/lib/space.mjs`, `bin/lib/banner.mjs`), reading the same
+ * record, so the window and the terminal cannot disagree about the numbers
+ * (REQ-A-J-2). This module is the seam: it finds the home, asks, and serves the
+ * answer.
+ *
+ * Two routes, both exact:
+ *
+ *   GET  /uniterra/space/banner   the decision and, when it is yes, its figures
+ *   POST /uniterra/space/dismiss  the person said "not now"
+ *
+ * Neither route deletes anything, and showing the banner changes no byte
+ * (REQ-F-F6-3).
+ */
+
+import { readSpaceState } from '../../../bin/lib/banner.mjs'
+import { spaceModelOf } from '../../../bin/lib/space.mjs'
+import { bannerOf, bannerVerdictOf, dismissBanner } from '../../../bin/lib/banner.mjs'
+import { sizeText } from '../../../bin/lib/footprint.mjs'
+
+/** The plugin's name, used by the loader in diagnostics; equal to the package name. */
+export const name = 'uniterra-space'
+
+/** The launcher facts every read starts from. */
+export const inject = ['profileContext']
+
+/** Where the window asks whether this launch owes a sentence. */
+const BANNER_PATH = '/uniterra/space/banner'
+
+/** Where the window says "not now". */
+const DISMISS_PATH = '/uniterra/space/dismiss'
+
+/**
+ * One JSON response; the model is small and never cached, so a window reload
+ * reads the record again.
+ * @param body - the JSON-serializable body.
+ * @param status - the HTTP status.
+ * @returns the response.
+ */
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  })
+}
+
+/**
+ * The decision this launch gets, or the reason it gets none.
+ * @param home - the product home.
+ * @returns the model the window renders.
+ */
+function bannerModelOf(home) {
+  let model
+  try {
+    model = spaceModelOf({ home })
+  } catch (error) {
+    // A headless call path with no home still has to answer, and it answers with
+    // nothing to show rather than a failed page.
+    return { status: 'refused', reason: `this window cannot read its disk use (${error?.message ?? String(error)})`, show: false }
+  }
+  if (model.reading.kind !== 'ok') {
+    // Never measured, or measured and damaged: no sentence is owed, because a
+    // banner exists to report a number and there is no number (I3, I8).
+    return { status: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged', show: false }
+  }
+  const verdict = bannerVerdictOf({
+    totalBytes: model.totalBytes,
+    reclaimableBytes: model.reclaimableBytes,
+    volume: model.volume,
+    state: readSpaceState(home),
+  })
+  if (!verdict.show) return { status: 'quiet', show: false, reason: verdict.reason }
+  const banner = bannerOf(
+    { totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes },
+    sizeText,
+  )
+  return {
+    status: 'show',
+    show: true,
+    reason: verdict.reason,
+    // The figures the window quotes, so a reader can compare them with
+    // `uniterra space` at the same moment (REQ-F-F6-1).
+    totalBytes: model.totalBytes,
+    reclaimableBytes: model.reclaimableBytes,
+    measuredAt: model.record.measuredAt,
+    title: banner.title,
+    body: banner.body,
+    takeALook: banner.takeALook,
+    notNow: banner.notNow,
+  }
+}
+
+/**
+ * The plugin: answer the window, and record a dismissal.
+ * @param ctx - the plugin context injected with `profileContext`.
+ */
+export function apply(ctx) {
+  const home = ctx.profileContext?.home
+  if (typeof home !== 'string' || home === '') return
+
+  ctx.inject(['webServer'], webCtx => {
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: BANNER_PATH,
+      resource: async () => jsonResponse(bannerModelOf(home)),
+    }), `${name}: banner route`)
+
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: DISMISS_PATH,
+      resource: async request => {
+        if (request.method !== 'POST') return jsonResponse({ status: 'refused', reason: 'method' }, 405)
+        let model
+        try {
+          model = spaceModelOf({ home })
+        } catch (error) {
+          return jsonResponse({ status: 'failed', detail: error?.message ?? String(error) }, 502)
+        }
+        if (model.reading.kind !== 'ok') return jsonResponse({ status: 'refused', reason: 'unmeasured' }, 409)
+        try {
+          // The footprint at dismissal is recorded with it, because "grew by
+          // another 2 GB" cannot be computed without the number the person saw
+          // (D7, REQ-F-F6-2).
+          dismissBanner(home, { totalBytes: model.totalBytes })
+        } catch (error) {
+          return jsonResponse({ status: 'failed', detail: error?.message ?? String(error) }, 502)
+        }
+        return jsonResponse({ status: 'ok', show: false })
+      },
+    }), `${name}: dismissal route`)
+  })
+}

@@ -77,6 +77,17 @@
       ]
     },
     {
+      "id": "space",
+      "bundle": "uniterra-space",
+      "version": "0.0.0",
+      "origin": "own",
+      "order": 35,
+      "profiles": [
+        "desktop",
+        "gateway"
+      ]
+    },
+    {
       "id": "web-app",
       "bundle": "@deepseek-ai/dsh-web-app",
       "version": "0.2.2-rc.5",
