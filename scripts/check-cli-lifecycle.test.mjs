@@ -133,6 +133,39 @@ test('the gate refuses a tree whose help module cannot be read', () => {
   }
 });
 
+test('a mutable field of the record that no subcommand changes is refused', () => {
+  // #74's own acceptance criterion, made re-runnable. It used to be a manual
+  // injection done once: a new field could be added to the record, changed by the
+  // desktop, and never by the CLI, and nothing would say so. Both halves of the
+  // rule are checked — a field with no owner at all, and a field that names a
+  // subcommand the command module does not implement.
+  const root = scratchTree();
+  try {
+    edit(root, 'packages/uniterra/src/remote-record.js', "  { field: 'host', changedBy: ['add', 'edit'] },",
+      "  { field: 'host', changedBy: ['add', 'edit'] },\n  { field: 'nickname', changedBy: [] },");
+    const result = runGate(root);
+    assert.equal(result.status, 1, 'the gate accepted a field no subcommand can change');
+    assert.match(result.stderr, /remote-fields/u);
+    assert.match(result.stderr, /nickname/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a field said to be changed by a subcommand that does not exist is refused', () => {
+  const root = scratchTree();
+  try {
+    edit(root, 'packages/uniterra/src/remote-record.js', "  { field: 'host', changedBy: ['add', 'edit'] },",
+      "  { field: 'host', changedBy: ['add', 'nickname'] },");
+    const result = runGate(root);
+    assert.equal(result.status, 1, 'the gate accepted a field owned by a subcommand that is not implemented');
+    assert.match(result.stderr, /remote-fields/u);
+    assert.match(result.stderr, /nickname/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the gate reports the count it actually read, not a number it carries', () => {
   // The old gate printed its own array's length, which is why it said 17 while
   // the tree had 18. The count in the pass line must come from the module.

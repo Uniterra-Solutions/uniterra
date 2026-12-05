@@ -155,6 +155,44 @@ sshd log:   refused local port forward: originator 127.0.0.1 port 51131 ...
 | 使用者名稱錯 | **`undefined`**（`code` 鍵不存在） | `client-authentication` | `All configured authentication methods failed` | **不行** |
 | key 被拒 | **`undefined`**（同上） | `client-authentication` | `All configured authentication methods failed` | **不行** |
 
+**補完十種情境的 `err.code`（2026-12-06，重建測試 sshd 於 127.0.0.1:52996，`PasswordAuthentication no`、`PubkeyAuthentication yes`、`AuthorizedKeysFile` 指向我自己的暫存目錄，不動使用者既有的 `~/.ssh`）**：
+
+| PRD 情境 | `err.code` | `err.level` | 分類結果 |
+|---|---|---|---|
+| F1 主機連不上 | `ECONNREFUSED` | `client-socket` | `host-unreachable`，不模糊 |
+| F1 網路不可達 | `EHOSTUNREACH` | `client-socket` | `host-unreachable`，不模糊 |
+| F1 主機名稱解析不到 | `ENOTFOUND` | `client-socket` | `host-unreachable`，不模糊 |
+| 握手逾時（黑洞位址） | **`undefined`** | `client-timeout` | `host-unreachable`，不模糊 |
+| F2 使用者名稱錯 | **`undefined`**（欄位不存在） | `client-authentication` | `auth-rejected`，模糊 |
+| F3 key 未被授權 | **`undefined`** | `client-authentication` | `auth-rejected`，模糊 |
+| F6 向拒絕密碼的伺服器提供密碼 | **`undefined`** | `client-authentication` | `auth-rejected`，模糊 |
+| F4 key 需要密碼短語 | **沒有到網路**：`ssh2` 在本機就拋 `Cannot parse privateKey: Encrypted private OpenSSH key detected, but no passphrase given`，沒有 `code`，也沒有 `level` | — | （見下） |
+| F5 密碼短語錯 | **沒有到網路**：`Cannot parse privateKey: OpenSSH key integrity check failed -- bad passphrase?`，同樣沒有 `code` 與 `level` | — | （見下） |
+
+**F4 與 F5 是可分辨的，但現在還沒有人分**：兩者的訊息**不同**（上面兩句逐字引用自實測），所以 `passphrase-required` 與 `passphrase-invalid` **有辦法被正確判定**。但目前的 `classifyClientError` 只看 `code` 與 `level`，這兩個錯誤**兩者都沒有**，所以它們現在一律落到 `connection-failed`——誠實，但沒有把已知的事說出來。
+
+**這是本輪新發現的實作缺口，不是文件缺口**：產品有 F4／F5 兩句專用的話（§2.4），卻沒有任何路徑會走到它們。
+
+**同一個缺口的第三個實例：`password-rejected`（F6）也沒有任何產生者。** 逐條 grep 了每個專用 reason 的生產者：
+
+| reason | 有生產者？ |
+|---|---|
+| `host-unreachable` | 有（`classifyClientError` 的 socket 分支） |
+| `auth-rejected` | 有（`level === 'client-authentication'`） |
+| `connection-failed` | 有（兜底） |
+| `remote-not-installed`／`remote-cli-failed` | 有（`remote-lifecycle.js:208`、`:47`、`:58`） |
+| `remote-backend-down` | 有（`remote-lifecycle.js:196`、`commands.js:101`） |
+| `schema-incompatible` | 有（`bin/lib/remote.mjs:146`） |
+| **`passphrase-required`（F4）** | **沒有** |
+| **`passphrase-invalid`（F5）** | **沒有** |
+| **`password-rejected`（F6）** | **沒有** |
+
+**這與 #76 第 7 條的死代碼是同一類問題，但更嚴重**：`user-rejected`／`key-rejected` 至少是「不可達且已被裁定處理」；
+這三個是 PRD §2.4 明文要求的句子，卻**從來沒有被產生過**。使用者遇到密碼短語或密碼錯誤時，讀到的是
+「這個版本說不出確切的原因」，而不是產品承諾的那句話。
+
+**不在本輪修**（本輪範圍是 Censor 的 7 項），但已在本報告記錄機制與實測訊息，下一輪可直接據此實作。
+
 **判定 V3：部分 PASS。**
 
 - 連線層（主機連不上／逾時）**有可用的 `err.code`**，可精確映射。
@@ -300,13 +338,13 @@ H. far backend stopped
 
 ## #77 桌面：驗證方式與界限
 
-**已自動化並通過的**（`apps/desktop/tests/remote-switch.spec.ts`，10 項）：
+**已自動化並通過的**（`apps/desktop/tests/remote-switch.spec.ts`，**15 項**；純函式，不是視窗）：
 
 - 沒有 `remote.json`／沒有 current／current 指向已不存在的機器 → **一律回到本機**（驗收第 9 條：無遠端時介面不變）。
 - 有 current → 視窗目標是 `http://127.0.0.1:<localPort>/`，**是 loopback**。
 - 壞掉的記錄**不被讀成「沒有機器」**。
 - 斷線句子含「你的工作還在那台機器上」與兩個動作；退避 1／2／4／8／16 秒後**停止**。
-- **隧道不得放寬信任邊界**：`DesktopRemoteHost.forTunnel()` 對 `192.0.2.10`、`10.1.2.3` **拒絕**，對 127.0.0.1 接受。
+- **隧道不得放寬信任邊界**（這一組 import 的是 `remote-host.ts` 的 `DesktopRemoteHost.forTunnel()`）：對 `192.0.2.10`、`10.1.2.3` **拒絕**，對 127.0.0.1 接受。
 
 **Mutation check（紅綠證據）**：
 
@@ -355,15 +393,15 @@ apps/desktop tests/remote-switch.spec    → 15 passed（**驗的是純函式，
 ```
 
 **最後一行的限定語（不可省略）**：這 15 個 spec 在 `vendor/dsh-harness` 根目錄用 vitest 跑，
-import 的是 `apps/desktop/src/remote-switch.ts` 的**純函式**。它們分三組：
+import 的是兩個桌面模組的**純函式**，**沒有開任何視窗**。分三組：
 
-- 「視窗顯示哪台」（9 個）：讀 `remote.json`、決定顯示本機／某台、損壞時具名拒絕；
-- 「斷線時說甚麼」（3 個）：句子含「工作還在那台機器上」、退避 1/2/4/8/16 秒後停、不同時報重試與用盡；
-- 「隧道不得放寬的信任邊界」（2 個）：非 loopback 的位址被拒，loopback 被接受。
+- 「視窗顯示哪台」（9 個，`remote-switch.ts`）：讀 `remote.json`、決定顯示本機／某台、損壞時具名拒絕；
+- 「斷線時說甚麼」（3 個，`remote-switch.ts`）：句子含「工作還在那台機器上」、退避 1/2/4/8/16 秒後停、不同時報重試與用盡；
+- 「隧道不得放寬的信任邊界」（2 個，**`remote-host.ts` 的 `DesktopRemoteHost.forTunnel()`**，不是 `remote-switch.ts`）：
+  非 loopback 的位址被拒，loopback 被接受。
 
-它**沒有**開任何視窗。所以 **#77 的「指示器畫在視窗上」「切換就地重載」「不產生第二個進程」
-仍然是未驗**，需要真人看；#77 的第 1、4、5、7、9 條也只有這層純函式的證據。
-把這 15 個算成 GUI 已驗是錯的。
+所以 **#77 的「指示器畫在視窗上」「切換就地重載」「不產生第二個進程」仍然是未驗**，需要真人看；
+#77 的第 1、4、5、7、9 條也只有這層純函式的證據。把這 15 個算成 GUI 已驗是錯的。
 
 ### 需要董事長或 Praxis 決定的兩件事
 

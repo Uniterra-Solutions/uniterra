@@ -171,3 +171,64 @@ describe('the trust boundary a tunnel must not widen', () => {
     await expect(host.start()).resolves.toEqual({ url: 'http://127.0.0.1:51000/', injections: [] })
   })
 })
+
+describe('the window reads the record by the same rules as the CLI', () => {
+  // The record has one owner (`packages/uniterra/src/remote-record.js`) but two
+  // readers: the CLI, and this window. `remote-switch.ts` says the two agree "by
+  // construction rather than by discipline" — this test is that claim made
+  // checkable. It fails the moment one reader accepts a record the other rejects,
+  // which is the split truth #73 forbids.
+  // Resolved from this file rather than written as a relative specifier: the
+  // owner lives outside the vendored tree, in the product workspace.
+  const OWNER = new URL('../../../../../packages/uniterra/src/remote-record.js', import.meta.url).href
+
+  /** One record body, written where a product home keeps it. */
+  function written(body: unknown): string {
+    const directory = home()
+    writeFileSync(join(directory, 'remote.json'), typeof body === 'string' ? body : JSON.stringify(body))
+    return directory
+  }
+
+  const plain = {
+    schemaVersion: 1,
+    current: 'workshop',
+    connections: [{
+      name: 'workshop',
+      host: '203.0.113.17',
+      port: 22,
+      user: 'builder',
+      auth: { kind: 'key', keyPath: '~/.ssh/id_ed25519', credentialRef: null },
+      localPort: 51_000,
+      remotePort: 51_001,
+      remoteHome: '~/.uniterra',
+      hostKeyFingerprint: null,
+      addedAt: '2026-12-06T00:00:00.000Z',
+    }],
+  }
+
+  const cases: { what: string, body: unknown, usable: boolean }[] = [
+    { what: 'a record the CLI writes', body: plain, usable: true },
+    { what: 'a record with nothing current', body: { ...plain, current: null }, usable: true },
+    { what: 'torn JSON', body: '{"schemaVersion": 1, "current":', usable: false },
+    { what: 'JSON that is not an object', body: '[]', usable: false },
+    { what: '"null"', body: 'null', usable: false },
+    { what: 'a newer format', body: { ...plain, schemaVersion: 2 }, usable: false },
+    { what: 'a record with no schema version', body: { current: null, connections: [] }, usable: false },
+  ]
+
+  for (const one of cases) {
+    it(`agrees with the CLI on ${one.what}`, async () => {
+      const { readRemoteRecord } = await import(OWNER)
+      const directory = written(one.body)
+      const fromCli = readRemoteRecord({ home: directory })
+      const fromWindow = readMachineRecord(directory)
+      const cliUsable = fromCli.kind === 'ok'
+      const windowUsable = fromWindow.kind === 'ok'
+      expect({ cli: cliUsable, window: windowUsable }).toEqual({ cli: one.usable, window: one.usable })
+      if (one.usable) {
+        // Same current machine, read by both.
+        expect(fromWindow.record?.current ?? null).toBe(fromCli.record?.current ?? null)
+      }
+    })
+  }
+})

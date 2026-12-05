@@ -482,3 +482,32 @@ test('a local port nothing listens on is a refusal, not a health answer', async 
   await new Promise(resolve => probe.close(resolve))
   await assert.rejects(() => probeThroughTunnel({ localPort: free }))
 })
+
+// #72's third criterion asks for the observed value of `err.code` in every
+// failure situation the product has a sentence for, INCLUDING the undefined
+// ones. These are the shapes measured on an owned OpenSSH sshd (VERIFICATION.md
+// V3): what matters is that a classifier can only ever act on them.
+test('every failure shape the product can meet is classified by what it actually carries', () => {
+  const measured = [
+    // situation, the error shape measured, the reason a person reads
+    ['host unreachable', { code: 'ECONNREFUSED', level: 'client-socket' }, 'host-unreachable', false],
+    ['host unreachable over an unreachable network', { code: 'EHOSTUNREACH', level: 'client-socket' }, 'host-unreachable', false],
+    ['host name does not resolve', { code: 'ENOTFOUND', level: 'client-socket' }, 'host-unreachable', false],
+    ['a handshake that times out', { level: 'client-timeout' }, 'host-unreachable', false],
+    // Measured: NO code. A wrong user name, a key that is not authorised and a
+    // password offered to a server that refuses passwords all arrive as this.
+    ['wrong user name', { level: 'client-authentication', methodsLeft: null, partialSuccess: null }, 'auth-rejected', true],
+    ['key not authorised', { level: 'client-authentication', methodsLeft: null, partialSuccess: null }, 'auth-rejected', true],
+    ['password offered where the server refuses passwords', { level: 'client-authentication', methodsLeft: null, partialSuccess: null }, 'auth-rejected', true],
+    // A passphrase that is wrong never reaches the network: ssh2 cannot parse
+    // the key and throws locally, with no code and no level.
+    ['key that cannot be read', { message: 'Cannot parse privateKey: Unsupported key format' }, 'connection-failed', true],
+  ]
+  for (const [situation, shape, reason, ambiguous] of measured) {
+    const error = Object.assign(new Error(shape.message ?? 'All configured authentication methods failed'), shape)
+    if (shape.message !== undefined) delete error.level
+    const verdict = classifyClientError(error)
+    assert.equal(verdict.reason, reason, `${situation} was classified as ${verdict.reason}`)
+    assert.equal(verdict.ambiguous, ambiguous, `${situation} reported the wrong confidence`)
+  }
+})

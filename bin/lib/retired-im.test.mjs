@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -56,4 +56,19 @@ test('a damaged notice record means saying it again rather than staying silent',
   writeFileSync(join(home, 'retired-im-notice.json'), 'not json')
   // Silence would be the wrong failure here: the user has not been told.
   assert.ok(retiredImNoticeOf(home) !== undefined)
+})
+
+test('the retired bridge is gone from the manifest and from all three profiles', () => {
+  // #71's first two criteria. The profiles are generated from the manifest, so a
+  // hand edit there is the mistake this guards; a manifest entry is the other.
+  // Both are asserted on the files the product actually ships with, not on a copy.
+  const root = new URL('../..', import.meta.url).pathname
+  const manifest = readFileSync(join(root, 'manifests', 'bundled.json'), 'utf8')
+  assert.equal(manifest.includes('xmanrui'), false, 'the manifest still declares the retired bridge')
+  assert.equal(manifest.includes('im-bridge'), false, 'the manifest still declares the im-bridge member')
+  for (const name of ['uniterra', 'desktop', 'gateway']) {
+    const profile = readFileSync(join(root, 'profiles', name, 'package.json'), 'utf8')
+    assert.equal(profile.includes('xmanrui'), false, `${name} still depends on or bundles the retired bridge`)
+    assert.equal(profile.includes('im-bridge'), false, `${name} still lists the im-bridge member`)
+  }
 })
