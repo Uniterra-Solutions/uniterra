@@ -562,3 +562,102 @@ issue #73 的規格本來就寫「`current` lives in this file and nowhere else�
 4. **沒有在董事長的機器上跑任何命令**，沒有動任何進程。
 5. **`REQ-A-J-1` 的語境**我以 `bin/lib/banner.mjs:16`–`:18` 的註解為準。`docs/history/eras/` 下同編號的定義**與此不同**（era 10、12、14 各有一個 `REQ-A-J-1`），說明這個編號在不同時代被重用過。**若董事長指的是另一條，§4.1(c) 的結論要重做。**
 6. **`im-bridge` 在 `bundled.json` 的 order 是 110**，我讀到的是這一版；#71 動工前要重讀。
+
+---
+
+## 8. 重構：把核心收進來，把「散著長」堵死（2026-12-06，`55521a65`→`2c0b3cfb`）
+
+> 本節記錄一個已完成的結構決定，與前七節的「規劃」性質不同。§6 第 1 條的「`remote` 命令 `import` bundle 匯出的函式」已被本節取代：核心不再 import bundle 執行碼，只透過一個介面找它。
+
+### 8.1 原因是什麼
+
+七個 issue 做完之後，remote 功能有四個地方各自「伸手」穿過 bundle 邊界：
+
+- `bin/lib/remote.mjs:34` 靜態 import `keys.js`——繞過「bundle 可能沒安裝」的設計；
+- `:335`、`:611`、`:665` 各寫一遍 `loadTransportFrom('…/credentials.js')`；
+- `:686` 再伸一次拿 `commands.js`。
+
+另外 `fingerprintOf` 逐字寫了兩遍（`commands.js:50`、`keys.js:54`），而失敗原因的產生點散在 `tunnel.js`／`remote-lifecycle.js`／`gate.js`／`commands.js`，句子表卻只有 `remote-messages.js` 一份。
+
+**問題不是層太多，是「明天加一個功能，它會從哪裡長出來？」沒有答案。** 每一次伸手在寫的那天都合理，合起來就是一道沒有鎖的門。
+
+### 8.2 判準：從「存在性」到「同一性」
+
+原本用「少了它，這個功能還算不算存在」切核心／組件。架構師（Vitruvius）指出這個判準不完整，並給了反例：**設定檔解析**少了它讀不懂設定，功能確實不存在，但它不該進核心——因為它讀的是**我們自己寫入的格式**，是實作的細節；而 `keys.js` 讀的是**使用者已經有的東西**（`~/.ssh/` 裡的金鑰），是玩法的輸入。
+
+升級後的判準：
+
+> **核心放本質的——少了它，這件事就不是這件事。組件放偶然的——我們選了這個做法才有。**
+>
+> 「少了它功能不存在」要用在「使用者能不能完成這件事」上，不是「程式跑不跑得起來」上。
+
+技術性質（碰不碰網路、碰不碰 keychain）**不是判準，是第二道檢查工具**：先用存在性切，再用技術性質回頭抓「不可拔但其實是實作細節」的東西被錯放進核心。只有同時「碰硬體」又「不可拔」時（憑證儲存），答案才是**把它拆開**。
+
+### 8.3 搬到哪裡、為什麼
+
+| 原本 | 現在 | 少了它，這件事還是這件事嗎 |
+| --- | --- | --- |
+| `uniterra-remote/src/keys.js` | **核心** `uniterra/src/remote-keys.js` | 否——沒有清單，使用者沒有東西可選，功能不存在。而它只讀本機檔案、不碰網路，本來就不屬於傳輸 |
+| `fingerprintOf` ×2 | **核心** `uniterra/src/remote-fingerprint.js`（一份） | 否——功能的整個前提是「你看到的指紋就是遠端顯示的指紋」，那是兩個字串的比較，這個檔案就是那個字串的定義 |
+| `remote.mjs`（843 行一個檔） | **核心** `bin/lib/remote/` 一個主題一個檔 | 否——十個子命令、六個主題擠在一個檔，改一句話要讀一千行；AI 每次只需讀有限範圍這個目標被破壞了 |
+| `credentials.js`（決定＋I/O 混在一起） | **拆兩半**：`bin/lib/remote/credential.mjs`（決定）＋ `uniterra-remote/src/credential-store.js`（I/O） | 存不存、叫什麼名字、何時問使用者——否，那是使用者感受得到的部分。真的寫進 keychain——是偶然的，換一個存放方式功能不變 |
+| `tunnel.js`、`gate.js`、`remote-lifecycle.js`、`commands.js`、`ssh2` | **留在組件** | 是——換成 WireGuard、HTTP tunnel 或序列線，核心的記錄、清單、句子與命令都不變 |
+
+### 8.4 一個介面，四個域
+
+`bin/lib/remote/transport.mjs` 是**核心唯一會去找組件的地方**，也是介面的唯一定義：
+
+```js
+tunnel       open, close
+test         connection
+backend      request, read, verify, exec
+credential   resolve, typedSecretFor, readStored, deleteStored, storeStored, nameOf
+```
+
+組件側 `uniterra-remote/src/transport.js` 匯出**同一個形狀**，`INDEX` 與 bundle 兩邊必須逐域逐方法相等（`bin/lib/remote.test.mjs` 驗證）。
+
+介面刻意窄：**不預留用不到的位置**。跳板機、主機指紋確認 UI 這種新功能，只能落在三個地方——(1) 核心自己能回答的，放 `bin/lib/remote/`，不需要門；(2) 是「對一台機器問一件事」，加在其中一個域，並且要在這裡寫下來；(3) 換掉整個傳輸，改 `transport.mjs` 那一行地址。**不能是第四個地方：某個命令檔再直接 import 一次組件。**
+
+### 8.5 拆完之後的檔案與行數
+
+```
+bin/lib/remote/index.mjs        147  分派與 help
+bin/lib/remote/machines.mjs     310  list/add/edit/use/current/remove
+bin/lib/remote/credential.mjs   259  憑證決定
+bin/lib/remote/probe.mjs        171  這條規矩本身（可被測）
+bin/lib/remote/arguments.mjs    136  旗標解析、輸出、失敗句子
+bin/lib/remote/transport.mjs     95  唯一的門
+bin/lib/remote/keys.mjs          74  keys 子命令
+bin/lib/remote/tunnel.mjs        70  connect/disconnect
+bin/lib/remote/secret.mjs        65  終端機讀密碼
+bin/lib/remote/test.mjs          48  test 子命令
+bin/lib/remote/seek.mjs          44  這次嘗試給哪一個 secret
+```
+
+最大的檔 310 行（原本 843 行一個檔）。
+
+### 8.6 怎麼證明「它不能再散開」
+
+`bin/lib/remote.test.mjs` 把規矩變成會紅的測試，四個方向：
+
+1. **只有那道門可以點名組件**。`probe.mjs` 讀整個目錄的原始碼，任何一行寫了 `packages/uniterra-remote/src/…` 就回報檔名與行號並轉紅。
+2. **核心與組件的形狀必須相等**。逐域逐方法比對，核心長了第五個域、或組件多給一個沒人問的方法，都會紅。
+3. **域只有四個**。把介面加寬是一個「要有人決定」的動作，不能是一個檔案不小心長出來的位置。
+4. **新模組一定要被使用者訊息 gate 掃到**。`check-user-messages.mjs` 只讀它被告知的檔案；功能變成目錄之後，新增一個會印句子的模組可能永遠不被掃。這條測試把兩份清單綁在一起。
+
+### 8.7 驗證（全在 main 上跑）
+
+- `npm run test:unit`：**484 pass, 0 fail**（重構前 477；+7 是 `bin/lib/remote.test.mjs` 6 條與 `bin/lib/remote/credential.test.mjs` 17 條，扣掉原來的 1 條搬移後重寫 → 淨 +7）。
+- 四道 gate（`check-cli-lifecycle`、`check-runtime-environment`、`check-user-messages`、`check-bench-monopoly`）→ exit 0。
+- `check-vendor-audit` 在乾淨 worktree → exit 0（主工作區因 `.desktop-build` 的 rsync 警告而 exit 2，動工前就存在）。
+- `apps/desktop` 的 `remote-switch.spec` + `gateway-ensure.spec` → 25 passed。
+- mutation：指紋、主機金鑰、金鑰清單、憑證決定、門本身，共 15+ 種注入全部轉紅。
+
+### 8.8 新增的依賴事實
+
+`keys.js` 搬進核心後，核心也會 `import ssh2`（讀金鑰要 `utils.parseKey`）。因此 `packages/uniterra/package.json` 新增 `dependencies: { "ssh2": "^1.16.0" }`，`pnpm-lock.yaml` 同步。**這不代表核心拿到 SSH 傳輸能力**——它只讀本機金鑰檔；但「核心不需要 ssh2」這個原本成立的事實，在這次搬動後不再成立，必須記下來。
+
+### 8.9 沒有做到的
+
+- 沒有在真實遠端主機上跑；沒有開任何 Electron 視窗。
+- 沒有改 `bin/lib/AGENTS.md`（未追蹤、非我所有）、`bin/AGENTS.md`、`packages/uniterra/AGENTS.md` 這幾份 study 檔的新分支列，只做了重構本身。**這是下一次 `pdd-study` 應該補的落差。**
