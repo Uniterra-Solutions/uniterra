@@ -74,7 +74,24 @@ export async function storeCredential({ ref, secret }) {
   return { stored: true, detail: '' }
 }
 
-/** The secret a recorded connection needs, if any. */
-export async function resolveCredential() {
-  return undefined
+/*
+ * The three functions above are the store. What the product does with them —
+ * whether a secret is read, deleted, written back, and what it says — is the
+ * core's, in `bin/lib/remote/credential.mjs`. This file used to answer
+ * `resolveCredential` itself; it now assembles the core's decision over this
+ * store, so the decision being tested is the one the product runs.
+ */
+
+import { assembleCredentialAccess } from '../../../../bin/lib/remote/credential.mjs'
+
+/** The core's credential decisions, carried out by this stand-in. */
+export const credentialAccess = assembleCredentialAccess({
+  readCredential,
+  storeCredential,
+  deleteCredential,
+})
+
+/** The secret a recorded connection needs, if any: the core's decision. */
+export async function resolveCredential({ entry, supplied }) {
+  return await credentialAccess.resolve({ entry, supplied })
 }

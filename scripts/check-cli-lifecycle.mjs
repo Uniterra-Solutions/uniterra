@@ -36,7 +36,7 @@
  * line. The check is read-only.
  */
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -218,16 +218,41 @@ async function checkCommands() {
 }
 
 /**
+ * Every module of the remote feature, as files.
+ *
+ * The feature is a directory (`bin/lib/remote/`) whose subjects are split so a
+ * change opens one file rather than a thousand lines. The rule below still has
+ * to see all of it — a subcommand that changed a mutable field could be in any
+ * of these — so the directory is read as a whole, and a file added later is
+ * checked without anyone remembering to list it.
+ * @returns the files, sorted, or the single-file location when the feature is
+ *   still one module.
+ */
+function remoteCommandFiles() {
+  const directory = join(repoRoot, 'bin', 'lib', 'remote');
+  if (!existsSync(directory)) {
+    const single = join(repoRoot, 'bin', 'lib', 'remote.mjs');
+    return read(single, { required: false }) === '' ? [] : [single];
+  }
+  return readdirSync(directory)
+    .filter(name => name.endsWith('.mjs'))
+    .sort()
+    .map(name => join(directory, name));
+}
+
+/**
  * The rest of the command rule: the remote feature's own list, the record's
  * mutable fields, and the shared sentences are named where they are read.
  * @returns {Promise<void>}
  */
 async function checkCommandOwners() {
-  const remoteSource = read(join(repoRoot, 'bin', 'lib', 'remote.mjs'), { required: false })
+  const remoteFiles = remoteCommandFiles();
+  const remoteSource = remoteFiles.map(path => read(path)).join('\n');
   if (remoteSource !== '') {
-    require(remoteSource, "from '../../packages/uniterra/src/remote-record.js'", join(repoRoot, 'bin', 'lib', 'remote.mjs'),
+    const named = { file: remoteFiles[0] ?? join(repoRoot, 'bin', 'lib', 'remote'), line: 0 };
+    require(remoteSource, "../../../packages/uniterra/src/remote-record.js'", named,
       'remote-owner', 'the remote command does not read the one module that owns the record');
-    require(remoteSource, "from '../../packages/uniterra/src/remote-messages.js'", join(repoRoot, 'bin', 'lib', 'remote.mjs'),
+    require(remoteSource, "from '../../../packages/uniterra/src/remote-messages.js'", named,
       'remote-sentences', 'the remote command writes its own sentences instead of using the shared table');
   }
   require(read(remoteMessagesPath), 'REMOTE_FAILURES', remoteMessagesPath,
@@ -256,7 +281,7 @@ function checkRemoteFields() {
     violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: 'the mutable-field table names no field' });
     return;
   }
-  const remoteSource = read(join(repoRoot, 'bin', 'lib', 'remote.mjs'), { required: false })
+  const remoteSource = remoteCommandFiles().map(path => read(path)).join('\n')
   for (const [, field, changedBy] of fields) {
     const owners = [...changedBy.matchAll(/'([^']+)'/gu)].map(match => match[1])
     if (owners.length === 0) {

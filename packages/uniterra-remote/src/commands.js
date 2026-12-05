@@ -1,9 +1,13 @@
 /**
  * What `uniterra remote` calls when it needs to actually reach a machine.
  *
- * The core owns the record and the words; this module owns the contact. Keeping
- * the split here is what lets `remote list` work with the remote feature not
- * installed at all, and what keeps the core from growing an SSH client.
+ * Answering "does the remote feature still exist without this file?" — no, this
+ * is the contact itself, and it is the component the core reaches through the one
+ * port `bin/lib/remote-transport.js` defines (`test`, `tunnel`, `backend`,
+ * `credential`). The core owns the record and the words; here is the asking.
+ * Keeping the split is what lets `remote list` and `remote keys` work with this
+ * bundle not installed at all, and what keeps the core from growing an SSH
+ * client.
  *
  * The order of operations is the design, and it is the answer to a failure a real
  * sshd taught:
@@ -20,7 +24,7 @@
  * "connected" would be reported for a tunnel that carries nothing.
  */
 
-import { createHash } from 'node:crypto'
+import { fingerprintOf } from '../../uniterra/src/remote-fingerprint.js'
 
 import {
   closeClientTunnel,
@@ -40,16 +44,14 @@ import { resolveCredential } from './credentials.js'
 /**
  * The fingerprint of a host's key, in the form `ssh-keygen -lf` prints.
  *
- * The form matters: a person comparing this against the far machine's own list
- * must see the same text, and this computer's key tools print `SHA256:` base64
- * without padding. Anything else cannot be compared.
+ * The form is written once, in the core, because this computer's key list and
+ * this host-key decision must compare the same string. Re-exported here for the
+ * callers that meet it as part of reaching a machine.
  *
  * @param keyBuffer - the host key's raw bytes.
  * @returns the fingerprint.
  */
-export function fingerprintOf(keyBuffer) {
-  return `SHA256:${createHash('sha256').update(keyBuffer).digest('base64').replace(/=+$/u, '')}`
-}
+export { fingerprintOf }
 
 /**
  * The host-key decision for a machine.

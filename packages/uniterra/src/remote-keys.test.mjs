@@ -23,8 +23,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { listKeys, noKeysSentence } from './keys.js'
-import { fingerprintOf as hostFingerprint } from './commands.js'
+import { listKeys, noKeysSentence } from './remote-keys.js'
+import { fingerprintOf as hostFingerprint } from './remote-fingerprint.js'
 
 /** A scratch directory for one test's keys. */
 function scratch() {

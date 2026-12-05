@@ -77,7 +77,14 @@ const SOURCES = [
   'bin/lib/sessions.mjs',
   // The remote feature prints sentences a person reads on failure. Its words are
   // the product's, so they are held to the product's vocabulary like the rest.
-  'bin/lib/remote.mjs',
+  // The feature is a directory now; every file in it that can print is listed,
+  // and a test holds the list against the directory so a new file cannot be
+  // added without being scanned.
+  'bin/lib/remote/index.mjs',
+  'bin/lib/remote/arguments.mjs',
+  'bin/lib/remote/machines.mjs',
+  'bin/lib/remote/keys.mjs',
+  'bin/lib/remote/reach.mjs',
   'packages/uniterra/src/remote-messages.js',
   // The line a first start prints about the retired messaging bridge.
   'bin/lib/retired-im.mjs',

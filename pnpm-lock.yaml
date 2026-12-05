@@ -8,7 +8,11 @@ importers:
 
   .: {}
 
-  packages/uniterra: {}
+  packages/uniterra:
+    dependencies:
+      ssh2:
+        specifier: ^1.16.0
+        version: 1.17.0
 
   packages/uniterra-app-icon: {}
 

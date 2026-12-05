@@ -15,7 +15,8 @@ import { createRequire } from 'node:module'
 import { classifyClientError, connectSettings, retryDelayOf, RETRY_BACKOFF_MS, listenOn, probeThroughTunnel } from './tunnel.js'
 
 import { remoteStartCommand, verifyPortAgreement } from './remote-lifecycle.js'
-import { fingerprintOf, hostVerifierFor } from './commands.js'
+import { hostVerifierFor } from './commands.js'
+import { fingerprintOf } from '../../uniterra/src/remote-fingerprint.js'
 // ssh2's server class is only on its CommonJS surface; the ESM wrapper omits it,
 // so the far machine these tests dial is built through require.
 const { Server: SshServer, utils, AgentProtocol } = createRequire(import.meta.url)('ssh2')

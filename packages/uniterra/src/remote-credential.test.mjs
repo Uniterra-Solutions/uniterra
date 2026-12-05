@@ -170,10 +170,10 @@ test('a machine that used no stored credential has nothing to forget, and says s
 
 test('a password never reaches the command line', async () => {
   // A command line is readable by every process on the machine, so a secret in
-  // one is a secret published. `credentials.js` is the only place that could do
-  // it, and its comment says it does not; this reads the source rather than
-  // trusting the comment.
-  const source = readFileSync(fileURLToPath(new URL('../../uniterra-remote/src/credentials.js', import.meta.url)), 'utf8')
+  // one is a secret published. `credential-store.js` is the only place that
+  // could do it, and its comment says it does not; this reads the source rather
+  // than trusting the comment.
+  const source = readFileSync(fileURLToPath(new URL('../../uniterra-remote/src/credential-store.js', import.meta.url)), 'utf8')
   for (const args of source.matchAll(/args: \[([^\]]*)\]/gu)) {
     const literal = args[1]
     // The secret itself must never be an argument. On macOS `-w -` means "read

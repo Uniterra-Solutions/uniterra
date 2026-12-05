@@ -125,7 +125,9 @@ test('when the remote bundle is genuinely absent, loading it is an ordinary stat
   // The record and the command surface are the core's; only reaching a machine
   // needs the bundle. A profile installed without the remote member must get
   // "not installed", not a crash with a stack trace.
-  const { loadTransportFrom } = await import('../../../bin/lib/remote.mjs')
-  assert.equal(await loadTransportFrom('../../packages/uniterra-remote/src/does-not-exist.js'), undefined)
-  assert.notEqual(await loadTransportFrom('../../packages/uniterra-remote/src/commands.js'), undefined)
+  // The specifier is relative to the module that imports, so it is written the
+  // way the door writes its own: from `bin/lib/remote/`.
+  const { loadModuleFrom } = await import('../../../bin/lib/remote/transport.mjs')
+  assert.equal(await loadModuleFrom('../../../packages/uniterra-remote/src/does-not-exist.js'), undefined)
+  assert.notEqual(await loadModuleFrom('../../../packages/uniterra-remote/src/commands.js'), undefined)
 })

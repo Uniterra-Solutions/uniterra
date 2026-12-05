@@ -37,7 +37,7 @@ import {
 } from './lib/register.mjs';
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
-import { commandRemote, remoteHelp } from './lib/remote.mjs';
+import { commandRemote, remoteHelp } from './lib/remote/index.mjs';
 import { markRetiredImNoticed, retiredImNoticeOf } from './lib/retired-im.mjs';
 import { measureFootprint } from './lib/footprint-write.mjs';
 import { reclaimItems } from './lib/reclaim-space-write.mjs';

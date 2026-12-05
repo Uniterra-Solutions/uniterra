@@ -2,17 +2,29 @@
  * The keys this computer already has, and the one sentence a machine without
  * any needs to read.
  *
+ * Answering "does the remote feature still exist without this file?" — no. It is
+ * the feature's input: a person choosing a machine to reach chooses one of these
+ * keys, by name and by a fingerprint they can hold against the far machine. With
+ * no list, there is nothing to choose and nothing to compare.
+ *
+ * It was in the remote bundle, which was the wrong place for an argument that is
+ * not about the bundle: listing keys reads this machine's own files and no
+ * network is involved. The bundle's presence is a transport question, and the
+ * list is the input the transport is handed. Since it moved here, a profile
+ * without the remote member can still list its keys, which is right.
+ *
  * Choosing a key must not mean typing a path to a file the person has to go and
  * find: the keys are where the key tools put them, and this file lists them the
  * way `ssh-keygen -l` describes them, so the fingerprint a person reads here is
- * the fingerprint the far machine shows them.
+ * the fingerprint the far machine shows them. That form is written by exactly one
+ * function in this product, `fingerprintOf` in `./remote-fingerprint.js`.
  *
  * Three rules shape it:
  *
  *   A fingerprint is only comparable if it is the same form both sides print.
  *   `ssh-keygen -l` prints `SHA256:` plus base64 with the padding removed, over
- *   the key's own wire bytes — the same string `fingerprintOf` builds for a host
- *   key. Both come from one function here so the two cannot drift.
+ *   the key's own wire bytes — the same string the host-key decision compares
+ *   against. Both come from one function, so the two cannot drift.
  *
  *   A key whose passphrase is missing still has a name and a fingerprint. Its
  *   public half is readable even when its private half is not, so it is listed
@@ -27,32 +39,19 @@
  * scratch directory — lists the keys it was pointed at and never the owner's.
  */
 
-import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import ssh2 from 'ssh2'
 
+import { fingerprintOf } from './remote-fingerprint.js'
+
 const { utils } = ssh2
 
 /** Where the key tools keep keys when nothing says otherwise. */
 export function defaultKeyDirectory() {
   return join(homedir(), '.ssh')
-}
-
-/**
- * The fingerprint of a key's public bytes, in the form `ssh-keygen -l` prints.
- *
- * The form matters: a person comparing this against the far machine's own list
- * must see the same text, and this computer's key tools print `SHA256:` base64
- * without padding. Anything else cannot be compared.
- *
- * @param publicBytes - the key's wire-format public blob.
- * @returns the fingerprint.
- */
-export function fingerprintOf(publicBytes) {
-  return `SHA256:${createHash('sha256').update(publicBytes).digest('base64').replace(/=+$/u, '')}`
 }
 
 /**

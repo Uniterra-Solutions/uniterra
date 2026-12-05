@@ -32,7 +32,7 @@ const terminal = {
   removeListener: () => {},
 }
 
-const { commandRemote } = await import('../../../../bin/lib/remote.mjs')
+const { commandRemote } = await import('../../../../bin/lib/remote/index.mjs')
 const status = await commandRemote(
   ['add', '--name', 'workshop', '--host', 'w.example', '--user', 'op', '--auth', 'password', '--remember'],
   { home, stdin: terminal },
