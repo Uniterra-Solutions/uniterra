@@ -24,7 +24,7 @@ import { INSTALL, parseArguments, supports, USAGE } from './cli.js';
 import { archiveUrlOf, downloadTo, extract, onlyEntryOf, remove as removeTree, reusable, sourceRootOf, verifies, writeRecord } from './source.js';
 import { buildSource, ensurePnpm, packageManagerOf, pathWith } from './build.js';
 import {
-  costLinesOf, missingToolLinesOf, missingToolsOf, STAGES, stageReporter,
+  cleanPartialInstall, costLinesOf, missingToolLinesOf, missingToolsOf, parkArchive, STAGES, stageReporter,
 } from './install-report.mjs';
 
 /** The package's own directory: the npm tarball, not a checkout. */
@@ -179,33 +179,6 @@ async function install(options, { announce = true } = {}) {
 }
 
 /**
- * Remove what an interrupted install left in the source root: a staging
- * directory, and an archive the run was still fetching.
- * @param {string} sourceRoot - where the trees are kept.
- * @returns {string[]} what was removed, for the sentence the user reads.
- */
-function cleanPartialInstall(sourceRoot) {
-  const cleaned = [];
-  let names;
-  try {
-    names = readdirSync(sourceRoot);
-  } catch {
-    return cleaned;
-  }
-  for (const name of names) {
-    if (!name.startsWith('.staging-') && !name.endsWith('.tmp')) continue;
-    try {
-      rmSync(join(sourceRoot, name), { recursive: true, force: true });
-      cleaned.push(name);
-    } catch {
-      // A file this run could not remove is named by the sentence above as
-      // still present, rather than claimed as cleaned.
-    }
-  }
-  return cleaned;
-}
-
-/**
  * The source tree this version uses: reused when complete, otherwise taken from
  * the caller's archive or downloaded and verified.
  * @param {string} sourceRoot - where the trees are kept.
@@ -235,57 +208,6 @@ async function fetchSource(sourceRoot, options, io) {
   const url = archiveUrlOf(VERSION);
   io.report(`downloading ${url}`);
   return await downloadAndExtract(url, cached, sourceRoot, source, io);
-}
-
-/**
- * Where unpacked archives are kept, and the size that place is allowed to reach.
- *
- * The delivery archive used to sit beside every version tree forever: one extra
- * file per version that is never used again and that the user cannot recognise.
- * Moving it into one bounded place fixes the pipe rather than sweeping up after
- * it on every cleanup (REQ-F-F1-5).
- */
-function archiveCacheOf(sourceRoot) {
-  return join(sourceRoot, '.archives');
-}
-
-/** How large the archive cache may grow before the oldest entries go. */
-const ARCHIVE_CACHE_LIMIT = 256 * 1024 * 1024;
-
-/**
- * Move an unpacked archive into the bounded cache, dropping the oldest entries
- * when the cache is over its size.
- * @param {string} archive - the archive file.
- * @param {string} sourceRoot - where the archive sits now.
- */
-function parkArchive(archive, sourceRoot) {
-  const cache = archiveCacheOf(sourceRoot);
-  try {
-    mkdirSync(cache, { recursive: true });
-    const target = join(cache, archive.slice(archive.lastIndexOf('/') + 1));
-    renameSync(archive, target);
-    const kept = readdirSync(cache)
-      .map(name => {
-        const path = join(cache, name);
-        try {
-          return { name, path, size: statSync(path).size, mtime: statSync(path).mtimeMs };
-        } catch {
-          return { name, path, size: 0, mtime: 0 };
-        }
-      })
-      .sort((left, right) => right.mtime - left.mtime);
-    let total = 0;
-    for (const entry of kept) {
-      total += entry.size;
-      if (total > ARCHIVE_CACHE_LIMIT) {
-        try { rmSync(entry.path, { force: true }); } catch { /* the next run sweeps again */ }
-      }
-    }
-  } catch {
-    // Parking is tidiness, not correctness: a tree that is already complete is
-    // still complete with the archive beside it, and the next measurement counts
-    // it as reclaimable either way.
-  }
 }
 
 /**

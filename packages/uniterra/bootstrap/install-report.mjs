@@ -18,6 +18,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The stages a first install moves through, named the way a person thinks of them. */
 export const STAGES = Object.freeze([
@@ -157,4 +159,97 @@ export function stageReporter({ interactive = process.stderr.isTTY === true, wri
       write(`${text}\n`);
     },
   };
+}
+
+/**
+ * Remove what an interrupted install left in the source root.
+ *
+ * A stopped run must not leave a directory that a later run reads as a tree, nor
+ * an archive half downloaded that nobody owns (REQ-F-F1-4). Only the two shapes
+ * this installer writes mid-run are touched: a `.staging-*` directory and a
+ * `*.tmp` file. A completed tree and a completed archive are someone's, and are
+ * left alone.
+ * @param {string} sourceRoot - where the trees are kept.
+ * @returns {string[]} what was removed, for the sentence the user reads.
+ */
+export function cleanPartialInstall(sourceRoot) {
+  const cleaned = [];
+  let names;
+  try {
+    names = readdirSync(sourceRoot);
+  } catch {
+    return cleaned;
+  }
+  for (const name of names) {
+    if (!name.startsWith('.staging-') && !name.endsWith('.tmp')) continue;
+    try {
+      rmSync(join(sourceRoot, name), { recursive: true, force: true });
+      cleaned.push(name);
+    } catch {
+      // A file this run could not remove stays, and the sentence the caller
+      // prints says what was cleaned rather than claiming more.
+    }
+  }
+  return cleaned;
+}
+
+/** How large the archive cache may grow before the oldest entries go. */
+export const ARCHIVE_CACHE_LIMIT = 256 * 1024 * 1024;
+
+/**
+ * Where unpacked archives are kept.
+ * @param {string} sourceRoot - where the trees are kept.
+ * @returns {string} the cache directory.
+ */
+export function archiveCacheOf(sourceRoot) {
+  return join(sourceRoot, '.archives');
+}
+
+/**
+ * Move an unpacked archive into one bounded cache.
+ *
+ * The delivery archive used to sit beside every version tree forever: one extra
+ * file per version, never used again, that the user cannot recognise. Moving it
+ * into one bounded place fixes the pipe rather than sweeping up after it on every
+ * cleanup (REQ-F-F1-5, K10).
+ * @param {string} archive - the archive file.
+ * @param {string} sourceRoot - where the archive sits now.
+ * @returns {{parked: boolean, target?: string, dropped?: string[]}} what happened.
+ */
+export function parkArchive(archive, sourceRoot) {
+  const cache = archiveCacheOf(sourceRoot);
+  const dropped = [];
+  try {
+    mkdirSync(cache, { recursive: true });
+    const target = join(cache, archive.slice(archive.lastIndexOf('/') + 1));
+    renameSync(archive, target);
+    const kept = readdirSync(cache)
+      .map(name => {
+        const path = join(cache, name);
+        try {
+          const stats = statSync(path);
+          return { name, path, size: stats.size, mtime: stats.mtimeMs };
+        } catch {
+          return { name, path, size: 0, mtime: 0 };
+        }
+      })
+      .sort((left, right) => right.mtime - left.mtime);
+    let total = 0;
+    for (const entry of kept) {
+      total += entry.size;
+      if (total > ARCHIVE_CACHE_LIMIT) {
+        try {
+          rmSync(entry.path, { force: true });
+          dropped.push(entry.name);
+        } catch {
+          // The next run sweeps again.
+        }
+      }
+    }
+    return { parked: true, target, dropped };
+  } catch {
+    // Parking is tidiness, not correctness: a tree that is already complete is
+    // still complete with the archive beside it.
+    return { parked: false, dropped };
+  }
 }
