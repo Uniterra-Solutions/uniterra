@@ -121,7 +121,28 @@ export const REMOTE_FAILURES = {
     hint: () => '更新其中一台',
     nextStep: '更新其中一台',
   },
+  'connection-failed': {
+    // A failure this product cannot name the cause of. It must not pretend the
+    // other machine was unreachable: the machine may be fine and the cause may
+    // be on this side (a key file that is not there, a key that cannot be
+    // read). Telling the truth here — "it did not work, and why is not clear" —
+    // is what keeps the next step honest.
+    reason: 'connection-failed',
+    sentence: facts => `連到 ${fact(facts.host, '那台機器')} 的時候出了狀況，但這個版本說不出確切的原因。那台機器本身可能是好的。`,
+    hint: () => '確認這台機器上的 key 檔還在、而且可以讀取，然後再試一次',
+    nextStep: '確認 key 檔可以讀取，然後再試一次',
+  },
+  'credential-delete-failed': {
+    // The machine left the list, but its stored secret did not. Saying "removed"
+    // and meaning both halves is the failure this sentence exists to prevent:
+    // a person who is told a password is gone will not go and delete it.
+    reason: 'credential-delete-failed',
+    sentence: facts => `${fact(facts.name, '那台機器')} 已經從清單裡移除了，可是存在系統裡的密碼或密碼短語沒有刪掉，那個祕密還在。`,
+    hint: () => '到系統的鑰匙圈或密碼管理程式裡手動刪掉它',
+    nextStep: '到系統的鑰匙圈裡手動刪掉它',
+  },
 }
+
 
 /**
  * The states that do not stop a connection, and so are not failures.

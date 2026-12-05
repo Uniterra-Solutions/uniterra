@@ -33,7 +33,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopRemoteHost } from './remote-host.ts'
-import { resolveMachineTarget } from './remote-switch.ts'
+import { machineTargetOrRefusal } from './remote-switch.ts'
 import { EnsuredGatewayHost, ensureGateway } from './gateway-ensure.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
@@ -585,8 +585,11 @@ async function main(): Promise<void> {
     // tunnels, so the shell attaches to exactly what it was handed. Otherwise the
     // machine the user last chose decides, read afresh on every start: changing
     // that choice is a stop and a start of the backend, not a second window.
+    // A list that cannot be read is refused here rather than answered as "this
+    // computer": showing the wrong machine with no sign anything is wrong is
+    // the failure this call exists to prevent.
     const chosen = gatewayState === undefined || gatewayState === ''
-      ? resolveMachineTarget(resolveDshHome())
+      ? machineTargetOrRefusal(resolveDshHome())
       : undefined
     const host = gatewayState !== undefined && gatewayState !== ''
       ? new DesktopRemoteHost(gatewayState)

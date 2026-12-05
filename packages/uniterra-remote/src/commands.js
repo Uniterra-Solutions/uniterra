@@ -107,19 +107,47 @@ export async function testConnection({ entry, agentSocket }) {
 }
 
 /**
+ * The steps a connection goes through, in the order they must happen.
+ *
+ * They are grouped here so a test can replace one of them and watch what the
+ * caller does with its answer. The seam exists for the sixth step especially: a
+ * connection is only ready once a real request has made the round trip, and the
+ * test that holds that has to be able to make the round trip fail without a far
+ * machine to fail it.
+ */
+const DEFAULT_STEPS = {
+  resolveCredential,
+  openClient,
+  requestRemoteStart,
+  verifyPortAgreement,
+  listenOn,
+  probeThroughTunnel,
+  rememberTunnel,
+}
+
+/**
  * Open a tunnel to one machine, proving it carries something before reporting
  * success.
  * @param options.entry - the recorded connection.
  * @param options.approveRemoteStart - whether the caller approved starting the far end.
+ * @param options.steps - the steps to run, for a test that replaces one; the real ones by default.
  * @returns the outcome, with the URL to open.
  */
-export async function connectTunnel({ entry, approveRemoteStart, agentSocket }) {
-  const password = await resolveCredential({ entry })
+export async function connectTunnel({ entry, approveRemoteStart, agentSocket, steps }) {
+  // A step left out keeps its real implementation. Spreading alone would let an
+  // explicit `undefined` replace a step with nothing, turning "not replaced"
+  // into "silently skipped" — the exact shape of failure this seam exists to
+  // make impossible.
+  const overrides = Object.fromEntries(
+    Object.entries(steps ?? {}).filter(([, step]) => typeof step === 'function'),
+  )
+  const run = { ...DEFAULT_STEPS, ...overrides }
+  const password = await run.resolveCredential({ entry })
   const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint })
 
   let client
   try {
-    client = await openClient({ entry, password, hostVerifier: verifier, agentSocket })
+    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket })
   } catch (error) {
     return {
       ok: false,
@@ -129,14 +157,14 @@ export async function connectTunnel({ entry, approveRemoteStart, agentSocket }) 
     }
   }
 
-  const started = await requestRemoteStart({ client, entry, approveRemoteStart })
+  const started = await run.requestRemoteStart({ client, entry, approveRemoteStart })
   if (!started.ok) {
     client.end()
     return started
   }
 
   // The port the far gateway says it bound must be the one we asked for.
-  const agreement = verifyPortAgreement({ origin: started.state.origin, remotePort: entry.remotePort })
+  const agreement = run.verifyPortAgreement({ origin: started.state.origin, remotePort: entry.remotePort })
   if (!agreement.agree) {
     client.end()
     return { ok: false, reason: 'remote-port-mismatch', facts: agreement }
@@ -144,7 +172,7 @@ export async function connectTunnel({ entry, approveRemoteStart, agentSocket }) 
 
   let server
   try {
-    server = await listenOn({ client, localPort: entry.localPort, remotePort: entry.remotePort })
+    server = await run.listenOn({ client, localPort: entry.localPort, remotePort: entry.remotePort })
   } catch (error) {
     client.end()
     return {
@@ -155,17 +183,20 @@ export async function connectTunnel({ entry, approveRemoteStart, agentSocket }) 
   }
 
   // Step 6: a real request through the tunnel. Without this, a refused forward
-  // would be reported as a working connection.
+  // would be reported as a working connection: the local port listens and then
+  // carries nothing, so "the port is open" is not evidence of anything.
   let health
   try {
-    health = await probeThroughTunnel({ localPort: entry.localPort })
+    health = await run.probeThroughTunnel({ localPort: entry.localPort })
   } catch {
+    // The tunnel carried nothing, so it must not be left holding a port or a
+    // session. Both are closed before the failure is reported.
     await new Promise(resolve => server.close(resolve))
     client.end()
     return { ok: false, reason: 'remote-backend-down', facts: { probed: false } }
   }
 
-  rememberTunnel(entry.name, { server, client, entry })
+  run.rememberTunnel(entry.name, { server, client, entry })
   return {
     ok: true,
     url: `http://127.0.0.1:${String(entry.localPort)}/`,

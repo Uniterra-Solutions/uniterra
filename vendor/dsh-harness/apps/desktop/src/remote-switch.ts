@@ -26,6 +26,11 @@ import { join } from 'node:path'
 export type MachineTarget =
   | { readonly kind: 'local' }
   | { readonly kind: 'remote', readonly name: string, readonly url: string }
+  // The record of machines exists and cannot be read. This is NOT "this
+  // computer": a person whose list is damaged must be told their list is
+  // damaged, because the alternative is a window that quietly shows the wrong
+  // machine's work with no sign anything is wrong.
+  | { readonly kind: 'unreadable' }
 
 /** The record of machines, as this shell reads it. */
 export interface MachineRecord {
@@ -98,7 +103,13 @@ export function readMachineRecord(home: string): MachineRecordRead {
  */
 export function resolveMachineTarget(home: string): MachineTarget {
   const read = readMachineRecord(home)
-  if (read.kind !== 'ok') return { kind: 'local' }
+  // Two different facts, kept apart. `absent` is the ordinary state of a person
+  // who has never used another machine, and showing this computer is the right
+  // answer to it. `unreadable` is a list that exists and cannot be read, and
+  // showing this computer as though the choice were "no machine" is the
+  // damaged-file-read-as-empty mistake the record module was built to prevent.
+  if (read.kind === 'unreadable') return { kind: 'unreadable' }
+  if (read.kind === 'absent') return { kind: 'local' }
   const { current, connections } = read.record
   if (current === null) return { kind: 'local' }
   const entry = connections.find(one => one.name === current)
@@ -106,6 +117,37 @@ export function resolveMachineTarget(home: string): MachineTarget {
   // The tunnel listens on this computer's loopback, so the window's target stays
   // a loopback address and the host adapter's rule is satisfied unchanged.
   return { kind: 'remote', name: entry.name, url: `http://127.0.0.1:${String(entry.localPort)}/` }
+}
+
+/** The refusal code a damaged list is reported under, in the dialog and in tests. */
+export class MachineRecordUnreadable extends Error {
+  /** The code the failure names. */
+  readonly code = 'remote-list-unreadable'
+
+  /**
+   * @param home - the product home whose list could not be read.
+   */
+  constructor(readonly home: string) {
+    super(`remote-list-unreadable: the list of machines in ${home} could not be read, so this window will not guess which machine to show. The file was left as it was.`)
+    this.name = 'MachineRecordUnreadable'
+  }
+}
+
+/**
+ * The machine the window should start on, refusing rather than guessing.
+ *
+ * `resolveMachineTarget` answers "this computer" for a list that is absent or
+ * names no machine, and both are ordinary. A list that cannot be read is not
+ * ordinary, and must not be answered as though it were: a person whose list is
+ * damaged would be shown this computer with no sign anything went wrong.
+ *
+ * @param home - the product home.
+ * @returns the target, or a refusal that names the fault.
+ */
+export function machineTargetOrRefusal(home: string): MachineTarget {
+  const target = resolveMachineTarget(home)
+  if (target.kind === 'unreadable') throw new MachineRecordUnreadable(home)
+  return target
 }
 
 /**
@@ -142,20 +184,29 @@ export interface DropNotice {
  * navigation happens. The remote backend kept running, so the work is still there,
  * and telling the person that is the difference between a pause and a loss.
  *
+ * The three states are exclusive, because a notice that says "retrying" and
+ * "gave up" at the same time tells a person to wait for something that is not
+ * coming, and offers no sign it will not:
+ *
+ *   no attempt      the connection just dropped; nothing has been tried yet
+ *   retrying        attempts 1..N are in flight, each with its own delay
+ *   exhausted       every attempt was made and none worked; no delay follows
+ *
  * @param options.name - the machine's name.
- * @param options.attempt - which retry is in progress, if any.
+ * @param options.attempt - the attempt that just failed, counting from one, if any.
  * @returns the notice to overlay.
  */
 export function dropNotice(options: { readonly name: string, readonly attempt?: number }): DropNotice {
   const { name, attempt } = options
-  const retrying = typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt > 0
-  return {
-    // Kept here rather than in the renderer so the two windows cannot say
-    // different things about the same event.
-    sentence: `與 ${name} 的連線中斷了。你的工作還在那台機器上。`,
-    retrying,
-    ...(retrying ? { attempt, retryInMs: DROP_RETRY_DELAYS_MS[attempt - 1] } : {}),
-    exhausted: retrying && attempt > DROP_RETRY_DELAYS_MS.length,
-    actions: ['重新連線', '切回本機'],
-  }
+  // Kept here rather than in the renderer so the two windows cannot say
+  // different things about the same event.
+  const sentence = `與 ${name} 的連線中斷了。你的工作還在那台機器上。`
+  const actions = ['重新連線', '切回本機']
+  const counted = typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt > 0
+  if (!counted) return { sentence, retrying: false, exhausted: false, actions }
+  // Past the last attempt nothing is being retried: an `attempt` that names no
+  // row in the schedule is the fact that the schedule ran out, not a retry.
+  const delay = DROP_RETRY_DELAYS_MS[attempt - 1]
+  if (delay === undefined) return { sentence, retrying: false, attempt, exhausted: true, actions }
+  return { sentence, retrying: true, attempt, retryInMs: delay, exhausted: false, actions }
 }

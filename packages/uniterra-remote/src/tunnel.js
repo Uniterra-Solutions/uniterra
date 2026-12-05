@@ -126,7 +126,14 @@ export function classifyClientError(error) {
     return { reason: 'auth-rejected', ambiguous: true }
   }
   if (error?.level === 'client-timeout') return { reason: 'host-unreachable', ambiguous: false }
-  return { reason: 'host-unreachable', ambiguous: false }
+  // Everything below is a failure this function cannot explain. Reporting it as
+  // "the host cannot be reached" would be a confident claim about a machine
+  // that may be perfectly reachable — a missing key file, an unreadable
+  // private key and an empty error all land here, and none of them is a network
+  // problem. So the reason says what is actually known ("this did not work, and
+  // the cause is not one this can name") and `ambiguous` says the cause is not
+  // settled, which stops the caller from printing a sentence that guesses.
+  return { reason: 'connection-failed', ambiguous: true, detail: error?.message ?? undefined }
 }
 
 /**

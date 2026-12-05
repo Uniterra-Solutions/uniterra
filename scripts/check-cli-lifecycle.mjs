@@ -38,7 +38,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const label = '[cli-lifecycle]';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,11 +56,33 @@ const vendorMainPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop'
 const vendorBrandPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'scripts', 'desktop-brand.mjs');
 const brandPath = join(repoRoot, 'packages', 'uniterra', 'src', 'brand.js');
 
-const commands = [
-  'start', 'stop', 'restart', 'status', 'logs', 'gateway',
-  'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'plugin', 'space', 'remote', 'help', 'version',
-];
+/**
+ * The commands the product offers, read from the file that owns the list.
+ *
+ * This used to be a hard-coded array in this file, and that made the gate a
+ * FOURTH hand-maintained list beside the help table, the dispatch and the
+ * suggestion list — so it drifted from them silently and still printed `ok`.
+ * A gate whose own copy of the truth can drift is not checking the truth. The
+ * list now comes from `bin/lib/help.mjs` itself, which is what `help` prints.
+ *
+ * @returns {Promise<string[]>} the commands, or an empty list with a violation.
+ */
+async function commandsOfHelp() {
+  try {
+    const module = await import(pathToFileURL(helpPath).href);
+    if (!Array.isArray(module.COMMANDS) || module.COMMANDS.length === 0) {
+      violations.push({ file: rel(helpPath), line: 0, rule: 'command-list', message: 'the help module exports no command list' });
+      return [];
+    }
+    return module.COMMANDS;
+  } catch (error) {
+    violations.push({
+      file: rel(helpPath), line: 0, rule: 'command-list',
+      message: `the help module cannot be imported (${String(error?.message ?? error)})`,
+    });
+    return [];
+  }
+}
 
 /**
  * The words the dispatch answers before a command name is a command.
@@ -127,35 +149,80 @@ function checkEntry() {
   forbid(source, 'exec dsh', entryPath, 'second-launcher', 'the entry hands over to a second launcher with exec');
 }
 
-function checkCommands() {
+/**
+ * The commands, checked in both directions against the file that owns them.
+ *
+ * Two directions, and neither is optional:
+ *
+ *   listed but not dispatched — `uniterra <word>` is offered by `help` and then
+ *                               refused as an unknown command.
+ *   dispatched but not listed  — `uniterra <word>` works and is invisible to
+ *                               the person who needs it and the agent driving it.
+ *
+ * The list is `bin/lib/help.mjs`'s `COMMANDS`, read from the module, not a copy
+ * kept here. A copy in this file cannot see a command added to the help table,
+ * which is how the previous version reported `ok` with an undispatched command
+ * in it.
+ *
+ * @returns {Promise<string[]>} the commands that passed.
+ */
+async function checkCommands() {
   const source = read(entryPath);
   const helpSource = read(helpPath);
-  if (source === '' || helpSource === '') return;
+  if (source === '' || helpSource === '') return [];
+  const commands = await commandsOfHelp();
+  if (commands.length === 0) return [];
 
-  // Direction one: every command this list names is documented and dispatched.
+  // Direction one: every command the help offers is really dispatched.
   for (const command of commands) {
-    require(helpSource, `'${command}'`, helpPath, 'command-help', `the help list omits ${command}`);
+    if (!helpSource.includes(`'${command}'`)) {
+      violations.push({ file: rel(helpPath), line: 0, rule: 'command-help', message: `the help list names ${command} but does not mention it in its text` });
+      continue;
+    }
     if (command === 'help' || command === 'version') continue;
-    require(source, `case '${command}':`, entryPath, 'command-dispatch', `the entry does not dispatch ${command}`);
+    const line = lineOf(source, `case '${command}':`);
+    if (line === 0) {
+      violations.push({
+        file: rel(entryPath), line: 0, rule: 'command-dispatch',
+        message: `the help offers ${JSON.stringify(command)}, which the entry does not dispatch`,
+      });
+    }
   }
 
-  // Direction two: every command the entry can dispatch is named in the list.
-  // Without this, a command can be reachable and undocumented — invisible to
-  // the person who needs it and to the agent that would drive it.
+  // Direction two: every command the entry can dispatch is offered.
   const dispatched = new Set()
   for (const match of source.matchAll(/case '([a-z][a-z-]*)':/gu)) dispatched.add(match[1])
   for (const word of DISPATCH_NON_COMMANDS) dispatched.delete(word)
   for (const word of dispatched) {
     if (!commands.includes(word)) {
       violations.push({
-        file: rel(entryPath), line: 0, rule: 'command-undocumented',
+        file: rel(entryPath), line: lineOf(source, `case '${word}':`), rule: 'command-undocumented',
         message: `the entry dispatches ${JSON.stringify(word)}, which the command list does not name`,
       })
     }
   }
 
-  // Direction three: the remote feature's own list, the record's mutable
-  // fields, and the shared sentences are named where they are read.
+  // A spelling that answers help or version without being a command is allowed
+  // only if it really is that answer; otherwise it is a third way to reach a
+  // word the list does not own.
+  for (const word of DISPATCH_NON_COMMANDS) {
+    if (!source.includes(`'${word}'`)) {
+      violations.push({
+        file: rel(entryPath), line: 0, rule: 'command-undocumented',
+        message: `the dispatch exempts ${JSON.stringify(word)}, which the entry does not handle`,
+      })
+    }
+  }
+
+  return commands;
+}
+
+/**
+ * The rest of the command rule: the remote feature's own list, the record's
+ * mutable fields, and the shared sentences are named where they are read.
+ * @returns {Promise<void>}
+ */
+async function checkCommandOwners() {
   const remoteSource = read(join(repoRoot, 'bin', 'lib', 'remote.mjs'), { required: false })
   if (remoteSource !== '') {
     require(remoteSource, "from '../../packages/uniterra/src/remote-record.js'", join(repoRoot, 'bin', 'lib', 'remote.mjs'),
@@ -297,7 +364,11 @@ function checkBrand() {
 }
 
 checkEntry();
-checkCommands();
+// The command list is read from `bin/lib/help.mjs` itself, so the two checks
+// that use it are asynchronous: importing the module is what makes the gate
+// compare against the real list rather than a copy that can drift.
+const commands = await checkCommands();
+await checkCommandOwners();
 checkInstaller();
 checkGateway();
 checkRegistration();

@@ -125,3 +125,61 @@ test('the fingerprint is the form the key tools print', () => {
   assert.match(text, /^SHA256:[A-Za-z0-9+/]+$/u)
   assert.equal(text.endsWith('='), false)
 })
+
+test('a failure this cannot explain does not claim the machine is unreachable', () => {
+  // The ones below are all failures that are NOT "the other machine cannot be
+  // reached", and each of them used to be reported as exactly that, with the
+  // confidence of an exact socket error:
+  //
+  //   a key file that is not there (a local ENOENT)
+  //   a private key that cannot be parsed
+  //   an error object with nothing in it at all
+  //
+  // Naming a cause the product does not know sends a person to check a network
+  // that is fine, so the reason says what is actually known and `ambiguous`
+  // records that the cause is unsettled.
+  const unexplained = [
+    undefined,
+    {},
+    new Error('something'),
+    Object.assign(new Error('no such file or directory'), { code: 'ENOENT' }),
+    Object.assign(new Error('Cannot parse privateKey'), { code: 'EACCES' }),
+  ]
+  for (const error of unexplained) {
+    const verdict = classifyClientError(error)
+    assert.notEqual(verdict.reason, 'host-unreachable',
+      `an unexplained failure was reported as host-unreachable: ${String(error?.message)}`)
+    assert.equal(verdict.reason, 'connection-failed')
+    // And it must not claim certainty about the cause it cannot name.
+    assert.equal(verdict.ambiguous, true,
+      `an unexplained failure claimed a confident cause: ${String(error?.message)}`)
+  }
+})
+
+test('a socket error it does know is still reported exactly, with no guessing', () => {
+  // The other side of the same coin: making the unknown honest must not make
+  // the known vague. A refused connection is exactly that, and it is not
+  // ambiguous.
+  const verdict = classifyClientError(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }))
+  assert.equal(verdict.reason, 'host-unreachable')
+  assert.equal(verdict.ambiguous, false)
+})
+
+test('every reason the classifier can return has a sentence a person can act on', async () => {
+  // A reason with no sentence is not a failure a person can act on: it would
+  // reach them as the "unknown reason" fallback, which says nothing. This binds
+  // the classifier's vocabulary to the shared table.
+  const { remoteSentence } = await import('../../uniterra/src/remote-messages.js')
+  const errors = [
+    Object.assign(new Error('x'), { code: 'ECONNREFUSED' }),
+    Object.assign(new Error('x'), { level: 'client-authentication' }),
+    Object.assign(new Error('x'), { level: 'client-timeout' }),
+    undefined,
+  ]
+  for (const error of errors) {
+    const verdict = classifyClientError(error)
+    const answer = remoteSentence(verdict.reason, { host: 'w.example' })
+    assert.notEqual(answer.sentence, `出了狀況，但這個版本說不出是哪一種（${verdict.reason}）。`,
+      `the classifier returns ${verdict.reason}, which the shared table has no sentence for`)
+  }
+})

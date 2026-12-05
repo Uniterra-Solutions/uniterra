@@ -185,7 +185,9 @@ REJECTED KEY=> methodsLeft: null, partialSuccess: null（三次嘗試都一樣�
   2. 使用者自己先前的連線歷史（失敗後改什麼）——**不可靠**。
   3. 若失敗前 agent／key 曾**被伺服器接受（partialSuccess）**，才可斷定是 key 之後出問題——本機實測 `partialSuccess` 一律 `null`。
 
-**我的決定（依「有明顯優劣就自行判斷」）**：**預設報 `key-rejected`，並在句子裡把兩種可能一起講出來**，因為這對「機器上有 key 但沒授權」這個最常見情境是對的，而且不會把人送去改一個其實沒錯的使用者名稱。**這一條要寫回 #76 的驗收，把它降級成「句子必須不同，但分類是 best-effort，並說明兩種可能」。** 這是**產品定義的變更**，需要董事長或 Praxis 點頭，我不自行改 issue。
+**後來的決定（`e256871b`，董事長裁定為 A）**：**不猜**。新增 reason `auth-rejected`，句子同時點出兩種可能並給出下一步；`user-rejected`／`key-rejected` 只保留給產品確實知道的情況。
+
+**否掉「預設報 `key-rejected` 並在句子裡講兩種可能」的理由**：明知分不出來卻先講一個具體原因，等於叫人去修一個可能沒錯的東西，與「每句失敗都能照著做」的原則衝突。實測（2026-12-06）：`classifyClientError` 對 `level === 'client-authentication'` 回 `{"reason":"auth-rejected","ambiguous":true}`，已無 `key-rejected` 路徑。
 
 ### V1 — `forwardOut` 能否辨識本機綁定失敗
 
@@ -334,22 +336,22 @@ H. far backend stopped
 |---|---|---|
 | #72 | **完成**（V1／V2／V3 的「keychain-only」主張除外） | 七項全有判定、指令與輸出；V2 的「只存在 keychain、磁碟無檔」無法從本機證明，已標註 |
 | #73 | **完成** | 九條驗收皆有測試；mutation 4 種全抓到 |
-| #74 | **完成** | 九子命令、`--json`（含失敗）、gate 雙向化；4 種注入全紅 |
+| #74 | **完成，但 gate 曾被 Ergon 抓出只有單向** | 九子命令、`--json`（含失敗）完成。**原本宣稱「gate 雙向化」不成立**：`check-cli-lifecycle.mjs` 的 `commands` 是它自己的硬編碼陣列，從不讀 `help.mjs` 的 `COMMANDS`，所以「列出但不可派發」這個方向從未被檢查。2026-12-06 已改成 import `help.mjs` 的 `COMMANDS` 並雙向比對，兩種注入（列出不派發／派發未列出）皆 exit 1，且已補 `scripts/check-cli-lifecycle.test.mjs` 守住 |
 | #75 | **大部分完成** | 端到端隧道實測通過；第 7 條（重啟遠端後重連）未做，需真人操作 |
 | #76 | **部分完成** | 句子表、憑證以名稱引用、remove 保留憑證已完成；**F2／F3 無法區分**（SSH 協定限制），需董事長決定如何改驗收 |
 | #77 | **邏輯完成，畫面未驗** | 決定與信任邊界有測試且有 mutation；**視窗行為需真人驗收** |
-| #71 | **完成** | manifest 與三個 profile 已移除；每個 profile 省 37 MB；退場通知已實作並測過 |
+| #71 | **完成** | manifest 與三個 profile 已移除；退場通知已實作並測過。**「每個 profile 省 37 MB」= 未實測**（來源是 issue 的估算，本機從未量過，不予引用） |
 
 ### 整套驗證
 
 ```
-pnpm test:unit                          → 418 tests, 418 pass, 0 fail
+pnpm test:unit                          → 437 tests, 437 pass, 0 fail
 scripts/check-cli-lifecycle.mjs         → exit 0
-scripts/check-user-messages.mjs         → exit 0（16 files, 226 sentences）
+scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
 scripts/check-bench-monopoly.mjs        → exit 0
 scripts/check-runtime-environment.mjs   → exit 0
 scripts/check-vendor-audit.mjs          → 乾淨 worktree 上 **PASS**（本機因 .desktop-build 噪音 exit 2）
-apps/desktop tests/remote-switch.spec    → 10 passed
+apps/desktop tests/remote-switch.spec    → 15 passed
 ```
 
 ### 需要董事長或 Praxis 決定的兩件事
@@ -365,3 +367,39 @@ apps/desktop tests/remote-switch.spec    → 10 passed
 - 沒有啟動任何 Electron 視窗、沒有對董事長的機器下改變進程狀態的命令。
 - 沒有在真實遠端機器上驗（用本機自建 sshd ＋ 臨時 HOME 隔離）。
 - V2 的「key 只存在 keychain」未證明；只證明了「不給 key 檔、只靠 agent 也能認證」。
+
+---
+
+## 第二輪修復（2026-12-06，Ergon 驗證後）
+
+質量總監 Ergon 對上面這份紀錄做獨立驗證，抓到六項實作缺陷。以下逐項記錄**實際改成什麼、怎麼證明**；
+每一項都做了雙向 mutation（注入 → 該紅 → 還原 → 該綠），不是只跑一次綠燈。
+
+| # | Ergon 的 finding | 判定 | 修法 | mutation |
+|---|---|---|---|---|
+| 1 | `--forget-credential` 什麼都沒刪卻說刪了 | **成立**，且比原述更糟：`deleteCredential` 在生產代碼**零呼叫點**，`forget` 只用來選印哪句話 | `bin/lib/remote.mjs` 新增 `deleteStoredCredential`：先讀、再刪、再讀回確認；失敗時回 `credential-delete-failed`（新 reason，句子在 `remote-messages.js`）並 exit 1。另外修掉一個當時才發現的真缺陷：憑證本來就不存在時（使用者已手動刪掉）不該報失敗 | 拿掉刪除→4 紅；一律回報成功→1 紅 |
+| 2 | V5 的 health 探測零測試 | **成立**（`grep connectTunnel --include=*.test.mjs` 零命中） | `commands.js` 的 `connectTunnel` 加 `steps` 依線注入（預設仍是真函式）；新增 `commands.test.mjs` 4 條，斷言 health 失敗時**關 server、關 client、不登記 tunnel、回 `remote-backend-down`** | 刪掉 health 探測→4 紅；不清理→1 紅；回報成功→2 紅 |
+| 3 | gate 的「雙向」只有一個方向成立 | **成立**：gate 自帶硬編碼 `commands` 陣列，從不讀 `help.mjs` | `check-cli-lifecycle.mjs` 改成 `import` `help.mjs` 的 `COMMANDS`，兩個方向都真的比對；另補 `scripts/check-cli-lifecycle.test.mjs`（5 條，在暫存副本上注入） | 對 `HEAD` 的舊 gate 注入 `phantom`：**exit 0**（Ergon 原況）；新 gate：**exit 1**。還原新 gate 為舊版→2 紅 |
+| 4 | `classifyClientError` 把所有未知錯誤報成 `host-unreachable` 且 `ambiguous: false` | **成立**：空錯誤、`ENOENT`（key 檔不見）、無法解析的 key 全都變成「連不到那台機器」 | 最後的 fallback 改成 `connection-failed`（`ambiguous: true`），並在句子表補一條不指名的句子；已知的 socket 錯誤仍精確且 `ambiguous: false` | 還原成 `host-unreachable/false`→1 紅；已知 socket 錯誤改曖昧→2 紅 |
+| 5 | 桌面把損壞的記錄靜默當成「本機」 | **成立**：`resolveMachineTarget` 用 `read.kind !== 'ok'` 把 `absent` 與 `unreadable` 一起歸成 `local` | `MachineTarget` 增加 `unreadable`；新增 `machineTargetOrRefusal` 讓啟動路徑以具名 refusal（`remote-list-unreadable`）拒絕，`main.ts` 改用它 | `unreadable` 當本機→4 紅；`absent` 當損壞→3 紅 |
+| 6 | `attempt: 6` 同時 `retrying: true` 與 `exhausted: true` | **成立**：兩個狀態不互斥，且 `retryInMs` 是 `undefined` | `dropNotice` 依排程索引決定三態（未重試／重試中／已用盡），三態互斥 | 還原矛盾→2 紅；永不報用盡→1 紅 |
+
+**同時補齊的測試**：`credentials.js`（`--forget-credential` 真的刪除、系統拒絕刪除時誠實報錯、密碼不進 argv）、
+`check-cli-lifecycle.mjs` 本身。
+
+測試憑證用的是**注入的憑證存放**（`packages/uniterra/src/remote-test-support/`，以 Node module hook 導向），
+斷言直接讀該存放的檔案，所以能區分「真的刪了」與「只印了那句話」。
+
+**本輪實測數字**（2026-12-06，Node 24.21.0）：
+
+```
+npm run test:unit                       → 437 tests, 437 pass, 0 fail
+scripts/check-cli-lifecycle.mjs         → exit 0（17 commands）
+scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
+scripts/check-bench-monopoly.mjs        → exit 0
+scripts/check-runtime-environment.mjs   → exit 0
+apps/desktop tests/remote-switch.spec   → 15 passed
+```
+
+**本輪仍然沒做到的事**：沒有在真正的 macOS keychain 上驗刪除（用注入的存放驗邏輯，不是驗 `security` 指令本身）；
+沒有開任何 Electron 視窗，所以第 5 項的「畫面怎麼顯示損壞的記錄」仍需真人看。

@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DROP_RETRY_DELAYS_MS, dropNotice, readMachineRecord, resolveMachineTarget } from '../src/remote-switch.ts'
+import { DROP_RETRY_DELAYS_MS, dropNotice, machineTargetOrRefusal, MachineRecordUnreadable, readMachineRecord, resolveMachineTarget } from '../src/remote-switch.ts'
 
 const homes: string[] = []
 
@@ -67,9 +67,44 @@ describe('which machine the window shows', () => {
     const at = home()
     writeFileSync(join(at, 'remote.json'), '{"schemaVersion":1,"current":"work')
     expect(readMachineRecord(at)).toEqual({ kind: 'unreadable' })
-    // The window falls back so it can open, but the damage is reported as damage
-    // rather than being mistaken for an empty list.
-    expect(resolveMachineTarget(at)).toEqual({ kind: 'local' })
+    // A damaged list is its own answer, not "this computer". Showing this
+    // computer would present a machine the person did not choose, with nothing
+    // on screen saying their list could not be read.
+    expect(resolveMachineTarget(at)).toEqual({ kind: 'unreadable' })
+    expect(resolveMachineTarget(at)).not.toEqual({ kind: 'local' })
+  })
+
+  it('tells a damaged record apart from no record at all', () => {
+    // The two states need different words on screen, so the decision has to
+    // distinguish them: absent is the ordinary first-run state, unreadable is a
+    // fault that has to be reported.
+    const empty = home()
+    expect(resolveMachineTarget(empty)).toEqual({ kind: 'local' })
+
+    const damaged = home()
+    writeFileSync(join(damaged, 'remote.json'), 'not json at all')
+    expect(resolveMachineTarget(damaged)).toEqual({ kind: 'unreadable' })
+  })
+
+  it('treats a record from a version it cannot judge as unreadable, not as this computer', () => {
+    const at = record(home(), { schemaVersion: 2, current: 'workshop', connections: [] })
+    expect(resolveMachineTarget(at)).toEqual({ kind: 'unreadable' })
+  })
+
+  it('refuses to start on a damaged list instead of silently showing this computer', () => {
+    // The launch path uses this one, so the damage reaches the person as a named
+    // refusal rather than as a window that looks fine and shows the wrong machine.
+    const damaged = home()
+    writeFileSync(join(damaged, 'remote.json'), '{"schemaVersion":1,')
+    expect(() => machineTargetOrRefusal(damaged)).toThrow(MachineRecordUnreadable)
+    expect(() => machineTargetOrRefusal(damaged)).toThrow(/remote-list-unreadable/u)
+    // And it still says what it was doing and that nothing was overwritten.
+    expect(() => machineTargetOrRefusal(damaged)).toThrow(/left as it was/u)
+  })
+
+  it('starts on this computer when there is no list at all', () => {
+    // The refusal must be reserved for damage: a first run is not a fault.
+    expect(machineTargetOrRefusal(home())).toEqual({ kind: 'local' })
   })
 
   it('refuses a record from a version it cannot judge', () => {
@@ -97,7 +132,24 @@ describe('what the window says when the connection drops', () => {
     }
     // After the fifth attempt there is no sixth: stopping is what tells the
     // person it is not coming back by itself.
-    expect(dropNotice({ name: 'workshop', attempt: 6 }).exhausted).toBe(true)
+    const exhausted = dropNotice({ name: 'workshop', attempt: 6 })
+    expect(exhausted.exhausted).toBe(true)
+    // And it is NOT also retrying: a notice that says both tells the person to
+    // wait for a retry that is never scheduled, and offers no delay to wait for.
+    expect(exhausted.retrying).toBe(false)
+    expect(exhausted.retryInMs).toBeUndefined()
+  })
+
+  it('never reports retrying and exhausted at the same time', () => {
+    // The two states are exclusive for every attempt number, including the ones
+    // past the end of the schedule and the ones that are not numbers.
+    for (const attempt of [-1, 0, 1, 2, 3, 4, 5, 6, 7, 100, 1.5, Number.NaN]) {
+      const notice = dropNotice({ name: 'workshop', attempt })
+      expect(notice.retrying && notice.exhausted).toBe(false)
+      // A retry in progress always says how long to wait.
+      if (notice.retrying) expect(notice.retryInMs).toBeTypeOf('number')
+    }
+    expect(dropNotice({ name: 'workshop' }).retrying || dropNotice({ name: 'workshop' }).exhausted).toBe(false)
   })
 })
 

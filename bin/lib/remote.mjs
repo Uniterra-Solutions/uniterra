@@ -295,14 +295,46 @@ async function subtaskRemove(home, args) {
     connections: record.connections.filter(entry => entry.name !== name),
   }) });
   const forget = hasFlag(args, 'forget-credential');
+  const credentialRef = existing.auth.credentialRef;
+
+  // The machine is gone from the list at this point. What happens to its stored
+  // credential is a separate fact, and it is reported as the separate fact it
+  // is: `--forget-credential` means the secret is deleted, and this only says so
+  // once the deletion has actually happened.
+  if (forget) {
+    const deleted = await deleteStoredCredential(credentialRef);
+    if (!deleted.ok) {
+      // The sentence a person reads comes from the shared table. Whether the
+      // machine also left the list is said separately, by `forgotMachine`, so
+      // the sentence never has to explain the half that did work.
+      return fail(args, 'credential-delete-failed', { name: name ?? '', credentialRef: credentialRef ?? '' }, {
+        forgotMachine: true,
+        removed: name,
+        credentialRef: credentialRef,
+        detail: deleted.detail,
+      });
+    }
+    printResult(args, { ok: true, removed: name, forgotMachine: true, credentialDeleted: deleted.deleted, credentialRef: credentialRef },
+      [
+        `uniterra: removed ${name}`,
+        deleted.deleted
+          ? 'uniterra: the stored credential was deleted too'
+          : 'uniterra: nothing had to be deleted, because no credential was stored',
+      ]);
+    return 0;
+  }
+
   printResult(args, {
     ok: true,
     removed: name,
-    credentialKept: !forget && existing.auth.credentialRef !== null,
-    credentialRef: existing.auth.credentialRef,
+    forgotMachine: true,
+    credentialKept: credentialRef !== null,
+    credentialRef: credentialRef,
   }, [
     `uniterra: removed ${name}`,
-    forget ? 'uniterra: the stored credential was removed too' : 'uniterra: any stored credential was kept; pass --forget-credential to delete it',
+    credentialRef === null
+      ? 'uniterra: this machine used no stored credential, so there was none to keep'
+      : 'uniterra: any stored credential was kept; pass --forget-credential to delete it',
   ]);
   return 0;
 }
@@ -354,6 +386,63 @@ async function subtaskTest(home, args) {
     return 0;
   }
   return fail(args, outcome.reason, { ...existing, ...outcome.facts });
+}
+
+/**
+ * Delete a stored credential, and report what really happened to it.
+ *
+ * `--forget-credential` is a promise that the secret is gone, so this asks the
+ * store what it holds before and after rather than trusting the delete's exit
+ * status alone: a store that answered "not found" and a store that deleted a
+ * secret are different facts, and only one of them is a deletion.
+ *
+ * `missing` exists for the machine that used no credential at all. There is
+ * nothing to delete, nothing failed, and saying so is the truth.
+ *
+ * @param ref - the credential name the record holds, or null.
+ * @returns whether the secret is gone, whether there was one, and why not.
+ */
+async function deleteStoredCredential(ref) {
+  if (typeof ref !== 'string' || ref === '') return { ok: true, deleted: false, missing: true, detail: '' };
+  let credentials;
+  try {
+    credentials = await loadTransportFrom('../../packages/uniterra-remote/src/credentials.js');
+  } catch (error) {
+    return { ok: false, detail: String(error?.message ?? error) };
+  }
+  if (credentials === undefined) return { ok: false, detail: 'the credential store module could not be loaded' };
+  // What the store answered is the fact; the delete's own exit status is not.
+  // A store that says "not found" and a store that deleted a secret are two
+  // different outcomes, and only the second one is a deletion worth reporting.
+  let existed;
+  try {
+    existed = (await credentials.readCredential({ ref })) !== undefined;
+  } catch (error) {
+    return { ok: false, detail: String(error?.message ?? error) };
+  }
+  const deleted = await credentials.deleteCredential({ ref });
+  if (!deleted) {
+    // The store refused. That is only a failure if there was something to
+    // delete: a secret someone already removed by hand leaves the store with
+    // nothing to refuse, and calling that a failure would send the person to
+    // delete a secret that is already gone.
+    let stillThere;
+    try {
+      stillThere = (await credentials.readCredential({ ref })) !== undefined;
+    } catch (error) {
+      return { ok: false, detail: String(error?.message ?? error) };
+    }
+    if (!stillThere) return { ok: true, deleted: existed, missing: false };
+    return { ok: false, detail: 'the system did not confirm that the secret was deleted' };
+  }
+  let left;
+  try {
+    left = (await credentials.readCredential({ ref })) !== undefined;
+  } catch (error) {
+    return { ok: false, detail: String(error?.message ?? error) };
+  }
+  if (left) return { ok: false, detail: 'the secret is still there after the delete' };
+  return { ok: true, deleted: existed, missing: false };
 }
 
 /**
@@ -502,6 +591,7 @@ Subcommands:
                                         open a tunnel to the machine
   disconnect                            close the tunnel (the far end keeps running)
   remove <name> [--forget-credential]   forget it; its stored credential stays unless asked
+                                        --forget-credential deletes that credential too
 
 Options:
   --json           print the answer as JSON, on failure as well as success
