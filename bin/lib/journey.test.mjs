@@ -105,10 +105,16 @@ describe('REQ-F-F5-1: three versions, started once each, leave two trees', () =>
     assert.deepEqual(outcome.removed.map(tree => tree.version), ['1.0.0']);
   });
 
-  it('leaves the source root under 8 GB after three installs', () => {
-    // The rule is what is verified; the figure is the same rule measured. The
-    // trees here are small because a test cannot afford three gigabyte trees,
-    // so this asserts the arithmetic the requirement commits to.
+  it('removes exactly one of three trees, leaving the count the requirement names', () => {
+    // THIS TEST DOES NOT VERIFY THE 8 GB BUDGET, and must not be read as if it
+    // did. A fixture of 50,000 bytes against a budget of 8 GB is a factor of
+    // 57,000: the comparison cannot fail, so asserting it would be a tautology
+    // dressed as evidence.
+    //
+    // What is verified here is the count: three installed and started versions
+    // leave exactly two trees, and the one removed is the one the rule names.
+    // The 8 GB figure needs three real ~2.2 GB dependency trees on a clean test
+    // machine and is UNVERIFIED — it is recorded as a known limit, not a pass.
     const m = machine();
     for (const [index, version] of ['1.0.0', '1.0.1', '1.0.2'].entries()) {
       const tree = install(m, version, `2026-12-0${String(index + 3)}T00:00:00.000Z`, 50_000);
@@ -116,10 +122,11 @@ describe('REQ-F-F5-1: three versions, started once each, leave two trees', () =>
     }
     measureMachine(m, ['1.0.0', '1.0.1', '1.0.2']);
     runRetention({ home: m.home, sourceRoot: m.sourceRoot });
-    const bytes = measure(m.sourceRoot).bytes;
-    assert.ok(bytes < 8 * 1024 ** 3, `${String(bytes)} bytes`);
-    // And the two survivors are the ones the rule names.
     assert.equal(trees(m).length, 2);
+    // The bytes on disk are asserted only as "the removed tree's payload is gone",
+    // which is the part a small fixture can honestly show.
+    const bytes = measure(m.sourceRoot).bytes;
+    assert.ok(bytes <= 2 * 50_000 + 4096, `three trees' payload minus one, plus metadata: ${String(bytes)} bytes`);
   });
 
   it('does not remove the tree the person is running when it is not the newest', () => {

@@ -51,7 +51,7 @@ const PLAIN = Object.freeze({
   'gateway-running': {
     message: "uniterra's background service is still running.",
     safe: 'Your conversations and settings are kept.',
-    next: 'Run `uniterra stop`, then try again.',
+    next: 'Run `uniterra stop`.',
   },
 });
 

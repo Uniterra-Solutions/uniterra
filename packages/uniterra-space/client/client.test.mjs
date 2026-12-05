@@ -126,6 +126,16 @@ function fakeShell(record) {
   return { slots, components };
 }
 
+/**
+ * A limit of this file, written down so a green run is not read as more than it is.
+ *
+ * The banner's "should this be on screen at all" test exists twice in client.js —
+ * once inside `SpaceBanner` and once in the shell component that mounts it. Either
+ * one alone keeps it off, and no test here distinguishes them: removing either
+ * single check leaves every case below green. Only removing both would be caught.
+ * The redundancy is deliberate (the outer one also avoids mounting the inner
+ * component), but it means this suite cannot prove each check is needed.
+ */
 describe('the browser half loads at all', () => {
   it('registers under the module id the manifest names', () => {
     const { record } = loadClient({ fetch: async () => ({ ok: true, json: async () => ({ show: false }) }) });

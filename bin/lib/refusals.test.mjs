@@ -39,7 +39,11 @@ const FORBIDDEN = [
 ];
 
 /** The four messages this release rewrites (REQ-F-F8-3). */
-const IN_SCOPE = ['gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running'];
+// REQ-F-F8-3: five messages. `gateway-running` was outside the original four and
+// was approved into the scope by the chairman on 2026-12-05, recorded in the PRD.
+const IN_SCOPE = [
+  'gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running', 'gateway-running',
+];
 
 describe('a rewritten refusal', () => {
   for (const code of IN_SCOPE) {
@@ -102,10 +106,10 @@ describe('the shape a script sees does not change', () => {
 });
 
 describe('the whole rewritten set', () => {
-  it('is exactly the four messages this release was approved to rewrite', () => {
-    // REQ-F-F8-3 names four and forbids widening the scope. A test that required
-    // eleven would be asserting the widening the requirement forbids.
-    const approved = ['gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running'];
+  it('is exactly the five messages this release was approved to rewrite', () => {
+    // REQ-F-F8-3 names five and forbids widening further. A test that required
+    // eleven would be asserting a widening the requirement forbids.
+    const approved = [...IN_SCOPE];
     for (const code of approved) assert.notEqual(plainRefusalOf(code), undefined, code);
     const rewritten = [...new Set([...approved, ...OUT_OF_SCOPE])].filter(code => plainRefusalOf(code) !== undefined);
     assert.deepEqual(rewritten.sort(), [...approved].sort());
@@ -126,7 +130,7 @@ describe('the first line is a sentence a person can read', () => {
     // the shapes that are unambiguously not it: a lowercase refusal code, a
     // module path, an errno. Anything stricter would be this file inventing a
     // rule the requirement never states.
-    for (const code of ['gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running']) {
+    for (const code of IN_SCOPE) {
       const [what] = refusalLines({ code, message: 'x' }).lines;
       assert.doesNotMatch(what, /\.(mjs|js|ts|json)\b/u, what);
       assert.doesNotMatch(what, /\bE[A-Z]{4}\b/u, what);
@@ -138,7 +142,7 @@ describe('the first line is a sentence a person can read', () => {
   });
 
   it('does not ask for two things at once', () => {
-    for (const code of ['gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running']) {
+    for (const code of IN_SCOPE) {
       const next = refusalLines({ code, message: 'x' }).lines[2];
       assert.equal(stepsOf(next).length, 1, next);
     }

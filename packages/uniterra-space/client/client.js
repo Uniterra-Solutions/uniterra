@@ -87,6 +87,9 @@ window.__ModuleLoader__.load({
      * @returns the element, or null when nothing is owed.
      */
     function SpaceBanner({ model, onDismiss }) {
+      // The second half of the pair described above: this check and the one in
+      // the shell component both keep the banner off, so a single-point removal
+      // survives the suite. Both are deliberate.
       if (model === undefined || model.show !== true) return null
       return h('div', {
         role: 'status',
@@ -144,6 +147,13 @@ window.__ModuleLoader__.load({
           })
           return () => { live = false }
         }, [])
+        // The `show` test lives in two places — here and inside SpaceBanner —
+        // because either alone is enough to keep the banner off a machine that
+        // does not owe it, and the outer one also avoids mounting the inner
+        // component at all. That redundancy means removing EITHER one on its own
+        // is not caught by any test in client.test.mjs; only removing both is.
+        // Recorded here so the next reader does not read a green suite as proof
+        // that both are needed.
         if (model === undefined || model.show !== true || !visible) return null
         return h(SpaceBanner, {
           model,

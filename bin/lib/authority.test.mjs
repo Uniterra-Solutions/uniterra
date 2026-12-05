@@ -3,12 +3,21 @@
  *
  * This file exists because of a specific finding: a violation that made the
  * reading path walk the tree — a direct breach of REQ-A-C-1 — left all the
- * command-line tests green. Nothing was watching the file system calls a surface
- * makes, so "reads the record" was never actually asserted.
+ * command-line tests green. Nothing was watching what a surface does, so "reads
+ * the record" was never actually asserted.
  *
- * The instrument is a spy on the file system calls a walk needs. If a presenting
- * surface reaches them while a record exists, it is measuring rather than
- * reading, and that is the thing the requirement forbids.
+ * The instrument is a behavioural witness, not a spy. Change the disk and leave
+ * the record alone: if the presentation changes, the presentation was reading
+ * the disk. Two cases do exactly that (a stranger tree appears, a known tree
+ * disappears), and a third asserts that a machine with no record names no
+ * covered range at all.
+ *
+ * A file system spy was tried first and does not work here: `locations.mjs`
+ * imports `readdirSync` as a named binding captured at module load, so patching
+ * `fs.readdirSync` from outside replaces nothing and the check would have been
+ * green while watching for a call that could never be seen. That is the same
+ * class of failure this file exists to catch, so it is recorded rather than
+ * quietly replaced.
  */
 
 import assert from 'node:assert/strict';
