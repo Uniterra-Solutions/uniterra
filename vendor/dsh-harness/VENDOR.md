@@ -62,6 +62,7 @@ here.
 | `apps/desktop/scripts/desktop-brand.mjs`, `apps/desktop/scripts/desktop-brand.d.mts`, `apps/desktop/tests/desktop-brand.spec.ts` | (absent) | added: the published identity read from the packaging environment, with upstream's values as the defaults | The packaging entry is the vendored one, so the product brands it from variables instead of editing the builder: `productName`, `appId`, `protocols`, the macOS icon, the small PNG, the microphone sentence the About panel shows, and the product version the application presents. An unset variable keeps upstream's value, so a maintainer packaging this tree is not silently re-branded. | **STILL APPLIED at this pin.** |
 | `apps/desktop/scripts/electron-builder-config.mjs`, `apps/desktop/scripts/desktop-package-environment.mjs`, `scripts/client-build-environment.ts`, `scripts/client-build-environment.client.spec.ts` | `productName: 'DeepSeek Harness'`, `protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }]`, the upstream macOS icon, a hardcoded `com.deepseek.harness` in the unsigned local preset, and a client build title fixed to `DeepSeek Harness` | every one of those reads the brand; the unsigned local preset takes its identifier from the brand variable instead of the constant, a branded local client build carries the product title into the page, and the packaged manifest carries `dshProductVersion` | The product ships an unsigned local build, so the unsigned preset is the path it uses; a hardcoded identifier there would publish a bundle that collides with an independently installed Harness, and a page titled with the upstream product would name the wrong application in every window title. | **STILL APPLIED at this pin.** |
 | `apps/desktop/scripts/package-target.ts`, `apps/desktop/scripts/package-macos.ts`, `apps/desktop/scripts/verify-retained-desktop.ts`, `apps/desktop/scripts/smoke-packaged-runtime.ts` | each computes the application bundle's path or executable as `DeepSeek Harness.app` / `DeepSeek Harness` | each derives the bundle name and the executable name from the brand | A branded run must find the bundle it just built: the packaged-runtime smoke, the notarization lanes and the retained-signature check all open the application by name. The signed and notarized lanes are not the product's path, but a name they cannot find is a trap for anyone who runs one. | **STILL APPLIED at this pin.** |
+| `apps/desktop/scripts/desktop-build-commit.mjs` | reads the packaged commit and dirty state from Git only | falls back to `DSH_DESKTOP_BUILD_COMMIT` and `DSH_DESKTOP_BUILD_DIRTY` when the commit read fails, and keeps the Git error otherwise; a readable checkout still wins | The product's source is delivered as a tag archive, which carries no `.git`; the packaging entry must still record the commit it packaged, and the client rebuild inside it must still stamp the browser artifacts. 1.0.0 refused every `uniterra desktop` from its own delivery on `git rev-parse HEAD`, first in the entry and then in the client rebuild. | **STILL APPLIED at this pin.** |
 | `packages/*/*/AGENTS.md`, `packages/*/*/src/*/AGENTS.md`, `apps/*/AGENTS.md`, `apps/*/*/AGENTS.md`, `apps/*/src/*/AGENTS.md` | (absent)                                        | added: a `pdd-study` study block per workspace member and nested root; 391 files                             | Branch inventories an agent reads before editing that package. Upstream has no `AGENTS.md` at member level; its 30 files live at group/root paths and are untouched.                                                                                                          | **STILL APPLIED at this pin.** A re-pin invalidates them; see Study output.                                                    |
 
 Ours, not upstream (excluded from the audit below): this `VENDOR.md` and the study files
@@ -80,6 +81,7 @@ above: every `changed` exception other than `package.json` needs a row here.
 | `apps/desktop/scripts/desktop-package-environment.mjs` | `f75a2db83dd358cbdf49d97e2c0738a0f5116fca954ae08f06c655ff354eca79` |
 | `apps/desktop/scripts/electron-builder-config.mjs` | `bd419bab0da0d91b848bc7173ecf6cefbd12e44775b8fd7a74b586212136af6f` |
 | `apps/desktop/scripts/package-macos.ts` | `85e420f145d0972525a5b4ea0b08ad7aa8b8e261486bd3448cc3fafcb769502b` |
+| `apps/desktop/scripts/desktop-build-commit.mjs` | `c33e639b61ae6032c111f850a5f244471bacb472c6c2af1dd4fc8ff05134881c` |
 | `apps/desktop/scripts/package-target.ts` | `078c1e5703498357c235c99b6bdc60161b71bbd46ab1fafb13dc9361d0946275` |
 | `apps/desktop/scripts/smoke-packaged-runtime.ts` | `8b65f26ba06ee107df34feee75a72572741cae655f712dbaff299af01dd6a119` |
 | `apps/desktop/scripts/verify-retained-desktop.ts` | `36dca3f0719c80879d1866edcc4e1fa1c899faf8b7609297ee32c4bc990e663a` |
@@ -145,7 +147,7 @@ under an excluded directory, and it skips every `AGENTS.md`. The check measures
 those classes itself; read 1 is the only byte-level rsync comparison, read 1b is
 byte-level `package.json`, and read 1c is JSON-level `package.json` plus the digest of the other
 changed file. At this pin
-the dry run reports exactly thirty-one source entries, and nothing else once the
+the dry run reports exactly thirty-two source entries, and nothing else once the
 tree's build outputs are absent (they are gitignored, and the audit refuses an
 installed or built tree before it compares contents):
 
@@ -163,6 +165,7 @@ installed or built tree before it compares contents):
 *deleting apps/desktop/tests/product-version.spec.ts
 >fcsT.... package.json
 >fcsT.... apps/desktop/renderer/welcome.css
+>fcsT.... apps/desktop/scripts/desktop-build-commit.mjs
 >fcsT.... apps/desktop/scripts/desktop-package-environment.mjs
 >fcsT.... apps/desktop/scripts/electron-builder-config.mjs
 >fcsT.... apps/desktop/scripts/package-macos.ts
@@ -209,6 +212,6 @@ The check prints each read separately:
 - read 4 compares the executable bit of every regular file; 10 are executable.
 - read 5 binds the study class to the five globs above and the measured count of
   391; any other `AGENTS.md` fails by name.
-- read 6 counts the divergence table: exactly eight rows, whose literal paths are
+- read 6 counts the divergence table: exactly nine rows, whose literal paths are
   the fenced exceptions and whose `AGENTS.md` row is the five globs. A row added
   without a matching fenced entry fails, and so does a fenced entry without a row.

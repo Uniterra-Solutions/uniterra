@@ -179,7 +179,7 @@ export const terms = Object.freeze([
     claim: '未建置的機器上，動詞先建置再打包：stdout 的 `building it from this checkout first` 與 `running <entry>` 都在 `uniterra-desktop-package:` 行之前，而建置入口自己的行說它真的跑了。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/packaged', boot: 'A' },
-    clause: 'PRD §4 F1 正常路徑「the desktop is built from the installed source; the build is packaged」；`packages/uniterra/src/desktop.js:275–299`；`packages/uniterra/src/publish.js:82–86`',
+    clause: 'PRD §4 F1 正常路徑「the desktop is built from the installed source; the build is packaged」；`packages/uniterra/src/desktop.js:275–299`；`packages/uniterra/src/publish.js:102–106`',
   },
   {
     id: 'build-records-the-completion',
@@ -200,7 +200,7 @@ export const terms = Object.freeze([
     claim: '打包子程序經環境的套件管理器跑：替身打包入口報的 node 在 `<home>/runtime/node/<pin>/`、`npm_config_store_dir` 是 `<home>/runtime/store`、PATH 含 `<home>/runtime/bin`，而它的 `cwd` 是 checkout 的 `vendor/dsh-harness/apps/desktop`，參數是 `scripts/package-target.ts <target> --dir --unsigned`。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/packaged', boot: 'A' },
-    clause: 'PRD §4 F1「the build is packaged」；REQ-F-F3-1；`packages/uniterra/src/publish.js:81–86`；`packages/uniterra-runtime/src/environment.js`',
+    clause: 'PRD §4 F1「the build is packaged」；REQ-F-F3-1；`packages/uniterra/src/publish.js:101–106`；`packages/uniterra-runtime/src/environment.js`',
   },
   {
     id: 'packaging-is-branded',
@@ -214,7 +214,7 @@ export const terms = Object.freeze([
     claim: '打包成功後，`<home>/uniterra/desktop-app.json` 是一筆可讀的紀錄：`productName` 是 `uniterra`、`identifier` 是 `com.uniterra.desktop`、`repository` 是這個 checkout、`appPath` 是打包產物的路徑、`version` 是 bundle 的版本，而 `shellDigest` 等於 `apps/desktop/lib/main.js` 的 SHA-256。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/packaged', boot: 'A' },
-    clause: 'PRD §4 F1「the package is installed … registered」的前一步；`packages/uniterra/src/publish.js:93–122`；`packages/uniterra/src/app-record.js:178–199`；`packages/uniterra/src/bundle.js:83–89`',
+    clause: 'PRD §4 F1「the package is installed … registered」的前一步；`packages/uniterra/src/publish.js:113–142`；`packages/uniterra/src/app-record.js:178–199`；`packages/uniterra/src/bundle.js:83–89`',
   },
   {
     id: 'installs-what-it-packaged',
@@ -256,35 +256,35 @@ export const terms = Object.freeze([
     claim: '打包命令以非零退出結束時，動詞不安裝也不開啟：失敗句是 `package-failed: the packaging run ended with exit 1`、說沒有安裝任何應用；應用紀錄 absent。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/package-failed', boot: 'A' },
-    clause: 'PRD §4 F1 拒絕路徑「`package-failed` refuses … installs nothing」；`packages/uniterra/src/publish.js:87–92`；`packages/uniterra/src/desktop.js:284–287`',
+    clause: 'PRD §4 F1 拒絕路徑「`package-failed` refuses … installs nothing」；`packages/uniterra/src/publish.js:107–112`；`packages/uniterra/src/desktop.js:284–287`',
   },
   {
     id: 'failed-publication-is-retried-on-the-next-run',
     claim: '打包失敗之後的 boot B 再次跑打包命令（`uniterra-desktop-package: ran` 行在），仍然拒絕、仍然沒有應用紀錄——失敗的發佈沒有被記成已發佈。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/package-failed', boot: 'B' },
-    clause: 'PRD §4 F1「leaves no record a later run would trust」；`packages/uniterra/src/publish.js:93–122`',
+    clause: 'PRD §4 F1「leaves no record a later run would trust」；`packages/uniterra/src/publish.js:113–142`',
   },
   {
     id: 'package-identity-failure-refuses',
     claim: '打包命令回 0 但 bundle 的識別碼不是這個產品時，動詞拒絕：失敗句是 `package-failed: the packaged application carries com.example.other, not com.uniterra.desktop`、說沒有安裝任何應用；應用紀錄 absent。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/package-wrong-identity', boot: 'A' },
-    clause: 'PRD §4 F1「identifiable as this product in every surface」；`packages/uniterra/src/publish.js:93–101`',
+    clause: 'PRD §4 F1「identifiable as this product in every surface」；`packages/uniterra/src/publish.js:113–121`',
   },
   {
     id: 'unreadable-artwork-refuses',
     claim: '圖示服務在、但它回的路徑讀不到時，動詞在打包之前拒絕：`app-icon-unavailable: the app-icon service names no readable macIcon (<path>)`、說沒有安裝任何應用；打包命令沒有跑、應用紀錄 absent。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/icon-unavailable', boot: 'A' },
-    clause: 'PRD §4 F1「the application is identifiable … under the product\'s mark」；`packages/uniterra/src/publish.js:71–86`（兩個路徑的 `statSync` 檢查）；`packages/uniterra/src/desktop.js:284–287`',
+    clause: 'PRD §4 F1「the application is identifiable … under the product\'s mark」；`packages/uniterra/src/publish.js:91–106`（兩個路徑的 `statSync` 檢查）；`packages/uniterra/src/desktop.js:284–287`',
   },
   {
     id: 'icon-refusal-precedes-packaging',
     claim: '同一個 boot 上打包命令沒有跑：stdout 沒有 `uniterra-desktop-package:` 行；建置紀錄在、兩個建置產物都在，所以這不是「沒有東西可打包」的另一個拒絕。',
     surface: 'data',
     assertedOn: { machine: 'unpublished/icon-unavailable', boot: 'A' },
-    clause: '`packages/uniterra/src/publish.js:71–86`（圖示檢查在建 `runtime.packageManager` 之前）',
+    clause: '`packages/uniterra/src/publish.js:91–106`（圖示檢查在建 `runtime.packageManager` 之前）',
   },
   {
     id: 'no-apply-without-the-runtime',
@@ -755,7 +755,7 @@ export const decisions = Object.freeze([
     state: 'unpublished',
     result: 'packaged',
     expect: { kind: 'open', packaged: true, install: 'ran', opened: true, exitCode: 0, nextRun: 'open-installed' },
-    clause: 'PRD §4 F1 正常路徑「the desktop is built from the installed source; the build is packaged; the package is installed … it is registered … the application opens」；`packages/uniterra/src/desktop.js:275–305`；`packages/uniterra/src/publish.js:70–122`',
+    clause: 'PRD §4 F1 正常路徑「the desktop is built from the installed source; the build is packaged; the package is installed … it is registered … the application opens」；`packages/uniterra/src/desktop.js:275–305`；`packages/uniterra/src/publish.js:90–142`',
   },
   {
     id: 'D3',
@@ -769,7 +769,7 @@ export const decisions = Object.freeze([
     state: 'unpublished',
     result: 'package-failed',
     expect: { kind: 'refuse', ending: 'package', exitCode: 1, record: 'absent', nextRun: 'repackage' },
-    clause: 'PRD §4 F1 拒絕路徑「`package-failed` … installs nothing, and leaves no record」；`packages/uniterra/src/publish.js:87–101`',
+    clause: 'PRD §4 F1 拒絕路徑「`package-failed` … installs nothing, and leaves no record」；`packages/uniterra/src/publish.js:107–121`',
   },
   {
     id: 'D5',
@@ -783,7 +783,7 @@ export const decisions = Object.freeze([
     state: 'unpublished',
     result: 'icon-unavailable',
     expect: { kind: 'refuse', ending: 'icon', exitCode: 1, record: 'absent', nextRun: null },
-    clause: 'PRD §4 F1「identifiable … under the product\'s mark」；`packages/uniterra/src/publish.js:71–86`（服務在但回的路徑讀不到）',
+    clause: 'PRD §4 F1「identifiable … under the product\'s mark」；`packages/uniterra/src/publish.js:91–106`（服務在但回的路徑讀不到）',
   },
 ]);
 
@@ -1034,7 +1034,7 @@ export const untestedBranches = Object.freeze([
     id: 'U15',
     branch: '發佈紀錄的第一個寫入失敗：`writeAppRecord` 拋出，動詞以 `package-failed` 拒絕',
     surface: 'data',
-    why: 'it needs `<home>/uniterra/` to be unwritable after a successful packaging run; no sample field expresses that. The branch is `packages/uniterra/src/publish.js:107–120`; the code\'s own sentence says the packaged application could not be recorded.',
+    why: 'it needs `<home>/uniterra/` to be unwritable after a successful packaging run; no sample field expresses that. The branch is `packages/uniterra/src/publish.js:127–140`; the code\'s own sentence says the packaged application could not be recorded.',
   },
   {
     id: 'U16',
@@ -1064,13 +1064,13 @@ export const untestedBranches = Object.freeze([
     id: 'U20',
     branch: '兩個防禦性的 `ctx.get` 分支：`runtime === undefined` 與 `icon === undefined` 的拒絕句',
     surface: 'data',
-    why: 'the CLI row now declares both services as required (`packages/uniterra/src/index.js:30`). A profile whose runtime or app-icon bundle did not load leaves the row unmounted, so the two guards in `desktop.js:258` and `publish.js:71` are not reachable from a real boot; G1 and G2 observe the row-never-applies behaviour instead. They stay as defensive code, not as cells.',
+    why: 'the CLI row now declares both services as required (`packages/uniterra/src/index.js:30`). A profile whose runtime or app-icon bundle did not load leaves the row unmounted, so the two guards in `desktop.js:258` and `publish.js:91` are not reachable from a real boot; G1 and G2 observe the row-never-applies behaviour instead. They stay as defensive code, not as cells.',
   },
   {
     id: 'U21',
     branch: '圖示服務的 `assets()` 拋出：動詞把拋出的訊息印成 `app-icon-unavailable`',
     surface: 'data',
-    why: 'the sampleable artwork refusal is the service answering unreadable paths (D6, `publish.js:81–86`); a service whose `assets()` throws is a different input and no sample names it. The catch arm is `publish.js:76–79`.',
+    why: 'the sampleable artwork refusal is the service answering unreadable paths (D6, `publish.js:101–106`); a service whose `assets()` throws is a different input and no sample names it. The catch arm is `publish.js:96–99`.',
   },
   {
     id: 'U22',

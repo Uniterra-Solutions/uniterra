@@ -24,7 +24,7 @@ of the vendored tree is touched.
 | the bundle row (named exports `name`, `apply`) | the profile loads the bundle row, manifest order 27 between the runtime and the plugin manager; `profileContext` decides whether the row is mounted | `packages/uniterra-app-icon/cordis.patch.yml:10` |
 | `uniterraAppIcon` service | `ctx.get('uniterraAppIcon').assets()`, provided at mount and read by the publication | `packages/uniterra-app-icon/src/index.js:22` |
 | exported `packagingAssets()` | the publication asks for the artwork immediately before it packages; resolves `{ macIcon, smallIcon }` as absolute paths | `packages/uniterra-app-icon/src/assets.js:22` |
-| the consumer's two calls | `publishApplication` refuses without a service and merges the answered paths into the packaging environment | `packages/uniterra/src/publish.js:71` |
+| the consumer's two calls | `publishApplication` refuses without a service and merges the answered paths into the packaging environment | `packages/uniterra/src/publish.js:91` |
 | the render script | `node packages/uniterra-app-icon/scripts/render-icon.mjs` — macOS `sips` and `iconutil` derive the two assets from the supplied artwork | `packages/uniterra-app-icon/scripts/render-icon.mjs:79` |
 
 ## Branches
@@ -37,12 +37,12 @@ in `notes`; the publication's own table is `packages/uniterra/AGENTS.md`.
 
 | id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `B01` | row not mounted | no service is provided and the publication refuses with `app-icon-unavailable`, so nothing is packaged from a profile that boots without the launcher's `profileContext` | `disabled: !!js "!ctx.get('profileContext')"` | `packages/uniterra-app-icon/cordis.patch.yml:10` | a `dsh` host that boots a profile without the launcher's `profileContext` | the same guard the other product bundles use; the consumer's side is `app-icon-unavailable: the profile supplies no app-icon bundle, so the application cannot be branded` (`packages/uniterra/src/publish.js:71`–`:72`) |
-| `B02` | service provided at mount | `uniterraAppIcon` answers with `{ assets: packagingAssets }` synchronously at mount; the bundle starts no build, no launcher, no child process and no write of its own | `ctx.provide('uniterraAppIcon', { assets: packagingAssets })` | `packages/uniterra-app-icon/src/index.js:22` | the desktop verb's publication runs later in the same start and reads the service | `apply` is `packages/uniterra-app-icon/src/index.js:21`; the module comment says the mount does nothing else (`:4`–`:9`), and the paths are read when the publication asks (`packages/uniterra/src/publish.js:76`) |
-| `B03` | the two artwork paths are answered | `assets()` resolves `{ macIcon, smallIcon }` as absolute paths ending in `assets/uniterra.icns` and `assets/icon.png`; the packaging run receives them as files, so the built application carries this bundle's mark without any copy step | `macIcon: join(HERE, '..', 'assets', 'uniterra.icns'),` | `packages/uniterra-app-icon/src/assets.js:24` | the first publication from a checkout: the `.icns` becomes the macOS bundle icon and the PNG becomes `resources/icon.png` | the second path is `:25`; `HERE` is the module's own directory (`:16`); the test asserts each file's four-byte signature, so a missing or placeholder asset fails (`packages/uniterra-app-icon/src/assets.test.mjs:11`–`:12`); the consumer merges the pair at `packages/uniterra/src/publish.js:86` and the packaging config reads `brand.macIcon`/`brand.smallIcon` (`vendor/dsh-harness/apps/desktop/scripts/electron-builder-config.mjs:170`, `:165`) |
-| `B04` | the profile supplies no usable app-icon service | `publishApplication` returns `{ ok: false, reason: 'app-icon-unavailable' }`; the verb prints one stderr line and installs nothing, so a launch with the wrong mark never happens | `if (icon === undefined \|\| typeof icon.assets !== 'function') {` | `packages/uniterra/src/publish.js:71` | a profile that dropped the app-icon row, or a host that supplies another service | the detail is `:72`; an `assets()` that throws takes the same reason at `:78`; the verb turns it into `app-icon-unavailable: <detail>. No application was installed.` (`packages/uniterra/src/desktop.js:279`–`:281`); this row is the consumer's, not this bundle's |
+| `B01` | row not mounted | no service is provided and the publication refuses with `app-icon-unavailable`, so nothing is packaged from a profile that boots without the launcher's `profileContext` | `disabled: !!js "!ctx.get('profileContext')"` | `packages/uniterra-app-icon/cordis.patch.yml:10` | a `dsh` host that boots a profile without the launcher's `profileContext` | the same guard the other product bundles use; the consumer's side is `app-icon-unavailable: the profile supplies no app-icon bundle, so the application cannot be branded` (`packages/uniterra/src/publish.js:91`–`:92`) |
+| `B02` | service provided at mount | `uniterraAppIcon` answers with `{ assets: packagingAssets }` synchronously at mount; the bundle starts no build, no launcher, no child process and no write of its own | `ctx.provide('uniterraAppIcon', { assets: packagingAssets })` | `packages/uniterra-app-icon/src/index.js:22` | the desktop verb's publication runs later in the same start and reads the service | `apply` is `packages/uniterra-app-icon/src/index.js:21`; the module comment says the mount does nothing else (`:4`–`:9`), and the paths are read when the publication asks (`packages/uniterra/src/publish.js:96`) |
+| `B03` | the two artwork paths are answered | `assets()` resolves `{ macIcon, smallIcon }` as absolute paths ending in `assets/uniterra.icns` and `assets/icon.png`; the packaging run receives them as files, so the built application carries this bundle's mark without any copy step | `macIcon: join(HERE, '..', 'assets', 'uniterra.icns'),` | `packages/uniterra-app-icon/src/assets.js:24` | the first publication from a checkout: the `.icns` becomes the macOS bundle icon and the PNG becomes `resources/icon.png` | the second path is `:25`; `HERE` is the module's own directory (`:16`); the test asserts each file's four-byte signature, so a missing or placeholder asset fails (`packages/uniterra-app-icon/src/assets.test.mjs:11`–`:12`); the consumer merges the pair at `packages/uniterra/src/publish.js:106` and the packaging config reads `brand.macIcon`/`brand.smallIcon` (`vendor/dsh-harness/apps/desktop/scripts/electron-builder-config.mjs:170`, `:165`) |
+| `B04` | the profile supplies no usable app-icon service | `publishApplication` returns `{ ok: false, reason: 'app-icon-unavailable' }`; the verb prints one stderr line and installs nothing, so a launch with the wrong mark never happens | `if (icon === undefined \|\| typeof icon.assets !== 'function') {` | `packages/uniterra/src/publish.js:91` | a profile that dropped the app-icon row, or a host that supplies another service | the detail is `:92`; an `assets()` that throws takes the same reason at `:98`; the verb turns it into `app-icon-unavailable: <detail>. No application was installed.` (`packages/uniterra/src/desktop.js:279`–`:281`); this row is the consumer's, not this bundle's |
 
-Excluded, because the caller cannot tell which way they went: `describe` (`packages/uniterra/src/publish.js:28`–`:31`), a thrown value rendered as one line for the detail cell only; the `join` calls that build the two paths (`packages/uniterra-app-icon/src/assets.js:24`–`:25`), which are `B03`'s answer itself; the thrown `assets()` arm (`packages/uniterra/src/publish.js:78`), folded into `B04` because the reason and the line are the same; and the artwork's hashes in `packages/uniterra-app-icon/assets/artwork.txt`, which are output data regenerated by the render script. The derivation (`scripts/render-icon.mjs`, the assets and `assets/artwork.txt`) has no caller-visible branch: every failure in it is one `render-icon: <tool> failed (…)` throw (`:61`–`:68`), not a run-time decision of the bundle.
+Excluded, because the caller cannot tell which way they went: `describe` (`packages/uniterra/src/publish.js:28`–`:31`), a thrown value rendered as one line for the detail cell only; the `join` calls that build the two paths (`packages/uniterra-app-icon/src/assets.js:24`–`:25`), which are `B03`'s answer itself; the thrown `assets()` arm (`packages/uniterra/src/publish.js:98`), folded into `B04` because the reason and the line are the same; and the artwork's hashes in `packages/uniterra-app-icon/assets/artwork.txt`, which are output data regenerated by the render script. The derivation (`scripts/render-icon.mjs`, the assets and `assets/artwork.txt`) has no caller-visible branch: every failure in it is one `render-icon: <tool> failed (…)` throw (`:61`–`:68`), not a run-time decision of the bundle.
 
 ## Selection paths
 
@@ -70,10 +70,10 @@ publication rather than shipping an unbranded application.
 ```mermaid
 flowchart TD
   E3(["publishApplication: the desktop verb publishes the application"])
-  P2{"the profile supplies an app-icon service?<br/>packages/uniterra/src/publish.js:71"}
+  P2{"the profile supplies an app-icon service?<br/>packages/uniterra/src/publish.js:91"}
   B04["B04 app-icon-unavailable: no publication"]
   B03["B03 the artwork paths merged into the packaging environment"]
-  DONE1(["the packaging run starts with the brand at packages/uniterra/src/publish.js:86"])
+  DONE1(["the packaging run starts with the brand at packages/uniterra/src/publish.js:106"])
   DONE2(["the verb prints the refusal at packages/uniterra/src/desktop.js:280"])
   E3 --> P2
   P2 -- "no" --> B04
@@ -94,7 +94,7 @@ flowchart TD
 - **The artwork is the product's own, and the packaging run consumes it as files.** `assets/uniterra.icns` and
   `assets/icon.png` are shipped through the package (`packages/uniterra-app-icon/package.json:14`–`:21`), the
   test asserts their file signatures rather than their names (`packages/uniterra-app-icon/src/assets.test.mjs:11`–`:12`),
-  and the consumer hands both to the packaging environment (`packages/uniterra/src/publish.js:86`). A path that
+  and the consumer hands both to the packaging environment (`packages/uniterra/src/publish.js:106`). A path that
   points at a copy, or a generated placeholder, would brand the application with the wrong mark.
 - **The artwork keeps its white background and its margins.** The source is the 1600×1600 JPEG; the render
   script crops the measured outer box to a square canvas so the artwork occupies three quarters of it, with
@@ -108,7 +108,7 @@ flowchart TD
   reads from the environment. Re-introducing a staging step would make the icon depend on when a checkout was
   launched rather than on what was built.
 - **An absent service is named, never defaulted.** `publishApplication` returns the `app-icon-unavailable`
-  reason instead of falling back to upstream artwork (`packages/uniterra/src/publish.js:71`–`:78`), and the verb
+  reason instead of falling back to upstream artwork (`packages/uniterra/src/publish.js:91`–`:98`), and the verb
   prints it and stops without installing (`packages/uniterra/src/desktop.js:278`–`:281`). A fallback would
   publish an application that looks like a different product.
 - **The service is the only owner of the artwork's paths.** No module outside `packages/uniterra-app-icon/`

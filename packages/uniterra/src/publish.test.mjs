@@ -10,7 +10,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PRODUCT_IDENTIFIER, PRODUCT_NAME } from './brand.js'
 import { hasUpdateFeed } from './bundle.js'
-import { judgePackagedBundle } from './publish.js'
+import { buildProvenance, judgePackagedBundle } from './publish.js'
+
+/** The release commit a delivered tree's record carries. */
+const COMMIT = '24aa3979e3d1e80dba503ef508ddb7aad1cef274'
 
 /** The facts a bundle this product packaged declares. */
 const FACTS = {
@@ -114,4 +117,16 @@ test('a bundle carrying an app-side update feed is refused', () => {
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test('a delivered tree names the commit the packaging entry must record', () => {
+  assert.deepEqual(buildProvenance({ recordedCommit: COMMIT }), {
+    DSH_DESKTOP_BUILD_COMMIT: COMMIT,
+    DSH_DESKTOP_BUILD_DIRTY: '0',
+    DSH_CLIENT_COMMIT_HASH: COMMIT,
+  })
+})
+
+test('a checkout passes no recorded commit, so the packaging entry reads Git', () => {
+  assert.deepEqual(buildProvenance({}), {})
 })

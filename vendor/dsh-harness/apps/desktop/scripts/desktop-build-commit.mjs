@@ -16,14 +16,31 @@ export const DESKTOP_BUILD_COMMIT_ENV = 'DSH_DESKTOP_BUILD_COMMIT'
 export const DESKTOP_BUILD_DIRTY_ENV = 'DSH_DESKTOP_BUILD_DIRTY'
 
 /**
- * Read the checkout's current commit and whether it carries uncommitted changes.
+ * Read the commit being packaged and whether its tree carries uncommitted changes.
+ *
+ * The checkout is preferred: a contributor packaging local work must have the
+ * commit and the dirty flag Git reports, not a value recorded earlier. A source
+ * archive has no Git, and a packaging run over one is given the commit the
+ * delivery recorded (`DSH_DESKTOP_BUILD_COMMIT`); only a failed commit read falls
+ * back to it, so a readable checkout is never overridden and a tree that is
+ * neither is refused by the Git error.
  * @param {string} repositoryRoot - Directory to inspect.
+ * @param {NodeJS.ProcessEnv} [environment] - Environment carrying the recorded commit.
  * @returns {{ commit: string, dirty: boolean }} The commit being packaged and whether its tree was modified.
  */
-export function readDesktopBuildCommit(repositoryRoot) {
-  const git = (args) => execFileSync('git', args, { cwd: repositoryRoot, encoding: 'utf8' }).trim()
+export function readDesktopBuildCommit(repositoryRoot, environment = process.env) {
+  // A delivered tree is expected to answer through the recorded commit, so a refused Git read is quiet.
+  const git = (args) => execFileSync('git', args, { cwd: repositoryRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  let commit
+  try {
+    commit = git(['rev-parse', 'HEAD'])
+  } catch (error) {
+    const recorded = resolveDesktopBuildCommit(environment)
+    if (recorded !== undefined) return recorded
+    throw error
+  }
   return {
-    commit: git(['rev-parse', 'HEAD']),
+    commit,
     dirty: git(['status', '--porcelain', '--untracked-files=normal']) !== '',
   }
 }

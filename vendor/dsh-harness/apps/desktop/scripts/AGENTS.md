@@ -197,6 +197,15 @@ flowchart TD
   `:20`) and the retained-signature check (`vendor/dsh-harness/apps/desktop/scripts/verify-retained-desktop.ts:43`).
   Hard-coding `DeepSeek Harness.app` in any of them makes a branded run look for a bundle it never
   built.
+- The commit a run records is the one Git names, or the one the run was given when Git cannot
+  answer: `readDesktopBuildCommit(repositoryRoot, environment)` catches a failed
+  `git rev-parse HEAD` and returns `resolveDesktopBuildCommit(environment)` — validated 40-hex, with
+  `DSH_DESKTOP_BUILD_DIRTY` 0 or 1 — at
+  `vendor/dsh-harness/apps/desktop/scripts/desktop-build-commit.mjs:31`–`:39`. A delivered tag
+  archive has no `.git`, so a packaging run over one is stamped with the commit the delivery
+  recorded; a readable checkout wins, uncommitted state included. Dropping the fallback makes every
+  `uniterra desktop` from an `npx` delivery fail on `git rev-parse HEAD`, after the build, and the
+  client rebuild inside it fail the same way.
 - The brand defaults are upstream's, never the product's: `UPSTREAM_BRAND`
   (`vendor/dsh-harness/apps/desktop/scripts/desktop-brand.mjs:11`–`:16`) is the fallback for every
   unset variable. A default changed to `uniterra` would silently re-brand every maintainer's build.
@@ -258,4 +267,9 @@ no package of its own (`vendor/dsh-harness/apps/desktop/scripts/node-bin/node:1`
   packaged page names the product. Every `desktop-brand.mjs`/`electron-builder-config.mjs` citation in this
   file was re-mapped (+3 lines before the product-version field, +6 after it; +1 in the builder config) and
   re-opened; `B16`/`B17` now name the seventh variable and the presented version.
+- re-check: at the packaging-provenance change (2026-12-05, uncommitted at writing)
+  `desktop-build-commit.mjs` gained the recorded-commit fallback described in the invariants;
+  `package-target.ts` is pristine and its citations did not move. The module's own sites were read, not
+  inferred: `:31` is the reader's signature, `:33` the quiet Git helper, and `:35`–`:39` the try/catch
+  that returns the recorded commit. The row set is unchanged (17 rows).
 <!-- study:end -->

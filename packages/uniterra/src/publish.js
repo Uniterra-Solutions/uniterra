@@ -38,6 +38,26 @@ function endedAs(outcome) {
 }
 
 /**
+ * The commit a delivered tree was installed from, as the packaging run reads it.
+ *
+ * Packaging asks Git for the commit twice: the packaging entry stamps the build record it writes, and the
+ * client rebuild inside that run stamps the browser artifacts. A source archive has no Git for either to
+ * ask. The remote entry recorded the release commit when it built the tree; passing it here is what lets a
+ * tree delivered by `npx` be packaged at all. A checkout names no commit this way: its own Git is the
+ * authority, and a caller's uncommitted changes must still be recorded.
+ * @param repository - the checkout the packaging run reads.
+ * @returns the variables that carry the recorded commit, empty for a Git checkout.
+ */
+export function buildProvenance(repository) {
+  if (repository.recordedCommit === undefined) return {}
+  return {
+    DSH_DESKTOP_BUILD_COMMIT: repository.recordedCommit,
+    DSH_DESKTOP_BUILD_DIRTY: '0',
+    DSH_CLIENT_COMMIT_HASH: repository.recordedCommit,
+  }
+}
+
+/**
  * Whether this checkout's application has been published.
  * @param options.home - the product home.
  * @param options.repository - the checkout the record must name.
@@ -92,7 +112,7 @@ export function publishApplication({ home, repository, runtime, icon, now = new 
     ...launcher.args,
     '--filter', '@deepseek-ai/dsh-desktop',
     'exec', 'tsx', repository.packagingScript, repository.packagingTarget, '--dir', '--unsigned',
-  ], { cwd: repository.vendoredRoot, env: runtime.environment(packagingEnvironment(assets)) })
+  ], { cwd: repository.vendoredRoot, env: runtime.environment({ ...packagingEnvironment(assets), ...buildProvenance(repository) }) })
   if (outcome.error !== undefined) {
     return { ok: false, reason: 'package-failed', detail: `the packaging run could not start (${launcher.command}): ${describe(outcome.error)}` }
   }

@@ -10,7 +10,7 @@
  * the launcher runs from.
  */
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,6 +40,30 @@ const LAUNCH_ARTIFACTS = [
  */
 const PACKAGING_SCRIPT = join('scripts', 'package-target.ts')
 
+/** The completion record the remote entry leaves in a source tree it downloaded. */
+const SOURCE_RECORD = '.uniterra-source.json'
+
+/**
+ * The commit a delivered tree was installed from.
+ *
+ * A source archive carries no `.git`, so the packaging entry cannot read the commit it is packaging; the
+ * remote entry recorded it when it built the tree (`packages/uniterra/bootstrap/source.js`), and this is
+ * the one place the desktop path can find it. A checkout's own Git is the authority there: a record beside
+ * a `.git` describes an earlier archive, not the tree a contributor is packaging.
+ * @param root - the repository root.
+ * @returns the 40-character commit, or undefined for a checkout or a tree whose record names none.
+ */
+export function recordedCommitOf(root) {
+  if (existsSync(join(root, '.git'))) return undefined
+  try {
+    const record = JSON.parse(readFileSync(join(root, SOURCE_RECORD), 'utf8'))
+    const commit = record?.commit
+    return typeof commit === 'string' && /^[0-9a-f]{40}$/u.test(commit) ? commit : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The target this product packages: an Apple Silicon macOS application, unless the host is Intel. */
 function packagingTargetOf(arch) {
   return arch === 'x64' ? 'mac-x64' : 'mac-arm64'
@@ -64,6 +88,7 @@ function packagingOutputOf(target) {
  *   packagingScript: string,
  *   packagingTarget: string,
  *   packagingOutput: string,
+ *   recordedCommit?: string,
  * }} Repository
  */
 
@@ -83,6 +108,7 @@ function repositoryAt(root, arch) {
     packagingScript: PACKAGING_SCRIPT,
     packagingTarget,
     packagingOutput: join(root, packagingOutputOf(packagingTarget)),
+    recordedCommit: recordedCommitOf(root),
   }
 }
 
