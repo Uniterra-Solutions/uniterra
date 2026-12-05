@@ -87,6 +87,7 @@ it only decides what the reader should expect inside it.
 | E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 |
 | E13 | 2026-12-03 | the backend is a gateway the CLI owns | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 |
 | E14 | 2026-12-04 | the product is an installed application | D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071 |
+| E15 | 2026-12-05 | the product knows what it occupies, and reclaims it | D072 D073 D074 D075 D076 D077 D078 D079 D080 D081 D082 D083 D084 |
 
 ## Archive rounds
 
@@ -98,6 +99,7 @@ A batch is the unit one reader summarised, so a batch boundary never separates a
 | 2 | 2026-12-02 | `.plan/02-12-2026/isolated-dependency-environment` (13 files) and `.plan/02-12-2026/app-icon-plugin` (6 files) | one batch — the two plans are the same day and neither supersedes the other, so one reader covered both, environment first | D027–D047, E10–E12 |
 | 3 | 2026-12-03 | `.plan/03-12-2026/gateway-split` (2 files) | one plan, one batch | D048–D060, E13 |
 | 4 | 2026-12-05 | `.plan/04-12-2026/uniterra-desktop-app` (12 files) | one plan, one batch | D061–D071, E14 |
+| 5 | 2026-12-05 | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md`, kept outside this repository | one plan, one batch | D072–D084, E15 |
 
 Round 2's plans were untracked in the working tree; they were committed (`d1f60347`, `8981edd9`) before this
 archive ran, which is what makes their deletion recoverable. The changes they describe were not committed then,
@@ -110,6 +112,8 @@ Round 4's plan was committed ahead of the change it describes (`2580ae01`), and 
 in four batches (the CLI and its verbs, the vendored shell, the bench and flow model, the release), so both the
 plan and the delivered tree are recoverable. Its `VERIFY.md` is the first verification record a plan carried into
 the archive, and its evidence directory is kept with the plan at the same commit.
+Round 5 is the one round whose plan was never committed to this repository. The space-awareness PRD lives in the workspace that produced it (`~/.uniterra/bot/workspace/proposals/uniterra/`), beside the architecture review, the two verification reports and the review report that a five-role pipeline produced around it. It is a **coverage gap in the archive, not a resolution**: no commit can produce the document those decisions were quoted from, so each row's `commit` names the delivery commit where the behaviour can be read, and the era file carries the quotations. A deletion that nobody can trace back is indistinguishable from an accident — the same is true of a citation that resolves to nothing.
+
 
 ## What the plans left open, carried forward
 

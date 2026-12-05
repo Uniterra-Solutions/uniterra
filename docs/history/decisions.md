@@ -1,15 +1,19 @@
 # Decisions
 
-- **decisions**: 71
-- **eras**: 14
+- **decisions**: 84
+- **eras**: 15
 - **register**: `D001`–`D071`; `D001`–`D026` dated 2026-12-01, `D027`–`D047` dated 2026-12-02, `D048`–`D060`
-  dated 2026-12-03, `D061`–`D070` dated 2026-12-04 and `D071` dated 2026-12-05
-- **source plans**: five, one per batch —
+  dated 2026-12-03, `D061`–`D070` dated 2026-12-04 and `D071` dated 2026-12-05, and `D072`–`D084` dated
+  2026-12-05
+- **source plans**: six — five `.plan/` directories, one per archive round, and one plan that was never committed
+  to this repository —
   `.plan/01-12-2026/bundled-vs-user-installed-plugins` (deleted; resolves at `869b58ac`),
   `.plan/02-12-2026/isolated-dependency-environment` (deleted; `d1f60347`),
   `.plan/02-12-2026/app-icon-plugin` (deleted; `8981edd9`),
-  `.plan/03-12-2026/gateway-split` (deleted; resolves at `6a7975b4`), and
-  `.plan/04-12-2026/uniterra-desktop-app` (deleted; resolves at `2580ae01`)
+  `.plan/03-12-2026/gateway-split` (deleted; resolves at `6a7975b4`),
+  `.plan/04-12-2026/uniterra-desktop-app` (deleted; resolves at `2580ae01`), and
+  `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` — never committed to this repository; it lives in
+  the workspace that produced it and is not recoverable from git
 - **id convention**: `D001`–`D015` mirror the first plan's own labels in `PRD.md` §7 (`D1`–`D15`), so that plan's
   internal cross-references still read correctly here; `D016`–`D026` continue from its `AMENDMENTS.md`;
   `D027`–`D034` mirror the environment plan's `PRD.md` §7 (`D1`–`D8`), `D035`–`D036` come from its
@@ -17,11 +21,18 @@
   (`D1`–`D10`); `D048`–`D057` mirror the gateway plan's `PRD.md` §7 (`D1`–`D10`) and `D058`–`D060` are the
   three defaulted decisions of its §10 that §7 did not already state; `D061`–`D070` mirror the
   desktop-application plan's `PRD.md` §7 (`D1`–`D10`), and `D071` is the owner's repair criterion, stated
-  after the verification (`VERIFY.md:310-311`). Ids are never renumbered.
+  after the verification (`VERIFY.md:310-311`); `D072`–`D084` mirror the space-awareness PRD's own §7 labels
+  (`D1`–`D13`), which were numbered independently of this register and are remapped here in order. Ids are
+  never renumbered.
 
-`evidence` is `<file>:<line>` **inside** the plan directory named in the row's `source`. None of the five plans is
-on disk; each row's `commit` is the commit that still holds every line quoted here, so
+`evidence` is `<file>:<line>` **inside** the plan named in the row's `source`. None of the five `.plan/`
+directories is on disk; each row's `commit` is the commit that still holds every line quoted here, so
 `git show <commit>:<source>/<file>` resolves the evidence. One commit serves a whole plan.
+
+The sixth plan is the exception and it is a **coverage gap, not a resolution**: the space-awareness PRD was
+never committed, so `D072`–`D084` cite a `source` that no commit can produce. Their `commit` column names the
+delivery commit where the behaviour the decision describes can be read, not the document that states it. A
+reader who wants the reasoning has the era file's quotations and nothing upstream of them.
 
 ## Register
 
@@ -98,6 +109,19 @@ on disk; each row's `commit` is the commit that still holds every line quoted he
 | `D069` | `publish-triggers` | 2026-12-04 | accepted | the first `uniterra desktop` publishes and installs; `uniterra install --app` does the same without opening | an explicit command only | "the owner asked for the first start to leave an application behind" | `PRD.md:199` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
 | `D070` | `brand-scope` | 2026-12-04 | accepted | the packaged application, the About panel and the display name enter scope; the favicon and the web marks stay out (`N3`) | leaving them out again | "the owner's request is exactly those surfaces" | `PRD.md:200` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
 | `D071` | `repair-scope` | 2026-12-05 | accepted | a finding is repaired when it harms an installed user's environment or the installation experience; four did (`D-8`, `D-6`, `D-4`, `D-3`) and carry regression tests, the rest is recorded | repairing only the numbered requirements | "A finding that affects an installed user's environment or the installation experience is repaired; the rest is recorded." | `VERIFY.md:310-311` | `.plan/04-12-2026/uniterra-desktop-app` | `2580ae01` | E14 |
+| `D072` | `application-is-not-reclaimable` | 2026-12-05 | accepted | the application itself is always listed as in use and no space surface offers to delete it | listing it among the reclaimable items | "它是使用者每天的入口，刪它就是另一種卸載，而卸載有自己的流程與確認。" | `PRD.md:476` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D073` | `persistent-measurement-record` | 2026-12-05 | accepted | one persistent record is written at the moment of measurement; presenting surfaces read it and never walk the disk | walking the disk at read time | "由讀取端拼湊的總量無法保證 I1 的恆等式。" | `PRD.md:477` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D074` | `reclaimable-two-classes` | 2026-12-05 | accepted | rebuildable artefacts and the download cache are listed and confirmed separately, and the default reclaim takes only the former | one button that takes the whole 3.2 GB at once | "離線時它意味著數分鐘重建＋一 GB 重新下載（K1）。" | `PRD.md:478` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D075` | `reclaim-trigger` | 2026-12-05 | accepted | a tidy runs when an update has completed and the new version has started once; a person may run one on demand | the approved v0.2 clause M3, remove on the next successful start | "那會把最脆弱的時刻（開機）綁上最不可逆的操作（刪 6 GB）。" | `PRD.md:479` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D076` | `delete-mechanism` | 2026-12-05 | accepted | every removal renames the target to a recognisable trash name first, checks it against the record, and reuses the purging uninstall's path guard | deleting in place | "中途中斷會留下「看起來完整」的樹被誤認為安裝。" | `PRD.md:480` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D077` | `retention-rule` | 2026-12-05 | accepted | exactly two trees are kept — the running version and one rollback point — and a person may raise the number | ordering purely by version number | "使用者可以刻意回退，版本號不是時間。" | `PRD.md:481` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D078` | `suppression-state-location` | 2026-12-05 | accepted | the dismissal lives in a file the product owns, apart from the gateway's authenticated state, with the footprint recorded beside it | writing into the existing gateway state file | "欄位是嚴格白名單、每次後端起停都整份重寫、且含認證 token（K3）。" | `PRD.md:482` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D079` | `banner-threshold` | 2026-12-05 | accepted | the banner crosses on (footprint ≥ 8 GB and reclaimable ≥ 2 GB) or (disk free < 15% and reclaimable ≥ 2 GB) | an absolute threshold alone | "2 TB 機器的使用者被 9 GB 反覆打擾，而只剩 3 GB 的機器反而不提醒。" | `PRD.md:483` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `51122391` | E15 |
+| `D080` | `multiple-homes` | 2026-12-05 | accepted | the overview reports this home and states plainly that other homes are not counted | rendering N other installations exist | "沒有可靠方式算出 N；一個猜的數字比不顯示更糟。" | `PRD.md:484` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D081` | `purge-confirmation` | 2026-12-05 | accepted | a purging uninstall requires a typed confirmation word; a non-interactive run must carry an explicit flag | pressing Enter alone | "這是一次不可逆的十倍 GB 級刪除，與一般的「確定嗎」不同級。" | `PRD.md:485` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D082` | `service-count-source` | 2026-12-05 | accepted | each live backend leaves its own trace while alive | recording starts at the starting side | "那只答得出「起過幾次」，答不出「現在幾個在跑」，而後者正是這個問題的全部意義。" | `PRD.md:486` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D083` | `rollback-object` | 2026-12-05 | accepted | within the reclaim rules the rollback point is the old application; keeping it and switching back is deferred to N7 | keeping the old tree as the rollback point | "應用程式本體才是使用者真正需要回退的東西，留一棵 5.8 GB 的樹換來的回滚能力接近零（K5）。" | `PRD.md:487` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `2da658db` | E15 |
+| `D084` | `plain-language-scope` | 2026-12-05 | accepted | the foreign-application refusal keeps its original wording; the approved rewrite scope grew to five when gateway-running was granted | rewriting it with the rest | "它不在董事長批准的 PRD §5.1 正文裡，是在開 #62 時擴充進去的。" | `PRD.md:491` | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md` | `51122391` | E15 |
 
 No two accepted rows share a subject. `D012` and `D023` are the superseded rows; `D011`, `D047` and `D052` are
 accepted with one clause replaced (`D013`, `D070`, `D066`). `D035` and `D037` are accepted with a collapsed older claim (an unnumbered contract or
@@ -310,5 +334,6 @@ to the window. `D058`–`D060` are the plan's defaulted rulings, none of which `
 
 The full block for each decision — statement, rejected alternative, quoted reason, source and commit — is in its
 era file. `D012` is filed under E3, where its membership was decided; `D027`–`D036` under E10, `D037` under E11,
-`D038`–`D047` under E12, `D048`–`D060` under E13, and `D061`–`D071` under E14. `D023` is filed under E8, where the
-shell's word mapping was decided, and is marked superseded by `D056` from E13.
+`D038`–`D047` under E12, `D048`–`D060` under E13, `D061`–`D071` under E14, and `D072`–`D084` under E15.
+`D023` is filed under E8, where the shell's word mapping was decided, and is marked superseded by `D056`
+from E13.
