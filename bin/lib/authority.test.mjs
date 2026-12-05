@@ -160,3 +160,107 @@ describe('a surface with a record reads it', () => {
     );
   });
 });
+
+// --- the structural half: the presenting module cannot reach a walker ------
+
+/**
+ * The modules a file imports, transitively, resolved from its import statements.
+ *
+ * Static imports only: a dynamic `import()` inside a branch would still be a
+ * reachable walker, so it is rejected by name rather than ignored.
+ * @param {string} entry - the absolute path of the module to start from.
+ * @returns {Set<string>} every module it can reach, entry included.
+ */
+function reachableFrom(entry) {
+  const { readFileSync } = process.getBuiltinModule('node:fs');
+  const { dirname, resolve } = process.getBuiltinModule('node:path');
+  const seen = new Set();
+  const pending = [resolve(entry)];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (seen.has(current)) continue;
+    seen.add(current);
+    let source;
+    try {
+      source = readFileSync(current, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const match of source.matchAll(/^\s*import\s[^'"]*from\s+['"](\.[^'"]+)['"]/gmu)) {
+      pending.push(resolve(dirname(current), match[1]));
+    }
+    for (const match of source.matchAll(/^\s*import\s+['"](\.[^'"]+)['"]/gmu)) {
+      pending.push(resolve(dirname(current), match[1]));
+    }
+  }
+  return seen;
+}
+
+describe('the presenting module cannot reach anything that measures', () => {
+  const here = process.getBuiltinModule('node:path').dirname(
+    process.getBuiltinModule('node:url').fileURLToPath(import.meta.url),
+  );
+
+  it('does not import the measuring module, directly or transitively', () => {
+    // The behavioural witness above proves the presentation does not go stale
+    // when the disk changes. It cannot see a walk whose result is thrown away —
+    // that changes no output at all. This is the half that can: the module every
+    // surface goes through must not be able to reach a walker.
+    const reachable = reachableFrom(join(here, 'space.mjs'));
+    const names = [...reachable].map(path => path.split('/').at(-1));
+    assert.equal(
+      names.includes('footprint-write.mjs'),
+      false,
+      'space.mjs reaches the measuring module, so a presenting path could measure',
+    );
+    assert.equal(
+      names.includes('locations.mjs'),
+      false,
+      'space.mjs reaches the module that lists the disk',
+    );
+    assert.equal(
+      names.includes('walk.mjs'),
+      false,
+      'space.mjs reaches the module that walks a tree to add up its size',
+    );
+    assert.equal(
+      names.includes('reclaim-space-write.mjs'),
+      false,
+      'space.mjs reaches the module that deletes and re-measures',
+    );
+  });
+
+  it('does not use a measuring function even if it could import one', () => {
+    const source = process.getBuiltinModule('node:fs').readFileSync(join(here, 'space.mjs'), 'utf8');
+    // A dynamic import would be a reachable walker that the static walk cannot see.
+    assert.equal(/import\s*\(/u.test(source), false, 'space.mjs uses a dynamic import');
+    // And the functions themselves must not be called here.
+    // `measure` and `reclaimItems` may appear here as an injected parameter — a
+    // caller hands the writer in — so the rule is about reaching the modules,
+    // not about the words. The imports are checked by the walk above.
+    for (const forbidden of ['boundLocationsOf(', 'acquireFootprintLock(', 'writeFootprint(']) {
+      assert.equal(source.includes(forbidden), false, `space.mjs calls ${forbidden}`);
+    }
+    for (const forbidden of ["from './walk.mjs'", "from './footprint-write.mjs'", "from './reclaim-space-write.mjs'", "from './locations.mjs'"]) {
+      assert.equal(source.includes(forbidden), false, `space.mjs imports ${forbidden}`);
+    }
+  });
+
+  it('the walker itself is reachable only from the writer and the entry', () => {
+    // Not "nobody may measure" — a refresh has to. This asserts the walker is
+    // named in exactly the places that are allowed to.
+    const { readFileSync, readdirSync } = process.getBuiltinModule('node:fs');
+    const { join: joinPath, dirname: dirnameOf } = process.getBuiltinModule('node:path');
+    const lib = dirnameOf(joinPath(here, 'space.mjs'));
+    const inLib = readdirSync(lib)
+      .filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
+      .filter(name => readFileSync(joinPath(lib, name), 'utf8').includes("from './footprint-write.mjs'"));
+    assert.deepEqual(inLib, [], 'no module inside bin/lib may wire the writer in; the entry does it');
+    const entry = joinPath(dirnameOf(lib), 'uniterra');
+    assert.equal(
+      readFileSync(entry, 'utf8').includes("from './lib/footprint-write.mjs'"),
+      true,
+      'the entry is where the writer is wired in',
+    );
+  });
+});

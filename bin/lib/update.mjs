@@ -25,7 +25,7 @@
  */
 
 import { CliError } from './errors.mjs'
-import { measure } from './footprint.mjs'
+import { measure } from './walk.mjs'
 import { sizeText } from './footprint.mjs'
 
 /** What one update costs on disk, as the sentence the user reads. */

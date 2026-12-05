@@ -37,6 +37,8 @@ import {
 } from './lib/register.mjs';
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
+import { measureFootprint } from './lib/footprint-write.mjs';
+import { reclaimItems } from './lib/reclaim-space-write.mjs';
 import { planRetention, runRetention } from './lib/reclaim.mjs';
 import { clearPendingTidy, notePendingTidy, tidyOwedBy } from './lib/pending-tidy.mjs';
 import { refusalLines } from './lib/refusals.mjs';
@@ -647,6 +649,10 @@ async function commandSpaceReport(args) {
       home,
       env: process.env,
       signal: controller.signal,
+      // The entry hands the writer in: `space.mjs` must not reach the measuring
+      // modules even transitively, so a refresh is wired here and nowhere else.
+      measure: measureFootprint,
+      reclaimItems,
       stdout: text => process.stdout.write(text),
       stderr: text => process.stderr.write(text),
     });

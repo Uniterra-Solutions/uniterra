@@ -18,9 +18,10 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  FOOTPRINT_SCHEMA_VERSION, acquireFootprintLock, ageText, freshnessOf, footprintPathOf, measure,
+  FOOTPRINT_SCHEMA_VERSION, acquireFootprintLock, ageText, freshnessOf, footprintPathOf,
   readFootprint, sizeText, writeFootprint,
 } from './footprint.mjs';
+import { measure } from './walk.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-footprint-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));

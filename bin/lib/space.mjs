@@ -18,15 +18,12 @@
 import { homedir } from 'node:os';
 
 import { CliError } from './errors.mjs';
-import {
-  acquireFootprintLock, ageText, freshnessOf, measure, readFootprint, sizeText, writeFootprint,
-} from './footprint.mjs';
+import { ageText, freshnessOf, readFootprint, sizeText } from './footprint.mjs';
 import {
   footprintBytesOf, groupsOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
 } from './overview.mjs';
-import { boundLocationsOf } from './locations.mjs';
 import {
-  RECLAIM_WORD, reclaimItems, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
+  RECLAIM_WORD, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
 } from './reclaim-space.mjs';
 import { readUpdates, timelineLineOf } from './launches.mjs';
 import {
@@ -58,72 +55,6 @@ export function volumeSpaceOf(path) {
   const total = Number(space.blocks) * Number(space.bsize);
   if (!Number.isFinite(free) || !Number.isFinite(total) || total <= 0) return undefined;
   return { free, total };
-}
-
-/**
- * Measure every location the product owns on this machine and write the record.
- *
- * This is the writer half of REQ-A-C-1: the one place a walk happens outside an
- * install, a package or a removal. It takes the single writer's lock, so a
- * second measurement while one runs is refused rather than interleaved (I9).
- * @param {object} options - the measurement's facts.
- * @param {string} options.home - the product home.
- * @param {Record<string, string>} [options.env] - the environment that resolves paths.
- * @param {Date} [options.now] - the clock reading recorded as the measurement time.
- * @param {(line: string) => void} [options.report] - where progress goes.
- * @returns {{record: object, written: boolean, reason?: string}} the measurement.
- */
-export function measureFootprint({
-  home, env = process.env, now = new Date(), report = () => {}, applicationPath, signal,
-}) {
-  const locations = boundLocationsOf({ home, env, userHome: homedir(), applicationPath });
-  report(`measuring ${String(locations.length)} locations (this takes a few seconds and changes nothing)`);
-  const entries = [];
-  for (const location of locations) {
-    // A measurement is allowed to take tens of seconds, so it is allowed to be
-    // stopped (PRD §3.1). An interrupted one writes nothing: the record keeps
-    // the last complete value it had, never half of a new one.
-    if (signal?.aborted === true) {
-      return { record: readFootprint(home).record, written: false, reason: 'the measurement was stopped, so the last complete measurement is still in use', interrupted: true };
-    }
-    const measured = measure(location.path, location.excludes === undefined ? {} : { excludes: location.excludes });
-    if (measured.entries === 0 && measured.bytes === 0) continue;
-    entries.push({
-      id: location.id,
-      label: location.label,
-      path: location.path,
-      kind: location.kind,
-      ...(location.detail === undefined ? {} : { detail: location.detail }),
-      // The record keeps what this entry does not count, so a later measurement
-      // of the same record does not count those bytes a second time (I1).
-      ...(location.excludes === undefined ? {} : { excludes: location.excludes }),
-      bytes: measured.bytes,
-      entries: measured.entries,
-      measuredAt: measured.measuredAt,
-    });
-  }
-  const record = { measuredAt: now.toISOString(), entries };
-  let release;
-  try {
-    release = acquireFootprintLock(home);
-  } catch (error) {
-    if (error?.code === 'busy') {
-      return { record: readFootprint(home).record, written: false, reason: error.message };
-    }
-    throw error;
-  }
-  try {
-    // A record this version does not understand is never overwritten (I8). The
-    // measurement is still computed, and the caller says where it went.
-    const existing = readFootprint(home);
-    if (existing.kind === 'unknown-version') {
-      return { record, written: false, reason: existing.detail };
-    }
-    writeFootprint(home, record);
-    return { record, written: true };
-  } finally {
-    release();
-  }
 }
 
 /**
@@ -250,9 +181,11 @@ function exitFor(reading) {
  * @param {(text: string) => void} options.stdout - where the answer goes.
  * @param {(text: string) => void} options.stderr - where a refusal goes.
  * @param {Record<string, string>} [options.env] - the environment.
+ * @param {(options: object) => object} [options.measure] - the writer's measurement, needed only for `--refresh`; this module never measures by itself.
+ * @param {(options: object) => object} [options.reclaimItems] - the writer's removal, needed only for `--reclaim`.
  * @returns {{status: number}} the command's exit status.
  */
-export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath, signal }) {
+export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath, signal, measure, reclaimItems }) {
   const json = args.includes('--json');
   const refresh = args.includes('--refresh');
   // Two small verbs for the surface that has to decide, on launch, whether to
@@ -278,17 +211,20 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     });
   }
   if (refresh) {
-    const outcome = measureFootprint({
-      home,
-      env,
-      applicationPath,
-      ...(signal === undefined ? {} : { signal }),
-      report: line => { if (!json) stderr(`${line}\n`); },
-    });
-    if (!outcome.written && outcome.reason !== undefined) {
-      // A record from another schema, or another writer: say why, and still
-      // report what happened rather than claiming a fresh measurement.
-      stderr(`uniterra: ${outcome.reason}\n`);
+    // Measuring is the writer's job and this module does not import it: a caller
+    // that wants a fresh measurement hands one in. That is what keeps every
+    // presenting path structurally unable to walk the disk (REQ-A-C-1).
+    if (typeof measure === 'function') {
+      const outcome = measure({
+        home,
+        env,
+        applicationPath,
+        ...(signal === undefined ? {} : { signal }),
+        report: line => { if (!json) stderr(`${line}\n`); },
+      });
+      if (!outcome.written && outcome.reason !== undefined) {
+        stderr(`uniterra: ${outcome.reason}\n`);
+      }
     }
   }
   const model = spaceModelOf({ home, env, applicationPath });
@@ -320,7 +256,10 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
       for (const line of reclaimRefusalLinesOf(verdict.reason, listing)) stderr(`${line}\n`);
       return { status: 1 };
     }
-    const outcome = reclaimItems({ home, items: plan.items });
+    // Removing is the writer's job and this module does not import it (REQ-A-C-1).
+    const outcome = typeof reclaimItems === 'function'
+      ? reclaimItems({ home, items: plan.items })
+      : { removed: [], kept: plan.items, bytes: 0, busy: false, unavailable: true };
     if (outcome.busy === true) {
       stderr('uniterra: another uniterra command is changing the disk use right now, so nothing was removed.\n');
       return { status: 1 };

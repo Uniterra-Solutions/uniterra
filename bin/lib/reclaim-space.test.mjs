@@ -14,9 +14,12 @@ import { after, describe, it } from 'node:test';
 
 import { footprintPathOf, readFootprint, writeFootprint } from './footprint.mjs';
 import { commandSpace } from './space.mjs';
+import { measureFootprint } from './footprint-write.mjs';
+import { reclaimItems as reclaimItemsWrite } from './reclaim-space-write.mjs';
 import {
-  RECLAIM_WORD, reclaimItems, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
+  RECLAIM_WORD, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
 } from './reclaim-space.mjs';
+import { reclaimItems } from './reclaim-space-write.mjs';
 
 const MB = 1024 ** 2;
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-reclaim-space-'));
@@ -203,7 +206,7 @@ describe('the command a person actually runs', () => {
     const paths = measuredMachine(m);
     const out = [];
     const err = [];
-    const outcome = commandSpace({
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
       args: ['--reclaim'], home: m.home, env: m.env, applicationPath: m.applicationPath,
       stdout: text => out.push(text), stderr: text => err.push(text),
     });
@@ -216,7 +219,7 @@ describe('the command a person actually runs', () => {
     const m = machine();
     const paths = measuredMachine(m);
     const out = [];
-    const outcome = commandSpace({
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
       args: ['--reclaim', 'all', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
       stdout: text => out.push(text), stderr: () => {},
     });
@@ -230,7 +233,7 @@ describe('the command a person actually runs', () => {
     const m = machine();
     measuredMachine(m);
     const out = [];
-    commandSpace({
+    commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
       args: ['--reclaim', 'all', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
       stdout: text => out.push(text), stderr: () => {},
     });
@@ -240,7 +243,7 @@ describe('the command a person actually runs', () => {
   it('refuses an unknown target', () => {
     const m = machine();
     assert.throws(
-      () => commandSpace({
+      () => commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
         args: ['--reclaim', 'everything'], home: m.home, env: m.env, stdout: () => {}, stderr: () => {},
       }),
       /rebuildable or download/u,
@@ -250,7 +253,7 @@ describe('the command a person actually runs', () => {
   it('says why it refuses when the machine was never measured', () => {
     const m = machine();
     const err = [];
-    const outcome = commandSpace({
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
       args: ['--reclaim', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
       stdout: () => {}, stderr: text => err.push(text),
     });

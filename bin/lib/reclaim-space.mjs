@@ -20,9 +20,7 @@
  * cannot happen by construction.
  */
 
-import { rmSync } from 'node:fs';
-
-import { acquireFootprintLock, measure, readFootprint, writeFootprint } from './footprint.mjs';
+import { readFootprint } from './footprint.mjs';
 import { offersOf } from './overview.mjs';
 
 /** The words that confirm a reclaim, matching the word the user is shown. */
@@ -124,64 +122,4 @@ export function reclaimRefusalLinesOf(reason, listing) {
     ? ['Cancelled. Nothing was deleted.']
     : ['This would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted.'];
   return [...head, ...listing];
-}
-
-/**
- * Remove what the plan holds, one item at a time, proving each from the record.
- *
- * The record is rewritten after the removal with the removed entries gone and a
- * fresh measurement of what is left, because a removal is a write (REQ-A-C-1):
- * a record that still counted deleted bytes would report a number the disk no
- * longer has.
- * @param {object} options - the reclaim.
- * @param {string} options.home - the product home.
- * @param {object[]} options.items - the plan's items, already shown and confirmed.
- * @param {Date} [options.now] - the clock.
- * @returns {{removed: object[], kept: object[], bytes: number, busy?: boolean}} what happened.
- */
-export function reclaimItems({ home, items, now = new Date() }) {
-  let release;
-  try {
-    release = acquireFootprintLock(home);
-  } catch (error) {
-    if (error?.code === 'busy') return { removed: [], kept: [], bytes: 0, busy: true };
-    throw error;
-  }
-  try {
-    const reading = readFootprint(home);
-    if (reading.kind !== 'ok') {
-      return { removed: [], kept: items, bytes: 0, refused: true, reason: 'the record stopped being usable before anything was removed' };
-    }
-    const removed = [];
-    const kept = [];
-    const gone = new Set();
-    for (const item of items) {
-      // Prove it is still what the listing said, from the record (I7).
-      const known = reading.record.entries.find(entry => entry.id === item.id);
-      if (known === undefined || (known.kind !== 'rebuildable' && known.kind !== 'download-cache' && known.kind !== 'archive')) {
-        kept.push({ ...item, reason: 'the record no longer lists this as removable' });
-        continue;
-      }
-      try {
-        rmSync(item.path, { recursive: true, force: true });
-        removed.push({ ...item, bytes: known.bytes });
-        gone.add(item.id);
-      } catch (error) {
-        kept.push({ ...item, reason: error?.message ?? String(error) });
-      }
-    }
-    const survivors = reading.record.entries.filter(entry => !gone.has(entry.id));
-    const remeasured = survivors.map(entry => {
-      const measured = measure(entry.path, entry.excludes === undefined ? {} : { excludes: entry.excludes });
-      return { ...entry, bytes: measured.bytes, entries: measured.entries };
-    });
-    writeFootprint(home, { measuredAt: now.toISOString(), entries: remeasured });
-    return {
-      removed,
-      kept,
-      bytes: removed.reduce((sum, item) => sum + item.bytes, 0),
-    };
-  } finally {
-    release();
-  }
 }

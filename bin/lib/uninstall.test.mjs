@@ -142,7 +142,7 @@ describe('where a purge looks', () => {
 
 describe('measuring what is left', () => {
   it('measures a real directory rather than trusting a record', async () => {
-    const { measure } = await import('./footprint.mjs');
+    const { measure } = await import('./walk.mjs');
     const dir = join(scratch, 'left-behind');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'a.bin'), 'x'.repeat(2048));

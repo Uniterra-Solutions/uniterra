@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { measure } from './footprint.mjs';
+import { measure } from './walk.mjs';
 import { appendLaunch, readUpdates, timelineLineOf } from './launches.mjs';
 import { notePendingTidy, readPendingTidy, tidyOwedBy } from './pending-tidy.mjs';
 import { runRetention } from './reclaim.mjs';

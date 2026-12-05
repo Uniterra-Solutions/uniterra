@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  bannerOf, bannerVerdictOf, dismissBanner, FREE_FRACTION_THRESHOLD, readSpaceState, recordShown, spaceStatePathOf,
-  thresholdOf, writeSpaceState,
+  bannerOf, bannerVerdictOf, dismissBanner, FREE_FRACTION_THRESHOLD, readSpaceState, recordShown, SHOWN_LIMIT,
+  spaceStatePathOf, thresholdOf, writeSpaceState,
 } from './banner.mjs';
 
 const GB = 1024 ** 3;
@@ -237,5 +237,39 @@ describe('the growth boundary', () => {
       now,
     });
     assert.equal(verdict.show, false);
+  });
+});
+
+describe('the showing limit is a decision, not an accident', () => {
+  it('is one, which is what "once" means', () => {
+    // REQ-F-F6-1 says the banner appears once. This test pins the constant
+    // itself, so raising it is a decision someone makes and a test they have to
+    // change, rather than a number that drifts.
+    assert.equal(SHOWN_LIMIT, 1);
+  });
+
+  it('stops at exactly SHOWN_LIMIT showings, whatever that number is', () => {
+    // The behavioural half, written against the constant rather than against 1:
+    // a person who never answers is shown it SHOWN_LIMIT times and never again.
+    const loud = { totalBytes: 9 * GB, reclaimableBytes: 3 * GB, volume: undefined };
+    const now = new Date('2026-12-05T12:00:00.000Z');
+    for (let shown = 0; shown < SHOWN_LIMIT; shown += 1) {
+      assert.equal(
+        bannerVerdictOf({ ...loud, state: { shownCount: shown }, now }).show,
+        true,
+        `showing ${String(shown + 1)} of ${String(SHOWN_LIMIT)} should still speak`,
+      );
+    }
+    assert.equal(
+      bannerVerdictOf({ ...loud, state: { shownCount: SHOWN_LIMIT }, now }).show,
+      false,
+      `showing ${String(SHOWN_LIMIT + 1)} should be silent`,
+    );
+  });
+
+  it('the requirement allows at most five opens, and the limit is inside it', () => {
+    // The requirement's own bound: once, and not again within five opens.
+    assert.ok(SHOWN_LIMIT >= 1, 'it must be shown at least once');
+    assert.ok(SHOWN_LIMIT <= 5, 'showing it more than five times would breach the requirement');
   });
 });

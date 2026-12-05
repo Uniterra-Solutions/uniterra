@@ -199,6 +199,27 @@ The check prints each read separately:
   state, never committed source, and the ledger records no exception for them, so
   their presence is a difference and the failure names the file inside. Run the
   check on a checkout that has not been installed or built.
+
+**This check's premise is an unbuilt tree.** `apps/desktop/.desktop-build/` and
+the `lib/` outputs are gitignored build state too. The recorded rsync invocation
+does not exclude `.desktop-build/`, so on a tree that has ever been packaged the
+dry run cannot traverse it, `rsync` prints a `not empty, cannot delete` warning
+per directory it cannot remove, and this check then refuses the lines it cannot
+judge — `audit-output-unrecognized`, exit 2, on a tree whose source is untouched.
+That is the check working as designed, not a difference: a built working copy is
+not a source tree.
+
+To run it reproducibly, take a clean worktree and run it there:
+
+```sh
+git worktree add /tmp/audit-clean <commit>
+cd /tmp/audit-clean
+node scripts/check-vendor-audit.mjs     # exit 0 on a clean tree
+git worktree remove /tmp/audit-clean --force
+```
+
+Verified at `51122391`: exit **0** on a fresh worktree of that commit, with all
+six reads passing; exit 2 on the same commit's built working copy.
 - read 1 is the recorded rsync dry run: byte-level regular-file contents.
 - read 1b is byte-level `package.json`: the one-line recorded substitution and
   nothing else. A reformat or a duplicate key fails here even though it parses to

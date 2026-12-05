@@ -20,7 +20,10 @@ import { readFootprint } from './footprint.mjs';
 import {
   footprintBytesOf, footnoteOf, groupsOf, offersOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
 } from './overview.mjs';
-import { commandSpace, measureFootprint, spaceModelOf } from './space.mjs';
+import { commandSpace, spaceModelOf } from './space.mjs';
+import { measureFootprint } from './footprint-write.mjs';
+import { reclaimItems } from './reclaim-space-write.mjs';
+import { measure } from './walk.mjs';
 import { boundLocationsOf, coveredPathsOf, TRASH_PREFIX, treesOf } from './locations.mjs';
 import { footprintPathOf, writeFootprint } from './footprint.mjs';
 
@@ -263,7 +266,7 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const before = fingerprint(m.home);
     const lines = [];
-    const outcome = commandSpace({
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems,
       args: [], home: m.home, env: m.env, applicationPath: m.applicationPath,
       stdout: text => lines.push(text), stderr: () => {},
     });
@@ -276,7 +279,7 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
     const m = machine();
     const before = fingerprint(m.home);
     const lines = [];
-    commandSpace({ args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    commandSpace({ measure: measureFootprint, reclaimItems, args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
     assert.equal(fingerprint(m.home), before);
     assert.match(lines.join(''), /has not measured/u);
   });
@@ -284,7 +287,7 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
   it('refuses an option it does not have', () => {
     const m = machine();
     assert.throws(
-      () => commandSpace({ args: ['--nonsense'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: () => {}, stderr: () => {} }),
+      () => commandSpace({ measure: measureFootprint, reclaimItems, args: ['--nonsense'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: () => {}, stderr: () => {} }),
       /does not take/u,
     );
   });
@@ -297,7 +300,7 @@ describe('the machine-readable form', () => {
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const lines = [];
-    commandSpace({ args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    commandSpace({ measure: measureFootprint, reclaimItems, args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
     const parsed = JSON.parse(lines.join(''));
     assert.equal(parsed.state, 'ok');
     assert.equal(parsed.totalBytes, model.totalBytes);
@@ -309,7 +312,7 @@ describe('the machine-readable form', () => {
   it('says null rather than zero when nothing was measured', () => {
     const m = machine();
     const lines = [];
-    const outcome = commandSpace({
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems,
       args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {},
     });
     const parsed = JSON.parse(lines.join(''));
@@ -360,7 +363,7 @@ describe('a record from another release', () => {
     const body = '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}';
     writeFileSync(footprintPathOf(m.home), body);
     const lines = [];
-    const outcome = commandSpace({ args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    const outcome = commandSpace({ measure: measureFootprint, reclaimItems, args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
     assert.equal(outcome.status, 1);
     assert.match(lines.join(''), /cannot read its own disk-use record/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);

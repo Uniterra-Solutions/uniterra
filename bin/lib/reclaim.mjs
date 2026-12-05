@@ -25,7 +25,8 @@
 import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { acquireFootprintLock, measure, readFootprint, writeFootprint } from './footprint.mjs';
+import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
+import { measure } from './walk.mjs';
 import { protectedOf } from './launches.mjs';
 import { readSpaceState } from './banner.mjs';
 import { TRASH_PREFIX, treesOf } from './locations.mjs';
