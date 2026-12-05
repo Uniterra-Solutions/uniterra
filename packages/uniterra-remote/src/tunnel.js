@@ -116,10 +116,14 @@ export function classifyClientError(error) {
   if (code === 'ENOTFOUND') return { reason: 'host-unreachable', ambiguous: false }
   if (error?.level === 'client-authentication') {
     // The far machine answers "all methods failed" for a wrong user AND for a
-    // rejected key, deliberately, so it cannot be used to list user names.
-    // Reporting key-rejected as the primary reason fits the common case — a key
-    // that is not authorised on the far machine — and the sentence says both.
-    return { reason: 'key-rejected', ambiguous: true }
+    // rejected key, deliberately, so the answer cannot be used to find out
+    // which user names exist. Measured on a real sshd: `code` is `undefined`,
+    // and `methodsLeft` / `partialSuccess` are both `null` in either case.
+    //
+    // So the reason says exactly that. Reporting `key-rejected` here would
+    // name one of the two causes when the product cannot tell them apart, and
+    // a person sent to fix the wrong one has been sent to waste their time.
+    return { reason: 'auth-rejected', ambiguous: true }
   }
   if (error?.level === 'client-timeout') return { reason: 'host-unreachable', ambiguous: false }
   return { reason: 'host-unreachable', ambiguous: false }

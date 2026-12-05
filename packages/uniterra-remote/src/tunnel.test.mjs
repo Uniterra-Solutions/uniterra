@@ -41,15 +41,22 @@ test('a socket-level failure is classified exactly, with no guessing', () => {
   }
 })
 
-test('an authentication failure is reported as a guess, because SSH gives no more', () => {
+test('an authentication failure names neither cause, because SSH gives no way to', () => {
   // Measured on a real OpenSSH sshd: a wrong user and a rejected key return the
-  // same message, the same level and no code. Claiming to know which would be
-  // reporting a fact the protocol did not supply.
+  // same message, the same level and no code, and `methodsLeft` /
+  // `partialSuccess` are null in both. The protocol refuses to say which.
+  //
+  // So the reason must not name one of them. `key-rejected` would pick the
+  // commoner cause and be wrong for every wrong user name, which sends the
+  // person to fix a key that was never the problem.
   const wrongUser = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
   const rejectedKey = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
   assert.deepEqual(classifyClientError(wrongUser), classifyClientError(rejectedKey))
-  assert.equal(classifyClientError(wrongUser).reason, 'key-rejected')
+  assert.equal(classifyClientError(wrongUser).reason, 'auth-rejected')
   assert.equal(classifyClientError(wrongUser).ambiguous, true)
+  // And it must not fall through to the reason that does name a cause.
+  assert.notEqual(classifyClientError(wrongUser).reason, 'key-rejected')
+  assert.notEqual(classifyClientError(wrongUser).reason, 'user-rejected')
 })
 
 test('the retry delays are 1, 2, 4, 8 and 16 seconds and then stop', () => {

@@ -58,7 +58,22 @@ export const REMOTE_FAILURES = {
     hint: () => '更正使用者',
     nextStep: '更正使用者',
   },
+  'auth-rejected': {
+    // What the far machine actually tells us: the same answer for a wrong user
+    // name and for a key it will not accept. OpenSSH does this on purpose, so
+    // that an answer cannot be used to find out which user names exist. Saying
+    // which one it is would be a guess, and a guess sends the person to fix
+    // something that may not be wrong.
+    reason: 'auth-rejected',
+    sentence: facts => `${fact(facts.host, '那台機器')} 沒有接受這次連線。這台機器分不出是使用者名稱不對，還是這把 key 不被接受——你登入後檢查這兩件事就好。`,
+    hint: () => '檢查使用者名稱與授權的 key',
+    nextStep: '檢查使用者名稱與授權的 key',
+  },
   'key-rejected': {
+    // Kept for the one case the product does know: a key the far machine named
+    // as unacceptable through a path that does distinguish it (a password
+    // prompt that says the key was refused). Where the answer is ambiguous,
+    // `auth-rejected` is the reason instead.
     reason: 'key-rejected',
     sentence: facts => `${fact(facts.host, '那台機器')} 拒絕了這把 key（${fact(facts.fingerprint, '指紋未知')}）。那台機器可能沒把這把 key 加進授權清單。`,
     hint: () => '把 key 加進那台機器',

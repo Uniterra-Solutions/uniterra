@@ -42,6 +42,7 @@ test('the ten failures carry the reasons the requirement names', () => {
   assert.deepEqual(Object.keys(REMOTE_FAILURES), [
     'host-unreachable',
     'user-rejected',
+    'auth-rejected',
     'key-rejected',
     'passphrase-required',
     'passphrase-invalid',
@@ -99,12 +100,29 @@ test('a sentence names the machine and the next step it asks for', () => {
   assert.match(remoteSentence('remote-not-installed', FACTS).sentence, /沒有安裝 uniterra/u)
 })
 
-test('wrong user and rejected key are different sentences', () => {
+test('wrong user and rejected key are different sentences when the product knows which it is', () => {
   // The requirement is explicit that these two must not be confused: meeting the
   // wrong sentence sends the person to fix the wrong thing.
   const user = remoteSentence('user-rejected', FACTS).sentence
   const key = remoteSentence('key-rejected', FACTS).sentence
   assert.notEqual(user, key)
+})
+
+test('an authentication failure the far machine will not explain names both causes', () => {
+  // Measured on a real sshd: a wrong user name and a rejected key produce the
+  // same answer, identical down to the null `methodsLeft`. So the sentence for
+  // that answer must not pick one. This is the requirement's own failure shape
+  // turned into a test: a person sent to fix the wrong thing wastes their time.
+  const answer = remoteSentence('auth-rejected', FACTS)
+  assert.equal(answer.reason, 'auth-rejected')
+  assert.match(answer.sentence, /使用者名稱/u)
+  assert.match(answer.sentence, /key/u)
+  // It must not assert that one of them is the cause.
+  assert.equal(/拒絕了這把 key/u.test(answer.sentence), false)
+  assert.equal(/不接受使用者/u.test(answer.sentence), false)
+  // And the next step still tells the person what to check.
+  assert.match(answer.nextStep, /使用者名稱/u)
+  assert.match(answer.nextStep, /key/u)
 })
 
 test('a missing fact leaves no empty bracket in the sentence', () => {

@@ -236,9 +236,35 @@ issue 自己寫的依賴是：#72 是全部的前置，其餘五張「Related to
 
 **風險**
 
-1. **V2 若不成立**，`useAgent` 這條路要改成 spawn 系統 `ssh`——屆時「失敗分類」在 agent 路徑上**又回到字串映射**，而 F2（user-rejected）與 F3（key-rejected）的分離**在 OpenSSH 下極難做到**。**這會直接威脅 issue #76 的驗收第 7 條（兩句必須不同）**。見 §4.2。
+1. **V2 若不成立**，`useAgent` 這條路要改成 spawn 系統 `ssh`——屆時「失敗分類」在 agent 路徑上**又回到字串映射**。V2 本身通過了（見 `VERIFICATION.md`），但 F2（使用者名稱錯）與 F3（key 被拒）的分離**在 OpenSSH 下做不到，與走哪條路無關**——這一條已於 2026-12-06 定案，見本節末「#76 的驗收第 7 條」。
 2. **「指紋尾碼」要顯示給使用者**（F3 句子）。`ssh2` 的指紋格式（`SHA256:` base64）與 `ssh-keygen -lf` 的輸出格式**可能不同**。若不同，使用者在 `authorized_keys` 裡比對會失敗。**必須以 `ssh-keygen -lf` 為準**，`ssh2` 只做內部比對。
-3. **macOS keychain 的 agent key 沒有實體 key 檔時，`ssh2` 的 `agent` 選項需要 `SSH_AUTH_SOCK`**。桌面（Electron）進程由 launchd 啟動，**不一定繼承使用者的 `SSH_AUTH_SOCK`**。這是 V2 之外的一個環境問題，見 §4.5。
+3. **macOS keychain 的 agent key 沒有實體 key 檔時，`ssh2` 的 `agent` 選項需要 `SSH_AUTH_SOCK`**。桌面（Electron）進程由 launchd 啟動，**不一定繼承使用者的 `SSH_AUTH_SOCK`**。這是 V2 之外的一個環境問題。**已於 2026-12-06 實測**：launchd 的 user session 裡 `SSH_AUTH_SOCK` **有設定**，Finder 啟動的桌面會繼承它。
+
+#### #76 的驗收第 7 條 —— 已定案（2026-12-06，董事長裁定）
+
+**原條文**要求「使用者名稱錯」與「key 被拒」給出**兩句不同的話**。
+
+**這條按字面做不到。** 在真實 OpenSSH sshd 上實測（`VERIFICATION.md` 的 V3）：
+
+| 情況 | `err.code` | `err.level` | `err.message` | `methodsLeft` | `partialSuccess` |
+|---|---|---|---|---|---|
+| 使用者名稱錯 | **`undefined`** | `client-authentication` | `All configured authentication methods failed` | `null` | `null` |
+| key 被拒 | **`undefined`** | 同上 | 同上 | `null` | `null` |
+
+**逐欄相同。** 這是 OpenSSH 的刻意設計——伺服器不告訴你使用者名稱存不存在，否則就成了帳號探測工具。**與用 `ssh2` 還是系統 `ssh` 無關**，換哪條路都一樣。
+
+**定案（A）**：產品**不猜**。新增 reason `auth-rejected`，句子同時點出兩種可能並給下一步：
+
+> 「X 沒有接受這次連線。這台機器分不出是使用者名稱不對，還是這把 key 不被接受——你登入後檢查這兩件事就好。」
+> 下一步：「檢查使用者名稱與授權的 key」
+
+`user-rejected` 與 `key-rejected` **保留**，給產品真的知道是哪一種的情況（例如使用者自己在設定裡指定了以密碼登入卻被拒）。
+
+**為什麼不選 B（維持分類、接受猜錯）**：這與產品一路的原則衝突。產品堅持「每一句失敗都是使用者能照著做的一句話」；在這裡**明知**分不出來還講一半機率錯的原因，等於叫人白跑一趟。講「兩種可能」是誠實的，也一樣能行動。
+
+**實作位置**：`packages/uniterra-remote/src/tunnel.js` 的 `classifyClientError`（`level === 'client-authentication'` → `auth-rejected`），句子在 `packages/uniterra/src/remote-messages.js`。**已落地。**
+
+**要改 #76 的驗收條文**（GitHub issue 由 Praxis 開）：第 7 條從「兩句必須不同」改成「認證失敗時不得指名單一原因；`user-rejected` 與 `key-rejected` 只在產品確實知道時使用」。
 
 ---
 
