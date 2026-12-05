@@ -365,6 +365,35 @@ function declaredOf(dir) {
   return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies ?? {};
 }
 
+test('a peer-carrying dependency is not a lockfile disagreement with its own pin', () => {
+  // pnpm writes the resolved identity, `5.10.0(debug@4.4.3)`, into the lockfile
+  // because a package's resolution includes what its peers resolved to. The
+  // manifest pins a version, not that identity. Reading the suffix as part of the
+  // version makes every peer-carrying dependency look like a moved pin, so the
+  // profile is torn down and reinstalled on every run — and on the CI image,
+  // where pnpm resolves a peer the local store does not, the first install then
+  // reports itself unfinished.
+  const root = mkdtempSync(join(tmpdir(), 'uniterra-peersuffix-'));
+  const home = join(root, 'home');
+  try {
+    for (const name of manifest.profiles) writeProfile(home, name);
+    const dir = join(home, 'profiles', 'uniterra');
+    const skill = memberOf('pdd-software-development');
+    writePackage(join(dir, 'node_modules', skill.bundle), skill.bundle, skill.version);
+    writeLockfile(dir, { [skill.bundle]: `${skill.version}(debug@4.4.3)` });
+
+    const run = runInstaller(root, home);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    assert.equal(
+      run.stdout.includes('locked at another version'),
+      false,
+      `a peer suffix was read as a moved pin: ${run.stdout}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 /** Run the installer over one home with the stub launcher and stub pnpm. */
 function runInstaller(root, home) {
   const stub = writeStub(root);

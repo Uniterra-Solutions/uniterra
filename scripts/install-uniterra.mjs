@@ -648,7 +648,13 @@ function lockfileVersions(profileDir) {
     // this comparison needs. `specifier:` is the request as written in
     // package.json, and for a git dependency that is a URL, not a version.
     const resolved = /^version:\s*['"]?([^'"\s]+)['"]?$/u.exec(line);
-    if (resolved !== null && bundle !== undefined) versions[bundle] = resolved[1];
+    // pnpm writes the peer suffix into the resolved version — `5.10.0(debug@4.4.3)`
+    // — because a package's resolved identity includes what its peers resolved to.
+    // The pin in the manifest names a version, not that identity, so the suffix is
+    // stripped before the comparison or every peer-carrying dependency reads as a
+    // pin that moved and the profile is reinstalled on every run.
+    const bare = resolved === null ? undefined : resolved[1].replace(/\(.*$/u, '');
+    if (bare !== undefined && bundle !== undefined) versions[bundle] = bare;
   }
   return versions;
 }
