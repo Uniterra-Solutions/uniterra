@@ -59,7 +59,7 @@ const brandPath = join(repoRoot, 'packages', 'uniterra', 'src', 'brand.js');
 const commands = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
   'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'plugin', 'help', 'version',
+  'plugin', 'space', 'help', 'version',
 ];
 
 const violations = [];

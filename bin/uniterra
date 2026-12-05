@@ -36,6 +36,7 @@ import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
 import { updateProduct } from './lib/update.mjs';
+import { commandSpace } from './lib/space.mjs';
 import { appRecordPath, readAppRecord, removeAppRecord } from '../packages/uniterra/src/app-record.js';
 import {
   installedAppPath, installedAppState, removeApplication, removeLegacyApplications, runningApplication,
@@ -480,6 +481,19 @@ function launchable(launcher) {
   return which(launcher.command) !== undefined || existsSync(launcher.command);
 }
 
+/** `uniterra space` */
+async function commandSpaceReport(args) {
+  if (wantsHelp('space', args)) return 0;
+  const outcome = commandSpace({
+    args,
+    home,
+    env: process.env,
+    stdout: text => process.stdout.write(text),
+    stderr: text => process.stderr.write(text),
+  });
+  return outcome.status;
+}
+
 /**
  * Dispatch one invocation.
  * @param {string[]} argv - the arguments after the program name.
@@ -510,6 +524,7 @@ async function dispatch(argv) {
     case 'update': return commandUpdate(rest);
     case 'uninstall': return commandUninstall(rest);
     case 'doctor': return commandDoctor(rest);
+    case 'space': return commandSpaceReport(rest);
     case 'start': return commandStart(rest);
     case 'gateway': return commandStart(rest, { foreground: true });
     case 'stop': return commandStop(rest);

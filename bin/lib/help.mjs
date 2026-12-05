@@ -8,7 +8,7 @@
 export const COMMANDS = [
   'start', 'stop', 'restart', 'status', 'logs', 'gateway',
   'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'plugin', 'help', 'version',
+  'space', 'plugin', 'help', 'version',
 ];
 
 const TOP_LEVEL = `uniterra — run the product from the terminal
@@ -23,6 +23,7 @@ Lifecycle:
   update        bring the home in line with this delivery
   uninstall     remove the application and the registration (the home stays unless --purge)
   doctor        check the installation, home and gateway
+  space         show how much disk this product uses, and what can be removed
 
 Gateway:
   start         start the gateway in the background and print its address
@@ -177,6 +178,26 @@ Options:
 Exit codes:
   0  removed
   1  the gateway or the application is running, or a path could not be removed
+`,
+  space: `Usage: uniterra space [--json] [--refresh]
+
+Show how much disk this product uses, split into what is in use, what can be
+reclaimed, and what was already marked for removal. Every size carries the
+moment it was measured.
+
+The application itself is listed under "In use" and is never offered for
+removal here; removing it is \`uninstall\`'s job.
+
+Options:
+  --json      print the same figures so a program can read them
+  --refresh   measure again now (a few seconds); without it the command reads
+              the last measurement and says how old it is
+
+Exit codes:
+  0  a measurement was shown
+  1  this machine has never been measured, or the record cannot be read
+
+Nothing is deleted by this command, and merely looking writes nothing.
 `,
   doctor: `Usage: uniterra doctor
 
