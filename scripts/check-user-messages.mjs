@@ -62,6 +62,9 @@ export const PRD_FORBIDDEN = [
  * these lands in front of a user; anything else in the tree is internal.
  */
 const SOURCES = [
+  // The entry itself: it prints user-facing lines of its own, and a gate that
+  // skips the file a person actually runs proves the wrong thing.
+  'bin/uniterra',
   'bin/lib/refusals.mjs',
   'bin/lib/errors.mjs',
   'bin/lib/update.mjs',
@@ -137,7 +140,12 @@ for (const relativePath of SOURCES) {
     if (!isProse(sentence.text)) continue
     sentences += 1
     for (const word of FORBIDDEN) {
-      if (!sentence.text.toLowerCase().includes(word)) continue
+      // An environment variable is a name the person may have to type, and
+      // `DSH_HOME` is not the internal noun "home" — matching inside an
+      // upper-case name would make the gate cry wolf about a string the user
+      // legitimately needs.
+      const haystack = sentence.text.replace(/\b[A-Z][A-Z0-9_]{2,}\b/gu, '');
+      if (!haystack.toLowerCase().includes(word)) continue
       violations.push({
         file: relativePath,
         line: sentence.line,
