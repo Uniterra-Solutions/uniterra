@@ -1,0 +1,27 @@
+{
+  "name": "uniterra-remote",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reaching another machine: the SSH tunnel, the remote backend's life cycle, and the transport the CLI's remote command drives",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./commands": "./src/commands.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  },
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

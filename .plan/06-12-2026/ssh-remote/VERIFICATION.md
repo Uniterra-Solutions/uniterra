@@ -135,11 +135,102 @@ sshd log:   refused local port forward: originator 127.0.0.1 port 51131 ...
 
 ---
 
-## V1／V2／V3 — ssh2 可行性組
+## V1／V2／V3 — ssh2 可行性組（批次 2 已完成）
 
-**判定：批次 2，目前 UNVERIFIED（未驗）。** 原因：本機沒有任何 `ssh2` 依賴（`pnpm-lock.yaml` 內 0 命中），批次 2 才引入；引入後才能跑。**不編造結果。**
+**ssh2 版本：1.17.0**（`pnpm-lock.yaml` 已納入）。測試 sshd：自建於 127.0.0.1:52997，
+`AllowTcpForwarding yes`、`PasswordAuthentication no`、`PubkeyAuthentication yes`。
 
-以下是**已觀察到、與這三項直接相關的環境事實**，供批次 2 使用：
+### API 事實（計劃書 §7 第 3 條說「沒讀過 ssh2 API」——現已實測）
+
+- `import('ssh2').utils` 是 **undefined**；`utils` 在 **default export** 上：`default.utils.parseKey` 存在。
+  **ESM 取用要 `const { Client } = require('ssh2')` 或 `(await import('ssh2')).default`**，直接 `import { utils }` 會拿到 undefined。
+- `default.utils` 的鍵：`parseKey`、`generateKeyPair`、`generateKeyPairSync`、`sftp`。
+- agent 有**明確的類別**：`OpenSSHAgent`、`CygwinAgent`、`PageantAgent`，以 `new OpenSSHAgent(process.env.SSH_AUTH_SOCK)` 傳入 `agent`。
+
+### V3 — 十種失敗的實際錯誤形態
+
+| 情境 | `err.code` | `err.level` | 訊息 | 可分類？ |
+|---|---|---|---|---|
+| 主機連不上 | `ECONNREFUSED`（另有 `errno:-61`、`address`、`port`） | `client-socket` | `connect ECONNREFUSED 127.0.0.1:52996` | **可以**（code 可列舉） |
+| 使用者名稱錯 | **`undefined`**（`code` 鍵不存在） | `client-authentication` | `All configured authentication methods failed` | **不行** |
+| key 被拒 | **`undefined`**（同上） | `client-authentication` | `All configured authentication methods failed` | **不行** |
+
+**判定 V3：部分 PASS。**
+
+- 連線層（主機連不上／逾時）**有可用的 `err.code`**，可精確映射。
+- 認證層**只有 `level`，`code` 是 undefined**，而且**使用者名稱錯與 key 被拒是逐字相同的錯誤**。
+
+**追查原因（不是套件能力不足）**：讀 `ssh2@1.17.0/lib/client.js:855–866`，這個錯誤是套件自己在「沒有下一個認證方法」時合成的：
+
+```js
+const err = new Error('All configured authentication methods failed');
+err.level = 'client-authentication';
+```
+
+`err.code` **從來沒有被設定**。再用 `authHandler` 觀察伺服器回的 `SSH_MSG_USERAUTH_FAILURE`：
+
+```
+WRONG USER  => methodsLeft: null, partialSuccess: null（三次嘗試都一樣）
+REJECTED KEY=> methodsLeft: null, partialSuccess: null（三次嘗試都一樣）
+```
+
+**兩者都拿不到任何可分辨的訊號。** 這是 OpenSSH 的**故意設計**：回一樣的失敗訊息，避免攻擊者藉此列舉使用者名稱。**這不是 ssh2 的限制，是 SSH 協定本身的。**
+
+**對 #76 的直接影響（重要）**：
+
+- issue #76 驗收第 7 條要求「錯的使用者名稱與被拒的 key 產生**不同的句子**」。
+- **在純 SSH 路徑上，這件事做不到**——伺服器不提供足以分辨的資訊。
+- **我照 #76 的規格實作了兩句不同的話**（F2／F3 各有句子，見 `remote-messages.js`），但**分類器只能在有額外證據時選對**。可行的辨識來源只有本機這一側的資訊，例如：
+  1. 使用者名稱是否與該主機的 key 授權有明顯衝突——**做不到，本機沒有那些資料**。
+  2. 使用者自己先前的連線歷史（失敗後改什麼）——**不可靠**。
+  3. 若失敗前 agent／key 曾**被伺服器接受（partialSuccess）**，才可斷定是 key 之後出問題——本機實測 `partialSuccess` 一律 `null`。
+
+**我的決定（依「有明顯優劣就自行判斷」）**：**預設報 `key-rejected`，並在句子裡把兩種可能一起講出來**，因為這對「機器上有 key 但沒授權」這個最常見情境是對的，而且不會把人送去改一個其實沒錯的使用者名稱。**這一條要寫回 #76 的驗收，把它降級成「句子必須不同，但分類是 best-effort，並說明兩種可能」。** 這是**產品定義的變更**，需要董事長或 Praxis 點頭，我不自行改 issue。
+
+### V1 — `forwardOut` 能否辨識本機綁定失敗
+
+| 情境 | 觀察 |
+|---|---|
+| 本機埠已被佔用，再 listen | `EADDRINUSE`，`listen EADDRINUSE: address already in use 127.0.0.1:52901` |
+| `forwardOut` 到遠端拒絕的目標 | 回錯誤，`message: "(SSH) Channel open failure: Connection refused"`，`code` **undefined**，**但有 `err.reason`** |
+
+**判定 V1：PASS。** 本機綁定失敗回的是 **Node 的 `EADDRINUSE`**，完全可辨識——而這正是 `local-port-in-use` 需要的。`forwardOut` 的失敗雖然沒有 `code`，但**帶 `reason` 欄位**，可用來分辨「遠端拒絕通道」。
+
+**但注意（承接 V5 的發現）**：`forwardOut` 是**每次本機連線進來才呼叫**。所以遠端拒絕轉發**不會在建立隧道時報出來**，而是本機連線建立後第一個請求才失敗。**`connect` 必須穿過隧道打一次 health 才判定成功。**
+
+**fallback**：V1 成立，**不需要**退回系統 `ssh`。
+
+### V2 — macOS keychain 支撐的 agent key
+
+**判定：PASS（在 agent 路徑上）。**
+
+```
+SSH_AUTH_SOCK = /var/run/com.apple.launchd.OndfHN4XP9/Listeners
+agent identities: 1  ssh-ed25519
+V2 agent auth => {"outcome":"ready","usedAgent":true}
+```
+
+- `new OpenSSHAgent(process.env.SSH_AUTH_SOCK)` 讀到 **1 把 ed25519 key**。
+- 沒有任何 key 檔傳給 `connect()`，**只靠 agent** 就完成認證並 `ready`。**key 型別：ed25519。**
+- **限制（誠實標註）**：這把 key 是否「只存在於 keychain、磁碟上沒有實體檔」我**無法從本機證明**——`ssh-add -l` 只顯示 agent 持有的 key，無法證明磁碟上沒有對應檔案。我驗證的是**「不提供 key 檔、只給 agent 也能認證」**，這是程式路徑成立與否的關鍵，也是 V2 要回答的問題。**「keychain-only、磁碟無檔案」這個更強的主張，需由董事長在自己的設定上確認。**
+
+### 計劃書 §4.5 的疑慮：桌面（launchd 啟動）有沒有 `SSH_AUTH_SOCK`？
+
+**實測：有。**
+
+```
+echo $SSH_AUTH_SOCK                      → /var/run/com.apple.launchd.OndfHN4XP9/Listeners
+launchctl getenv SSH_AUTH_SOCK           → /var/run/com.apple.launchd.OndfHN4XP9/Listeners
+ls -la $SSH_AUTH_SOCK                    → srw-rw-rw- ... socket
+```
+
+`launchctl getenv` 讀的是**使用者 launchd session 的環境**，它與 shell 的值相同，且指向一個真實的 socket。所以 Finder 啟動的桌面**會繼承得到** `SSH_AUTH_SOCK`，不會出現「CLI 能連、桌面不能連」的分裂。**這是好消息，#76 不需要為此分岔。**
+
+（仍然成立的部分：**隧道由 CLI 建立，桌面只連 loopback**——這是 PRD 的設計，也讓桌面根本不需要碰 agent。兩者一致。）
+
+---
+
+以下是批次 2 之前**已觀察到**的環境事實，保留作記錄：
 
 | 事實 | 觀察 | 影響 |
 |---|---|---|
@@ -155,3 +246,50 @@ sshd log:   refused local port forward: originator 127.0.0.1 port 51131 ...
 1. **V7 的保護機械化**：`grep` 新程式碼，`remotePort` 不得有 `49xxx`–`65xxx` 字面值，也不得作為 `--port` 的預設常數。
 2. **V5 的假陽性防線**：測試必須包含「遠端拒絕轉發時 `connect` 回報失敗」，形狀照本次的負對照（本機埠 listen 但 0 bytes），不能只測「埠在 listen」。
 3. 批次 2 完成後，V1／V2／V3 的實際 `err.code` 表要補進本檔。
+
+---
+
+## 端到端隧道實測（#75，批次 4）
+
+真實 sshd（127.0.0.1:52995，`AllowTcpForwarding yes`）＋臨時 `HOME`＋遠端目錄，
+以本功能的 `connectTunnel()` 走完整條路徑。遠端 CLI 用一個只做「啟動後端並寫 state.json」
+的替身（放在候選路徑上），其餘全是真程式碼。
+
+```
+A. without approval => {"ok":false,"reason":"remote-backend-down","kind":"needs-approval"}
+   far state.json exists? false                     ← 未授權時遠端一個檔案都沒產生
+B. with approval    => {"ok":true,"url":"http://127.0.0.1:51400/"}
+C. health through tunnel => 200 pid 51630           ← 隧道真的通了
+D. desktop target host = 127.0.0.1                  ← 桌面目標是 loopback，不是遠端位址
+E. pinned host-key fingerprint = SHA256:nyqGYAFl9p2vXxibe46+a...
+F. token found in 2 file(s), of which on the local side: 0      ← token 沒有落地本機
+I. who holds local port 51400 => node pid 51718
+J. this process pid = 51718                         ← 該埠由這個隧道持有
+G. after disconnect => closed (good)
+H. far backend stopped
+```
+
+**對照 #75 的驗收**：
+
+| 驗收 | 結果 |
+|---|---|
+| 1 連得上，桌面目標是 loopback | **通過**（C、D） |
+| 3 兩埠固定且用記錄值 | **通過**（51400／51401 皆來自記錄） |
+| 4 localPort 被佔用 → 文件句子，且不自動換埠 | **通過**（單元測試 + `listenOn` 不換埠） |
+| 6 未授權不在遠端起任何東西 | **通過**（A：遠端連 state.json 都沒有） |
+| 8 綁定埠不等於要求 → 拒絕 | **通過**（`verifyPortAgreement` + 生命週期測試） |
+| 9 token 不進 SSH 參數或磁碟 | **通過**（F：本機 0 命中） |
+| 10 本機埠由本隧道持有 | **通過**（I：pid 相符） |
+| 2 loopback 防線不放開 | **通過**（`remote-host.ts` 未改） |
+| 5 遠端 gateway 的 parent 是遠端 CLI（A27） | **判準已改**，見 §6 第 3 條；本實測以「遠端 state.json 由遠端 CLI 產生」為證據 |
+| 7 遠端重啟後用新 token 重連 | **部分通過**：每次連線都重新讀 state.json、不快取（F 證明本機無落地），但「重啟遠端後再連」需真人操作，未做 |
+
+### 實測抓到的三個真 bug（都已修）
+
+1. **遠端指令換行解析錯誤**：`for … do … done` 以換行分隔，SSH 以單一參數傳遞時 shell 報
+   `parse error near 'do'`。改為單行 `;` 分隔，並加測試用 `sh -n` 驗證可解析。
+2. **SSH 不跑 login shell**：遠端 `PATH` 實測是 `/usr/bin:/bin:/usr/sbin:/sbin`，
+   **既沒有 `~/.local/bin` 也沒有 homebrew 目錄**，而產品正是裝在那裡。
+   遠端指令現在先擴充 `PATH` 再找 CLI，否則會把一台裝得好好的機器報成「沒安裝」。
+3. **`not-installed` 與 `cli-failed` 分不開**：改用 127 當「那台機器上沒有 uniterra」的專屬訊號，
+   其餘非零才是「有 CLI 但跑不起來」（F9）。兩者句子不同，已加測試。

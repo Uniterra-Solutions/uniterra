@@ -347,7 +347,7 @@ async function subtaskTest(home, args) {
   if (transport === undefined) {
     return fail(args, 'remote-plugin-missing', existing);
   }
-  const outcome = await transport.testConnection({ entry: existing, home });
+  const outcome = await transport.testConnection({ entry: existing, home, agentSocket: process.env.SSH_AUTH_SOCK });
   if (outcome.ok) {
     printResult(args, { ok: true, name: existing.name, ...outcome.facts },
       [`uniterra: ${existing.name} answered`]);
@@ -365,9 +365,21 @@ async function subtaskTest(home, args) {
  * @returns the transport's functions, or undefined when it is absent.
  */
 async function loadTransport() {
+  return await loadTransportFrom('../../packages/uniterra-remote/src/commands.js');
+}
+
+/**
+ * Load a module, treating "not installed" as an ordinary state.
+ *
+ * Exported so a test can point at a path that does not exist and exercise the
+ * same branch a profile without the remote member takes.
+ *
+ * @param specifier - the module to load.
+ * @returns the module, or undefined when it is not installed.
+ */
+export async function loadTransportFrom(specifier) {
   try {
-    const module = await import('../../packages/uniterra-remote/src/commands.js');
-    return module;
+    return await import(specifier);
   } catch (error) {
     if (error?.code === 'ERR_MODULE_NOT_FOUND') return undefined;
     throw error;
@@ -393,6 +405,9 @@ async function subtaskConnect(home, args) {
   const outcome = await transport.connectTunnel({
     entry: existing,
     home,
+    // The CLI is the layer that reads the environment; the bundle is handed the
+    // one fact it needs (REQ-A-C-1).
+    agentSocket: process.env.SSH_AUTH_SOCK,
     approveRemoteStart: hasFlag(args, 'approve-remote-start'),
   });
   if (!outcome.ok) {

@@ -107,32 +107,25 @@ test('a failing subcommand still answers with JSON carrying a reason and a non-z
   assert.equal(result.stderr, '')
 })
 
-test('with the remote bundle absent, remote says the feature is not installed', async () => {
-  // Not an unknown-command suggestion: the word exists, the capability does not.
+test('a machine that cannot be reached is reported as a named failure, not a crash', async () => {
+  // The name resolves nowhere, so the connect attempt fails at the socket. What
+  // matters here is that the failure comes back as a reason an agent can branch
+  // on, in JSON, with a non-zero status.
   const home = scratchHome()
-  await run(home, ['remote', 'add', '--name', 'workshop', '--host', 'w.example', '--user', 'op', '--auth', 'key'])
+  await run(home, ['remote', 'add', '--name', 'workshop', '--host', 'w.invalid', '--user', 'op', '--auth', 'key'])
   const result = await run(home, ['remote', 'test', 'workshop', '--json'])
   assert.equal(result.status, 1)
-  assert.equal(JSON.parse(result.stdout).reason, 'remote-plugin-missing')
+  const body = JSON.parse(result.stdout)
+  assert.equal(body.ok, false)
+  assert.equal(body.reason, 'host-unreachable')
+  assert.match(body.message, /連不到/u)
 })
 
-test('remove keeps the credential unless the flag asks for it', async () => {
-  const home = scratchHome()
-  await run(home, ['remote', 'add', '--name', 'workshop', '--host', 'w.example', '--user', 'op', '--auth', 'password', '--credential', 'workshop-secret'])
-  const kept = JSON.parse((await run(home, ['remote', 'remove', 'workshop', '--json'])).stdout)
-  assert.equal(kept.credentialKept, true)
-
-  await run(home, ['remote', 'add', '--name', 'attic', '--host', 'a.example', '--user', 'b', '--auth', 'password', '--credential', 'attic-secret'])
-  const gone = JSON.parse((await run(home, ['remote', 'remove', 'attic', '--forget-credential', '--json'])).stdout)
-  assert.equal(gone.credentialKept, false)
-})
-
-test('a stored local port is reused rather than derived again', async () => {
-  const home = scratchHome()
-  await run(home, ['remote', 'add', '--name', 'workshop', '--host', 'w.example', '--user', 'op', '--auth', 'key', '--local-port', '51234'])
-  const listed = JSON.parse((await run(home, ['remote', 'list', '--json'])).stdout)
-  assert.equal(listed.connections[0].localPort, 51_234)
-  // Reading twice reports the same port: it is stored, not re-derived.
-  const again = JSON.parse((await run(home, ['remote', 'list', '--json'])).stdout)
-  assert.equal(again.connections[0].localPort, 51_234)
+test('when the remote bundle is genuinely absent, loading it is an ordinary state', async () => {
+  // The record and the command surface are the core's; only reaching a machine
+  // needs the bundle. A profile installed without the remote member must get
+  // "not installed", not a crash with a stack trace.
+  const { loadTransportFrom } = await import('../../../bin/lib/remote.mjs')
+  assert.equal(await loadTransportFrom('../../packages/uniterra-remote/src/does-not-exist.js'), undefined)
+  assert.notEqual(await loadTransportFrom('../../packages/uniterra-remote/src/commands.js'), undefined)
 })

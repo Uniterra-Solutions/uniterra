@@ -19,6 +19,7 @@
         "uniterra-gateway",
         "uniterra-plugin-manager",
         "uniterra-space",
+        "uniterra-remote",
         "@deepseek-ai/dsh-web-app",
         "dshmarket",
         "ds-bot",
@@ -39,6 +40,7 @@
       "uniterra-gateway",
       "uniterra-plugin-manager",
       "uniterra-space",
+      "uniterra-remote",
       "@deepseek-ai/dsh-web-app",
       "dshmarket",
       "ds-bot",
@@ -53,7 +55,8 @@
       "uniterra-runtime": "0.0.0",
       "uniterra-gateway": "0.0.0",
       "uniterra-plugin-manager": "0.0.0",
-      "uniterra-space": "0.0.0"
+      "uniterra-space": "0.0.0",
+      "uniterra-remote": "0.0.0"
     }
   }
 }

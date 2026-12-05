@@ -1,0 +1,5 @@
+# The remote bundle contributes no plugin rows: reaching another machine is a
+# command (`uniterra remote`) and a tunnel the CLI owns, not a service the
+# launcher mounts. The bundle exists so that the SSH client dependency belongs to
+# the profile that offers the feature rather than to the core.
+[]

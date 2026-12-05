@@ -1,0 +1,120 @@
+/**
+ * The rules that make a tunnel trustworthy, tested without a far machine.
+ *
+ * A test that opened a real tunnel would need a machine to open it to, so the
+ * pieces that decide "is this working" are separated from the pieces that do the
+ * dialling and tested here. The one fact these tests exist to hold is the one a
+ * real sshd taught: a port that is listening has not proved anything.
+ */
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:net'
+
+import { classifyClientError, retryDelayOf, RETRY_BACKOFF_MS, listenOn } from './tunnel.js'
+import { remoteStartCommand, verifyPortAgreement } from './remote-lifecycle.js'
+import { fingerprintOf, hostVerifierFor } from './commands.js'
+
+test('a gateway that bound the requested port agrees', () => {
+  assert.deepEqual(
+    verifyPortAgreement({ origin: 'http://127.0.0.1:52304', remotePort: 52_304 }),
+    { agree: true, actual: 52_304, expected: 52_304 },
+  )
+})
+
+test('a gateway that bound another port does not agree, and reports both numbers', () => {
+  const verdict = verifyPortAgreement({ origin: 'http://127.0.0.1:52305', remotePort: 52_304 })
+  assert.equal(verdict.agree, false)
+  assert.equal(verdict.actual, 52_305)
+  assert.equal(verdict.expected, 52_304)
+})
+
+test('an origin that is not a URL cannot agree', () => {
+  assert.equal(verifyPortAgreement({ origin: 'not a url', remotePort: 1 }).agree, false)
+})
+
+test('a socket-level failure is classified exactly, with no guessing', () => {
+  for (const code of ['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT', 'ENOTFOUND']) {
+    const verdict = classifyClientError(Object.assign(new Error('x'), { code }))
+    assert.equal(verdict.reason, 'host-unreachable')
+    assert.equal(verdict.ambiguous, false)
+  }
+})
+
+test('an authentication failure is reported as a guess, because SSH gives no more', () => {
+  // Measured on a real OpenSSH sshd: a wrong user and a rejected key return the
+  // same message, the same level and no code. Claiming to know which would be
+  // reporting a fact the protocol did not supply.
+  const wrongUser = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
+  const rejectedKey = Object.assign(new Error('All configured authentication methods failed'), { level: 'client-authentication' })
+  assert.deepEqual(classifyClientError(wrongUser), classifyClientError(rejectedKey))
+  assert.equal(classifyClientError(wrongUser).reason, 'key-rejected')
+  assert.equal(classifyClientError(wrongUser).ambiguous, true)
+})
+
+test('the retry delays are 1, 2, 4, 8 and 16 seconds and then stop', () => {
+  assert.deepEqual(RETRY_BACKOFF_MS, [1_000, 2_000, 4_000, 8_000, 16_000])
+  assert.deepEqual([1, 2, 3, 4, 5].map(retryDelayOf), [1_000, 2_000, 4_000, 8_000, 16_000])
+  assert.deepEqual([6, 7].map(retryDelayOf), [undefined, undefined])
+})
+
+test('a second listener on a held local port is refused, never moved elsewhere', async () => {
+  const blocker = createServer()
+  await new Promise(resolve => blocker.listen(52_901, '127.0.0.1', resolve))
+  try {
+    const client = { forwardOut: () => { throw new Error('must not be reached') } }
+    await assert.rejects(
+      () => listenOn({ client, localPort: 52_901, remotePort: 52_902 }),
+      (error) => error.code === 'EADDRINUSE',
+    )
+  } finally {
+    await new Promise(resolve => blocker.close(resolve))
+  }
+})
+
+test('the far start command names the far product directory and the requested port', () => {
+  const command = remoteStartCommand({ remoteHome: '~/.uniterra', remotePort: 52_304 })
+  assert.match(command, /DSH_HOME='~\/\.uniterra'/u)
+  assert.match(command, /start --port 52304/u)
+  // A path with a space must not become two words.
+  const spaced = remoteStartCommand({ remoteHome: '/Users/a b/.uniterra', remotePort: 52_304 })
+  assert.match(spaced, /DSH_HOME='\/Users\/a b\/\.uniterra'/u)
+})
+
+test('the far start command is one line that a shell can parse', async () => {
+  // A `for … do … done` split across newlines is a parse error when the whole
+  // command arrives as one argument, which is how an SSH exec delivers it. That
+  // was a real failure before this test existed.
+  const { execFileSync } = await import('node:child_process')
+  const command = remoteStartCommand({ remoteHome: '~/.uniterra', remotePort: 52_304 })
+  assert.equal(command.includes('\n'), false)
+  assert.doesNotThrow(() => execFileSync('/bin/sh', ['-n', '-c', command], { stdio: 'pipe' }))
+})
+
+test('the far PATH is extended before searching, because SSH does not run a login shell', () => {
+  const command = remoteStartCommand({ remoteHome: '~/.uniterra', remotePort: 52_304 })
+  // Measured on a real sshd: the far PATH was /usr/bin:/bin:/usr/sbin:/sbin,
+  // which carries neither the product's directory nor homebrew's.
+  assert.match(command, /^export PATH="\$HOME\/\.local\/bin/u)
+})
+
+test('a host key is pinned on first contact and must match afterwards', () => {
+  const key = Buffer.from('a host key')
+  const first = hostVerifierFor({ pinned: null })
+  assert.equal(first.verifier(key), true)
+  assert.equal(first.seen.fingerprint, fingerprintOf(key))
+
+  const later = hostVerifierFor({ pinned: fingerprintOf(key) })
+  assert.equal(later.verifier(key), true)
+
+  const changed = hostVerifierFor({ pinned: fingerprintOf(Buffer.from('another key')) })
+  assert.equal(changed.verifier(key), false)
+})
+
+test('the fingerprint is the form the key tools print', () => {
+  // SHA256: base64 with no padding, which is what `ssh-keygen -lf` shows and
+  // what a person comparing it against the far machine will read.
+  const text = fingerprintOf(Buffer.from('x'))
+  assert.match(text, /^SHA256:[A-Za-z0-9+/]+$/u)
+  assert.equal(text.endsWith('='), false)
+})
