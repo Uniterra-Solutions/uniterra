@@ -9,7 +9,8 @@ completions and an optional launch agent and, with `--app`, publishes and instal
 application; `start` / `gateway` / `stop` / `restart` / `status` / `logs` own the headless backend;
 `desktop` and `tui` are the two frontends; `update` and `uninstall` move the home and the registration,
 and both refuse while the installed application is running; `uninstall` also removes that application and
-its record; `doctor` reads the installation; `plugin` forwards to the launcher. `help` and `version`
+its record; `doctor` reads the installation; `space` reports and reclaims the product's disk footprint; `plugin`
+forwards to the launcher. `help` and `version`
 answer before the home is touched. The entry carries no lifecycle rule of its own: it resolves the
 installation root, the home and the version, refuses the home an independently installed dsh owns, and
 dispatches one function per command (`bin/uniterra:43`–`:46`, `:54`, `:474`). The lifecycle lives in
@@ -32,6 +33,9 @@ that the brand, the packaged shell and the packaging path do not declare alike.
 | CLI, lifecycle | `uniterra install\|update\|uninstall\|doctor\|start\|gateway\|stop\|restart\|status\|logs\|desktop\|tui\|plugin` | `bin/uniterra:509`–`:539` |
 | CLI, unknown word | any other first word | `bin/uniterra:524` |
 | `assertProductHome` | every command that uses the home | `bin/uniterra:54` |
+| Space overview and reclaim | `uniterra space`, `--json`, `--refresh`, `--reclaim`, `--banner`, `--dismiss` | `bin/uniterra:637`–`:663` |
+| Space, read side | `spaceModelOf`, `spaceJsonOf`, `commandSpace` | `bin/lib/space.mjs:68`, `:120`, `:188` |
+| Space, write side (injected by the entry) | `measureFootprint`, `reclaimItems` | `bin/lib/footprint-write.mjs:38`, `bin/lib/reclaim-space-write.mjs:30` |
 | Gateway lifecycle | `startGateway`, `stopGateway`, `restartGateway`, `gatewayStatus`, `readGateway` | `bin/lib/gateway.mjs:151`, `:241`, `:282`, `:292`, `:98` |
 | Registration | `register`, `unregister`, `registerService`, `registrationOf`, `registrationConflict` | `bin/lib/register.mjs:230`, `:330`, `:270`, `:352`, `:211` |
 | Home and environment | `homeOf`, `runtimeNodeOf`, `runtimeBinOf`, `launcherOf`, `childEnvironment` | `bin/lib/paths.mjs:39`, `:68`, `:78`, `:123`, `:141` |
