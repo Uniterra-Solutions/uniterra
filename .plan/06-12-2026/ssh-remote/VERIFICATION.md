@@ -166,37 +166,50 @@ sshd log:   refused local port forward: originator 127.0.0.1 port 51131 ...
 | F2 使用者名稱錯 | **`undefined`**（欄位不存在） | `client-authentication` | `auth-rejected`，模糊 |
 | F3 key 未被授權 | **`undefined`** | `client-authentication` | `auth-rejected`，模糊 |
 | F6 向拒絕密碼的伺服器提供密碼 | **`undefined`** | `client-authentication` | `auth-rejected`，模糊 |
-| F4 key 需要密碼短語 | **沒有到網路**：`ssh2` 在本機就拋 `Cannot parse privateKey: Encrypted private OpenSSH key detected, but no passphrase given`，沒有 `code`，也沒有 `level` | — | （見下） |
-| F5 密碼短語錯 | **沒有到網路**：`Cannot parse privateKey: OpenSSH key integrity check failed -- bad passphrase?`，同樣沒有 `code` 與 `level` | — | （見下） |
+| F4 key 需要密碼短語 | **沒有到網路**：`ssh2` 在本機就拒絕，`Error` 訊息 `Encrypted private OpenSSH key detected, but no passphrase given`，沒有 `code` 與 `level` | — | `passphrase-required`，不模糊（見下） |
+| F5 密碼短語錯 | **沒有到網路**：`Error` 訊息 `OpenSSH key integrity check failed -- bad passphrase?`，同樣沒有 `code` 與 `level` | — | `passphrase-invalid`，不模糊（見下） |
 
-**F4 與 F5 是可分辨的，但現在還沒有人分**：兩者的訊息**不同**（上面兩句逐字引用自實測），所以 `passphrase-required` 與 `passphrase-invalid` **有辦法被正確判定**。但目前的 `classifyClientError` 只看 `code` 與 `level`，這兩個錯誤**兩者都沒有**，所以它們現在一律落到 `connection-failed`——誠實，但沒有把已知的事說出來。
+**F4 與 F5 是可分辨的，而且現在會分。** 兩者的 `ssh2` 訊息不同，這兩個錯誤沒有 `code` 也沒有 `level`，
+但 `utils.parseKey` 的**回傳值**就是答案。2026-12-06 本輪的實測把這件事做成了產品路徑：
 
-**這是本輪新發現的實作缺口，不是文件缺口**：產品有 F4／F5 兩句專用的話（§2.4），卻沒有任何路徑會走到它們。
+| 情境 | `parseKey` 的結果 | 產生的 reason |
+|---|---|---|
+| 加密 key、沒給密碼短語 | **resolve** 一個 `Error`：`Encrypted private OpenSSH key detected, but no passphrase given` | `passphrase-required`（F4） |
+| 加密 key、密碼短語錯 | **resolve** 一個 `Error`：`OpenSSH key integrity check failed -- bad passphrase?` | `passphrase-invalid`（F5） |
+| 加密 key、密碼短語對 | resolve 一個已解析的 key 物件 | 繼續連線 |
+| 不是 key 的檔 | **resolve** 一個 `Error`：`Unsupported key format` | `connection-failed`（不冒充密碼短語問題） |
+| 檔案不存在／壞檔（`Cannot parse privateKey: …`） | `connect()` **同步 throw** | `connection-failed`（不冒充密碼短語問題） |
 
-**同一個缺口的第三個實例：`password-rejected`（F6）也沒有任何產生者。** 逐條 grep 了每個專用 reason 的生產者：
+**關鍵陷阱（實測，非推測）**：`utils.parseKey` **不 throw**。五種輸入、五次 resolve、零次 throw。
+所以寫成 `try { parseKey(...) } catch { ... }` 的檢查**永遠通過**，任何加密 key 都當成沒問題。
+本輪的檢查因此讀回傳值：`key instanceof Error`。這條在 `packages/uniterra-remote/src/gate.js` 的
+`inspectKey`，並有反向對照（同一把 key 給對的密碼短語必須判為可用），否則「全部拒絕」也會讓測試變綠。
 
-| reason | 有生產者？ |
-|---|---|
-| `host-unreachable` | 有（`classifyClientError` 的 socket 分支） |
-| `auth-rejected` | 有（`level === 'client-authentication'`） |
-| `connection-failed` | 有（兜底） |
-| `remote-not-installed`／`remote-cli-failed` | 有（`remote-lifecycle.js:208`、`:47`、`:58`） |
-| `remote-backend-down` | 有（`remote-lifecycle.js:196`、`commands.js:101`） |
-| `schema-incompatible` | 有（`bin/lib/remote.mjs:146`） |
-| **`passphrase-required`（F4）** | **沒有** |
-| **`passphrase-invalid`（F5）** | **沒有** |
-| **`password-rejected`（F6）** | **沒有** |
+**F6 `password-rejected`：做不到，而且本輪證明了為什麼做不到。** 這是本報告第一次記錄機械與實測，推翻了一句推測：
 
-**這與 #76 第 7 條的死代碼是同一類問題，但更嚴重**：`user-rejected`／`key-rejected` 至少是「不可達且已被裁定處理」；
-這三個是 PRD §2.4 明文要求的句子，卻**從來沒有被產生過**。使用者遇到密碼短語或密碼錯誤時，讀到的是
-「這個版本說不出確切的原因」，而不是產品承諾的那句話。
+- 對真實 sshd（`PasswordAuthentication yes`）送**一次**帶密碼的 `USERAUTH_REQUEST`，正確密碼與錯誤密碼
+  拿到的 `SSH_MSG_USERAUTH_FAILURE` **方法清單逐字相同**：`["publickey","password","keyboard-interactive"]`。
+  這份清單是**伺服器設定**，不是對密碼的判斷。
+- 唯一能分辨的地方是**伺服器端的日誌**：正確密碼記 `Accepted password for …`，錯誤密碼記 `Failed password for …`。
+  那行日誌在遠端機器上，客戶端拿不到。
+- 「失敗的方法會從清單消失」的推測也**不成立**：`ssh2` 的 `done(false)` 取消後，伺服器回的東西與
+  `PasswordAuthentication no` 的機器**完全相同**，所以「清單裡沒有 password」只證明這台機器不收密碼，
+  不證明密碼錯。本輪先寫過一條根據那份清單判斷 `password-rejected` 的路徑，實測推翻了它，**已刪除**。
 
-**不在本輪修**（本輪範圍是 Censor 的 7 項），但已在本報告記錄機制與實測訊息，下一輪可直接據此實作。
+結論：在 SSH 這條路徑上，錯的密碼與被拒的 key **不可分辨**，因此走 `auth-rejected` 這句「不指名原因」的話。
+issue #76 的條文照此調整；`password-rejected` 留在詞彙表裡但**沒有任何產生者**，PRD §2.4 已如實記錄。
 
-**判定 V3：部分 PASS。**
+**附帶的實測事實（不是本次改動的一部分，但影響讀報告的人）**：`ssh2` 的 `authHandler` 收到的
+`methodsLeft` 是**陣列**（`["publickey", …]`），不是協定上的逗號字串；第一次呼叫是 `null` 起手。
+把第一個當字串讀的程式會對每個情境都判成「讀不到」，而且不會報錯——V3 早期記錄的
+`methodsLeft: null` 因此**不是 ssh2 沒填，而是讀法錯了**，這裡更正。
+
+**判定 V3：PASS（原記為「部分 PASS」）。**
 
 - 連線層（主機連不上／逾時）**有可用的 `err.code`**，可精確映射。
-- 認證層**只有 `level`，`code` 是 undefined**，而且**使用者名稱錯與 key 被拒是逐字相同的錯誤**。
+- 認證層**只有 `level`，`code` 是 undefined**，而且**使用者名稱錯、key 被拒、密碼錯是逐字相同的錯誤**。
+- **密碼短語錯與缺少密碼短語可以分辨**，判準是 `parseKey` 的回傳值而不是拋出的例外；本輪已接成產品路徑，
+  兩條句子都有產生者、都有測試（含真實 `sshd` 的對照與反向對照）。
 
 **追查原因（不是套件能力不足）**：讀 `ssh2@1.17.0/lib/client.js:855–866`，這個錯誤是套件自己在「沒有下一個認證方法」時合成的：
 

@@ -116,6 +116,16 @@ export const REMOTE_FAILURES = {
     hint: () => '確認這台機器上的 key 檔還在、而且可以讀取，然後再試一次',
     nextStep: '確認 key 檔可以讀取，然後再試一次',
   },
+  'credential-store-failed': {
+    // The machine is in the list, but the secret meant to be remembered is not
+    // in the store. Saying "remembered" here would make every later connection
+    // ask again with no explanation, so the half that did work is said
+    // separately and this sentence says only what did not.
+    reason: 'credential-store-failed',
+    sentence: facts => `${fact(facts.name, '那台機器')} 已經加進清單，但密碼或密碼短語沒有存進系統的鑰匙圈，所以下次連線還是會問你。`,
+    hint: () => '到系統的鑰匙圈或密碼管理程式確認它允許儲存，或直接再連一次',
+    nextStep: '確認系統允許儲存，或再連一次',
+  },
   'credential-delete-failed': {
     // The machine left the list, but its stored secret did not. Saying "removed"
     // and meaning both halves is the failure this sentence exists to prevent:

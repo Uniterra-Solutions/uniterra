@@ -23,13 +23,30 @@
  *
  * The token the far gateway issues changes every time it starts, so nothing here
  * caches a URL: every connection asks the far end for the current one.
+ *
+ * One thing about keys decides whether a person is told what to do, and it is a
+ * property of `ssh2` rather than of SSH: `parseKey` never throws. It RESOLVES
+ * with an `Error` value, so a passphrase check written as `try`/`catch` catches
+ * nothing and silently passes every key. The answer is therefore read before any
+ * connection is made, by looking at what came back — see `gate.js`.
+ *
+ * A password is not guessed at here. Measured against a real sshd, nothing the
+ * client can observe separates a wrong password from a refused key; see the
+ * plan's VERIFICATION.md.
  */
 
 import { Client } from 'ssh2'
+import ssh2 from 'ssh2'
 import { createServer } from 'node:net'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+// `utils` is only on ssh2's CommonJS surface; the ESM wrapper does not re-export
+// it, so it is taken from the default export rather than named.
+const { utils } = ssh2
+
+import { inspectKey } from './gate.js'
 
 /** How long a connection may take to authenticate, in ms. */
 const READY_TIMEOUT_MS = 15_000
@@ -60,6 +77,21 @@ export function expandTilde(path) {
   if (path === '~') return homedir()
   if (path.startsWith('~/')) return join(homedir(), path.slice(2))
   return path
+}
+
+/**
+ * Read a private key the way the connection will read it.
+ *
+ * The passphrase reaches `parseKey` and nowhere else: no file is written, and
+ * the parsed key is not kept, so the secret does not outlive this call.
+ *
+ * @param options.path - the key file.
+ * @param options.passphrase - the passphrase the user supplied, if any.
+ * @returns the parsed key, or an `Error` describing what was wrong with it.
+ */
+async function openKey({ path, passphrase }) {
+  const text = readFileSync(path)
+  return await utils.parseKey(text, passphrase)
 }
 
 /**
@@ -139,6 +171,11 @@ export function classifyClientError(error) {
 /**
  * Open a tunnel from this computer's loopback to the far machine's gateway.
  *
+ * The passphrase is checked before a connection is made, because a key that
+ * cannot be read never reaches the network: `ssh2` refuses it locally, and
+ * saying so now is the difference between "type the passphrase" and "something
+ * went wrong, and this version cannot say what".
+ *
  * @param options.entry - the recorded connection.
  * @param options.password - a resolved password or passphrase, if one is needed.
  * @param options.hostVerifier - decides whether the far machine's key is trusted.
@@ -146,15 +183,20 @@ export function classifyClientError(error) {
  * @returns the connected client.
  * @throws when authentication fails, with `reason` and `ambiguous` attached.
  */
-export function openClient({ entry, password, hostVerifier, agentSocket }) {
-  return new Promise((resolve, reject) => {
+export async function openClient({ entry, password, hostVerifier, agentSocket }) {
+  if (entry.auth.kind === 'key' && entry.auth.keyPath !== null) {
+    const keyPath = expandTilde(entry.auth.keyPath)
+    const inspection = await inspectKey({ openKey, keyPath, passphrase: password })
+    if (inspection.kind === 'passphrase') {
+      throw Object.assign(new Error(inspection.reason), {
+        reason: inspection.reason, ambiguous: false, keyProblem: true,
+      })
+    }
+  }
+
+  return await new Promise((resolve, reject) => {
     const client = new Client()
     let settled = false
-    client.on('ready', () => {
-      if (settled) return
-      settled = true
-      resolve(client)
-    })
     client.on('error', (error) => {
       if (settled) return
       settled = true
@@ -164,6 +206,11 @@ export function openClient({ entry, password, hostVerifier, agentSocket }) {
       failure.ambiguous = verdict.ambiguous
       failure.cause = error
       reject(failure)
+    })
+    client.on('ready', () => {
+      if (settled) return
+      settled = true
+      resolve(client)
     })
     try {
       client.connect(connectSettings({ entry, password, hostVerifier, agentSocket }))

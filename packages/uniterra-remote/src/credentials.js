@@ -106,10 +106,17 @@ export async function deleteCredential({ ref }) {
  * A connection that references no credential gets none, which is the ordinary
  * case for a key that needs no passphrase and for a key held by the agent.
  *
+ * `supplied` is what the person typed for this one attempt. It is used and then
+ * forgotten: a secret typed for one connection is not written anywhere unless
+ * the person separately asked for it to be kept, and "not remembered" has to
+ * mean nothing is stored rather than something hidden.
+ *
  * @param options.entry - the recorded connection.
+ * @param options.supplied - a secret typed for this attempt, if one was.
  * @returns the secret, or undefined when none is stored or needed.
  */
-export async function resolveCredential({ entry }) {
+export async function resolveCredential({ entry, supplied }) {
+  if (typeof supplied === 'string' && supplied !== '') return supplied
   const ref = entry?.auth?.credentialRef
   if (typeof ref !== 'string' || ref === '') return undefined
   return await readCredential({ ref })

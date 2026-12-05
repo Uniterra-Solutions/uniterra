@@ -57,6 +57,10 @@ test('the ten failures carry the reasons the requirement names', () => {
     // a fallback sentence so an agent can branch on "unknown", and it sits with
     // the failures because the connection did not succeed.
     'connection-failed',
+    // The two failures that are the command's own and are about a secret: one
+    // where it could not be stored, one where it could not be deleted. Both are
+    // listed with the failures because the promise they break is a promise.
+    'credential-store-failed',
     // The one failure that is the command's own, not a connection's: a machine
     // that left the list while its stored secret stayed behind. It is a failure
     // rather than a notice because the person has to go and delete the secret.

@@ -18,6 +18,8 @@
  * the same file.
  */
 
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { CliError } from './errors.mjs';
 import {
   MUTABLE_FIELDS,
@@ -29,10 +31,11 @@ import {
   updateRemoteRecord,
 } from '../../packages/uniterra/src/remote-record.js';
 import { remoteSentence } from '../../packages/uniterra/src/remote-messages.js';
+import { defaultKeyDirectory, listKeys, noKeysSentence } from '../../packages/uniterra-remote/src/keys.js';
 
 /** The subcommands, in the order `help remote` presents them. */
 export const REMOTE_SUBCOMMANDS = [
-  'list', 'add', 'edit', 'test', 'use', 'current', 'connect', 'disconnect', 'remove',
+  'list', 'keys', 'add', 'edit', 'test', 'use', 'current', 'connect', 'disconnect', 'remove',
 ];
 
 /** Exit status for a refused subcommand. */
@@ -168,6 +171,175 @@ function subtaskList(home, args) {
   return 0;
 }
 
+/**
+ * `remote keys` — the keys this computer already has.
+ *
+ * This is the list the key chooser reads, answered by the same function the
+ * desktop calls, so the two entry points cannot describe the machine's keys
+ * differently. A machine with none is not shown an empty list: it is told how to
+ * make one and that pointing at another file is allowed.
+ */
+function subtaskKeys(args) {
+  const directory = optionValue(args, 'dir') ?? defaultKeyDirectory();
+  const listed = listKeys({ directory });
+  const missing = noKeysSentence();
+  printResult(args, {
+    ok: true,
+    directory,
+    keys: listed.keys,
+    empty: listed.keys.length === 0,
+    ...(listed.keys.length === 0 ? { message: missing.sentence, hint: missing.hint } : {}),
+  }, listed.keys.length === 0
+    ? [`uniterra: ${missing.sentence}`, `uniterra: ${missing.hint}`]
+    : [
+      ...listed.keys.map(key => `${key.name}  ${key.type}  ${key.fingerprint ?? '需要密碼短語'}${key.needsPassphrase ? '  （需要密碼短語）' : ''}`),
+    ]);
+  return 0;
+}
+
+/**
+ * The key's type prefix, for a credential name that names what it unlocks.
+ * @param name - the machine's name.
+ * @returns the credential name.
+ */
+function credentialNameOf(name) {
+  return `uniterra-remote-${name}`;
+}
+
+/**
+ * Read one secret from the terminal.
+ *
+ * A secret is never an argument: a command line is readable by every process on
+ * the machine through `ps`. It is typed where it is not echoed, and it is handed
+ * back to the caller only.
+ *
+ * The input is a parameter rather than `process.stdin` so that the one path
+ * which stores a remembered secret can be exercised with a terminal that is not
+ * this process's. Without that, the whole storage path would be reachable only
+ * by a person watching, and nothing would hold it.
+ *
+ * @param prompt - what to ask for.
+ * @param input - where to read it from; this process's own by default.
+ * @returns the secret, or undefined when there is no terminal to ask at.
+ */
+function askSecret(prompt, input = process.stdin) {
+  return new Promise((resolve) => {
+    if (!input.isTTY) {
+      resolve(undefined);
+      return;
+    }
+    const stdin = input;
+    let typed = '';
+    process.stderr.write(prompt);
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding('utf8');
+    const finish = (value) => {
+      stdin.setRawMode(false);
+      stdin.pause();
+      stdin.removeListener('data', onData);
+      process.stderr.write('\n');
+      resolve(value);
+    };
+    const onData = (chunk) => {
+      for (const character of chunk) {
+        if (character === '\r' || character === '\n') {
+          finish(typed === '' ? undefined : typed);
+          return;
+        }
+        if (character === '\u0003') {
+          finish(undefined);
+          return;
+        }
+        if (character === '\u007f' || character === '\b') {
+          typed = typed.slice(0, -1);
+          continue;
+        }
+        typed += character;
+      }
+    };
+    stdin.on('data', onData);
+  });
+}
+
+/**
+ * The secret a person typed for this one attempt, if the connection needs one.
+ *
+ * A password connection needs its password; a key connection needs its
+ * passphrase only when the key is protected. Asking for one that is not needed
+ * is how a person is made to type a secret that changes nothing, and not asking
+ * when one is needed is how a hang looks. The prompt is written to the terminal,
+ * never echoed, and never appears on a command line.
+ *
+ * @param args - the subcommand's arguments.
+ * @param entry - the recorded connection.
+ * @returns `{ password }` with the secret, or `{}` when nothing is needed.
+ */
+async function typedSecretFor(args, entry, input) {
+  if (hasFlag(args, 'no-prompt')) return {};
+  // A secret is asked for only where a person is watching it be asked for: the
+  // machine-readable answer must never have a prompt mixed into it, and a test
+  // or an agent has no terminal to type at.
+  if (wantsJson(args)) return {};
+  if (entry.auth.kind === 'agent') return {};
+  if (entry.auth.kind === 'password') {
+    const stored = entry.auth.credentialRef === null
+      ? undefined
+      : await resolveStoredCredential(entry.auth.credentialRef);
+    if (stored !== undefined && stored !== '') return {};
+    const typed = await askSecret(`Password for ${entry.user}@${entry.host}: `, input);
+    return typed === undefined ? {} : { password: typed };
+  }
+  // A key: only a protected one needs a passphrase, and only the key's own file
+  // can say which it is.
+  const protectedKey = keyIsProtected(entry.auth.keyPath);
+  if (!protectedKey) return {};
+  const stored = entry.auth.credentialRef === null
+    ? undefined
+    : await resolveStoredCredential(entry.auth.credentialRef);
+  if (stored !== undefined && stored !== '') return {};
+  const typed = await askSecret(`Passphrase for ${entry.auth.keyPath}: `, input);
+  return typed === undefined ? {} : { password: typed };
+}
+
+/**
+ * Whether a key file is protected by a passphrase.
+ * @param keyPath - the recorded key path, possibly with a leading `~`.
+ * @returns whether a passphrase is needed to read it.
+ */
+function keyIsProtected(keyPath) {
+  if (typeof keyPath !== 'string' || keyPath === '') return false;
+  const found = listKeys({ directory: dirname(expandKeyPath(keyPath)) })
+    .keys.find(key => key.path === expandKeyPath(keyPath));
+  return found !== undefined && found.needsPassphrase === true;
+}
+
+/**
+ * A recorded key path with a leading `~` resolved.
+ * @param keyPath - the recorded value.
+ * @returns the path as the file system knows it.
+ */
+function expandKeyPath(keyPath) {
+  if (keyPath === '~') return homedir();
+  return keyPath.startsWith('~/') ? join(homedir(), keyPath.slice(2)) : keyPath;
+}
+
+/**
+ * A stored secret, or undefined when the store holds none.
+ * @param ref - the credential name.
+ * @returns the secret, or undefined.
+ */
+async function resolveStoredCredential(ref) {
+  let credentials;
+  try {
+    credentials = await loadTransportFrom('../../packages/uniterra-remote/src/credentials.js');
+  } catch {
+    return undefined;
+  }
+  if (credentials === undefined) return undefined;
+  return await credentials.readCredential({ ref });
+}
+
 /** `remote current` — which machine would be shown. */
 function subtaskCurrent(home, args) {
   const machines = readOrReport(home, args);
@@ -231,7 +403,7 @@ async function entryFromArgs(args, existing, home, taken) {
 }
 
 /** `remote add` — remember one machine. */
-async function subtaskAdd(home, args) {
+async function subtaskAdd(home, args, input) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = optionValue(args, 'name');
@@ -242,6 +414,11 @@ async function subtaskAdd(home, args) {
   const taken = new Set(read.connections.map(entry => entry.localPort));
   const entry = await entryFromArgs(args, undefined, home, taken);
   if (entry === undefined) return FAILED;
+  // A password is never "on" by accident: it is stored only when the person
+  // asked for it to be remembered, and the name it is filed under is recorded so
+  // the record still names a secret rather than carrying one.
+  const remember = hasFlag(args, 'remember');
+  if (remember) entry.auth.credentialRef = entry.auth.credentialRef ?? credentialNameOf(entry.name);
   try {
     updateRemoteRecord({ home, change: record => ({
       current: record.current,
@@ -250,8 +427,28 @@ async function subtaskAdd(home, args) {
   } catch (error) {
     return fail(args, 'write-failed', {}, { detail: String(error.message) });
   }
-  printResult(args, { ok: true, added: entry.name, localPort: entry.localPort, remotePort: entry.remotePort },
-    [`uniterra: added ${entry.name} (${entry.user}@${entry.host}:${entry.port}), local port ${String(entry.localPort)}`]);
+  if (!remember) {
+    printResult(args, { ok: true, added: entry.name, localPort: entry.localPort, remotePort: entry.remotePort },
+      [`uniterra: added ${entry.name} (${entry.user}@${entry.host}:${entry.port}), local port ${String(entry.localPort)}`]);
+    return 0;
+  }
+  const secret = await askSecret('Password or passphrase to remember: ', input);
+  if (secret === undefined) {
+    // The machine is in the list and nothing was stored. Saying so is the truth:
+    // "remembered" and "added but asks every time" are different promises.
+    printResult(args, { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: false },
+      [`uniterra: added ${entry.name}; nothing was typed, so no secret was stored`]);
+    return 0;
+  }
+  const stored = await storeStoredCredential(entry.auth.credentialRef, secret);
+  if (!stored.ok) {
+    return fail(args, 'credential-store-failed', { name: entry.name }, {
+      added: entry.name,
+      detail: stored.detail,
+    });
+  }
+  printResult(args, { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: true },
+    [`uniterra: added ${entry.name}; the secret is in this system's credential store, not in the list of machines`]);
   return 0;
 }
 
@@ -366,7 +563,7 @@ async function subtaskUse(home, args) {
  * The transport lives in the remote bundle; when it is not installed this
  * answers with the sentence that says so, which is also what the gate checks.
  */
-async function subtaskTest(home, args) {
+async function subtaskTest(home, args, input) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = positionalsOf(args, [])[0];
@@ -379,7 +576,12 @@ async function subtaskTest(home, args) {
   if (transport === undefined) {
     return fail(args, 'remote-plugin-missing', existing);
   }
-  const outcome = await transport.testConnection({ entry: existing, home, agentSocket: process.env.SSH_AUTH_SOCK });
+  const outcome = await transport.testConnection({
+    entry: existing,
+    home,
+    agentSocket: process.env.SSH_AUTH_SOCK,
+    ...await typedSecretFor(args, existing, input),
+  });
   if (outcome.ok) {
     printResult(args, { ok: true, name: existing.name, ...outcome.facts },
       [`uniterra: ${existing.name} answered`]);
@@ -446,6 +648,33 @@ async function deleteStoredCredential(ref) {
 }
 
 /**
+ * Store a secret in this system's credential store, and report what really
+ * happened to it.
+ *
+ * The store is read back after the write, because "stored" is a claim about a
+ * secret being somewhere, and a store that answered success and kept nothing
+ * would make that claim false.
+ *
+ * @param ref - the credential name.
+ * @param secret - the secret.
+ * @returns whether it is there, and why not.
+ */
+async function storeStoredCredential(ref, secret) {
+  let credentials;
+  try {
+    credentials = await loadTransportFrom('../../packages/uniterra-remote/src/credentials.js');
+  } catch (error) {
+    return { ok: false, detail: String(error?.message ?? error) };
+  }
+  if (credentials === undefined) return { ok: false, detail: 'the credential store module could not be loaded' };
+  const written = await credentials.storeCredential({ ref, secret });
+  if (!written.stored) return { ok: false, detail: written.detail === '' ? 'the system refused to store it' : written.detail };
+  const held = await credentials.readCredential({ ref });
+  if (held === undefined || held === '') return { ok: false, detail: 'the system did not keep the secret it was given' };
+  return { ok: true, detail: '' };
+}
+
+/**
  * Load the transport the remote bundle provides, if it is installed.
  *
  * A missing bundle is an ordinary state, not a crash: the record and the command
@@ -476,7 +705,7 @@ export async function loadTransportFrom(specifier) {
 }
 
 /** `remote connect` — open a tunnel to the current machine. */
-async function subtaskConnect(home, args) {
+async function subtaskConnect(home, args, input) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = positionalsOf(args, [])[0] ?? read.current;
@@ -498,6 +727,7 @@ async function subtaskConnect(home, args) {
     // one fact it needs (REQ-A-C-1).
     agentSocket: process.env.SSH_AUTH_SOCK,
     approveRemoteStart: hasFlag(args, 'approve-remote-start'),
+    ...await typedSecretFor(args, existing, input),
   });
   if (!outcome.ok) {
     if (outcome.kind === 'needs-approval') return fail(args, 'remote-backend-down', { ...existing, ...outcome.facts });
@@ -539,7 +769,7 @@ export function portRange() {
  * @param options.home - the product home.
  * @returns the exit status.
  */
-export async function commandRemote(args, { home }) {
+export async function commandRemote(args, { home, stdin }) {
   const [first, ...rest] = args;
   if (first === undefined || first === '--help' || first === '-h') {
     process.stdout.write(remoteHelp());
@@ -547,13 +777,14 @@ export async function commandRemote(args, { home }) {
   }
   switch (first) {
     case 'list': return subtaskList(home, rest);
+    case 'keys': return subtaskKeys(rest);
     case 'current': return subtaskCurrent(home, rest);
-    case 'add': return subtaskAdd(home, rest);
+    case 'add': return subtaskAdd(home, rest, stdin);
     case 'edit': return subtaskEdit(home, rest);
     case 'remove': return subtaskRemove(home, rest);
     case 'use': return subtaskUse(home, rest);
-    case 'test': return subtaskTest(home, rest);
-    case 'connect': return subtaskConnect(home, rest);
+    case 'test': return subtaskTest(home, rest, stdin);
+    case 'connect': return subtaskConnect(home, rest, stdin);
     case 'disconnect': return subtaskDisconnect(home, rest);
     default: {
       const near = REMOTE_SUBCOMMANDS.filter(name => name.startsWith(first.slice(0, 2)));
@@ -579,21 +810,26 @@ so both answer from the same facts.
 
 Subcommands:
   list                                  show every machine, and which is current
+  keys [--dir PATH]                     show the keys this computer already has,
+                                        each with its name and fingerprint
   add --name N --host H --user U        add a machine (asks for --auth key|agent|password)
-      [--auth A] [--port P] [--key PATH] [--credential NAME]
+      [--auth A] [--port P] [--key PATH] [--credential NAME] [--remember]
       [--local-port P] [--remote-port P] [--remote-home PATH]
   edit --name N [same options]          change one machine
-  test <name>                           contact it and report what happened
+  test <name> [--no-prompt]             contact it and report what happened
   use <name>                            show that machine
   use --local                           go back to this computer
   current                               say which machine is shown
-  connect [name] [--approve-remote-start]
+  connect [name] [--approve-remote-start] [--no-prompt]
                                         open a tunnel to the machine
   disconnect                            close the tunnel (the far end keeps running)
   remove <name> [--forget-credential]   forget it; its stored credential stays unless asked
                                         --forget-credential deletes that credential too
 
 Options:
+  --remember       ask for a password or passphrase now and store it in this
+                   system's credential store; without it nothing is stored
+  --no-prompt      never ask for a secret; use only what is already stored
   --json           print the answer as JSON, on failure as well as success
 
 Local ports are chosen inside ${String(PORT_RANGE.from)}-${String(PORT_RANGE.to)} and stored, so the

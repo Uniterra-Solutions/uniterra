@@ -75,15 +75,20 @@ export function hostVerifierFor({ pinned }) {
 /**
  * Contact one machine and report what happened, without opening a tunnel.
  * @param options.entry - the recorded connection.
- * @param options.home - the product directory.
+ * @param options.password - a secret typed for this attempt, if one was.
+ * @param options.agentSocket - where the agent listens.
  * @returns the outcome.
  */
-export async function testConnection({ entry, agentSocket }) {
-  const password = await resolveCredential({ entry })
+export async function testConnection({ entry, password: supplied, agentSocket, steps }) {
+  const overrides = Object.fromEntries(
+    Object.entries(steps ?? {}).filter(([, step]) => typeof step === 'function'),
+  )
+  const run = { ...DEFAULT_STEPS, ...overrides }
+  const password = await run.resolveCredential({ entry, supplied })
   const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint })
   let client
   try {
-    client = await openClient({ entry, password, hostVerifier: verifier, agentSocket })
+    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket })
   } catch (error) {
     return {
       ok: false,
@@ -133,7 +138,7 @@ const DEFAULT_STEPS = {
  * @param options.steps - the steps to run, for a test that replaces one; the real ones by default.
  * @returns the outcome, with the URL to open.
  */
-export async function connectTunnel({ entry, approveRemoteStart, agentSocket, steps }) {
+export async function connectTunnel({ entry, approveRemoteStart, agentSocket, password: supplied, steps }) {
   // A step left out keeps its real implementation. Spreading alone would let an
   // explicit `undefined` replace a step with nothing, turning "not replaced"
   // into "silently skipped" — the exact shape of failure this seam exists to
@@ -142,7 +147,7 @@ export async function connectTunnel({ entry, approveRemoteStart, agentSocket, st
     Object.entries(steps ?? {}).filter(([, step]) => typeof step === 'function'),
   )
   const run = { ...DEFAULT_STEPS, ...overrides }
-  const password = await run.resolveCredential({ entry })
+  const password = await run.resolveCredential({ entry, supplied })
   const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint })
 
   let client

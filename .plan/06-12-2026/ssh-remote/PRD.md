@@ -220,6 +220,13 @@ issue 自己寫的依賴是：#72 是全部的前置，其餘五張「Related to
 
 **改哪個模組**
 
+**實作現況（2026-12-06，本輪補完）**：`keys.js` 的 `listKeys({ directory })` 是唯一的 key 清單來源，
+`bin/lib/remote.mjs` 的 `remote keys` 與桌面讀的是同一個函式。指紋用 `fingerprintOf`（`SHA256:` 加 base64 去 padding），
+**實測與 `ssh-keygen -lf` 逐字相同**；受密碼短語保護的私鑰仍列出並標 `needsPassphrase`。
+密碼短語的判定在 `packages/uniterra-remote/src/gate.js` 的 `inspectKey`：讀 `parseKey` 的**回傳值**（它 resolve 一個
+`Error`，不 throw）。`password-rejected` **沒有任何產生者**，理由與實測見 `VERIFICATION.md` 的 V3——那不是漏接，
+是量測後認定不可達；PRD §2.4 已如實記錄並加上 F6b。
+
 - **新增** `packages/uniterra-remote/src/keys.js`
   - `listLocalKeys()`：掃 `~/.ssh/` 的 `id_*`、`*.pub`，用 `ssh2.utils.parseKey()` 取型別與指紋（`ssh2` 有 `ssh2.utils.parseKey`，需以實測確認 API 名）。**桌面與 CLI 共用同一份**，否則指紋格式會不一致。
   - `listAgentKeys()`：`ssh2` 的 `agent:'pageant'|'openssh'` + `SSH_AUTH_SOCK`。**V2 決定這條是否可用**。
