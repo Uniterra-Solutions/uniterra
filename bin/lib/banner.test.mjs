@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  bannerOf, bannerVerdictOf, dismissBanner, FREE_FRACTION_THRESHOLD, readSpaceState, spaceStatePathOf, thresholdOf,
-  writeSpaceState,
+  bannerOf, bannerVerdictOf, dismissBanner, FREE_FRACTION_THRESHOLD, readSpaceState, recordShown, spaceStatePathOf,
+  thresholdOf, writeSpaceState,
 } from './banner.mjs';
 
 const GB = 1024 ** 3;
@@ -177,3 +177,65 @@ function readdirSyncSafe(path) {
     return [];
   }
 }
+
+describe('it speaks a bounded number of times', () => {
+  const loud = { totalBytes: 9 * GB, reclaimableBytes: 3 * GB, volume: undefined };
+  const now = new Date('2026-12-05T12:00:00.000Z');
+
+  it('shows once to a person who never answers, and then stops', () => {
+    // REQ-F-F6-1: once, and not again within five opens. A banner that returns on
+    // every launch is the "learned past" failure the requirement names.
+    let state = {};
+    const first = bannerVerdictOf({ ...loud, state, now });
+    assert.equal(first.show, true);
+    state = { shownCount: 1 };
+    for (let open = 0; open < 5; open += 1) {
+      assert.equal(bannerVerdictOf({ ...loud, state, now }).show, false);
+    }
+  });
+
+  it('counts a showing', () => {
+    const h = home();
+    recordShown(h, now);
+    assert.equal(readSpaceState(h).shownCount, 1);
+    assert.equal(readSpaceState(h).lastShownAt, now.toISOString());
+  });
+
+  it('still speaks after thirty days have passed since a dismissal', () => {
+    const later = new Date('2027-01-20T12:00:00.000Z');
+    const verdict = bannerVerdictOf({
+      ...loud,
+      state: { dismissedAt: '2026-12-01T12:00:00.000Z', footprintAtDismissal: 9 * GB },
+      now: later,
+    });
+    assert.equal(verdict.show, true);
+  });
+});
+
+describe('the growth boundary', () => {
+  const now = new Date('2026-12-10T12:00:00.000Z');
+
+  it('speaks when the footprint grew by exactly 2 GB', () => {
+    // The requirement says "2 GB 以上", which includes 2.0.
+    const verdict = bannerVerdictOf({
+      totalBytes: 11 * GB,
+      reclaimableBytes: 3 * GB,
+      volume: undefined,
+      state: { dismissedAt: '2026-12-01T12:00:00.000Z', footprintAtDismissal: 9 * GB },
+      now,
+    });
+    assert.equal(verdict.show, true);
+    assert.match(verdict.reason, /grew/u);
+  });
+
+  it('stays quiet just below 2 GB', () => {
+    const verdict = bannerVerdictOf({
+      totalBytes: 10.9 * GB,
+      reclaimableBytes: 3 * GB,
+      volume: undefined,
+      state: { dismissedAt: '2026-12-01T12:00:00.000Z', footprintAtDismissal: 9 * GB },
+      now,
+    });
+    assert.equal(verdict.show, false);
+  });
+});

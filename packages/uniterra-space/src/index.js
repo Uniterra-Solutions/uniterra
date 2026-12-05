@@ -21,7 +21,7 @@
  * (REQ-F-F6-3).
  */
 
-import { readSpaceState } from '../../../bin/lib/banner.mjs'
+import { readSpaceState, recordShown } from '../../../bin/lib/banner.mjs'
 import { spaceModelOf } from '../../../bin/lib/space.mjs'
 import { bannerOf, bannerVerdictOf, dismissBanner } from '../../../bin/lib/banner.mjs'
 import { sizeText } from '../../../bin/lib/footprint.mjs'
@@ -91,6 +91,14 @@ function bannerModelOf(home) {
     { totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes },
     sizeText,
   )
+  // Record that it was shown, so a person who never presses the button is not
+  // asked again on the next launch (REQ-F-F6-1). Failing to record costs one
+  // extra showing, never the banner.
+  try {
+    recordShown(home)
+  } catch {
+    // The banner is still owed to this launch.
+  }
   return {
     status: 'show',
     show: true,

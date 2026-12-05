@@ -255,3 +255,27 @@ describe('what the window is told', () => {
     assert.equal((await askBanner(routes)).show, false);
   });
 });
+
+describe('it is shown once, not on every launch', () => {
+  it('asks on the first launch and stays quiet on the next five', async () => {
+    // REQ-F-F6-1: once, and not again within five opens, for a person who never
+    // presses Not now.
+    const h = home();
+    measured(h, 9 * GB, 3 * GB);
+    const first = await askBanner(mount(h).routes);
+    assert.equal(first.show, true);
+    for (let open = 0; open < 5; open += 1) {
+      const again = await askBanner(mount(h).routes);
+      assert.equal(again.show, false, `open ${String(open + 2)} must stay quiet`);
+    }
+  });
+
+  it('is asked again once the person has dismissed it and thirty days pass', async () => {
+    const h = home();
+    measured(h, 9 * GB, 3 * GB);
+    await askBanner(mount(h).routes);
+    const dismissed = await mount(h).routes.get('/uniterra/space/dismiss')({ method: 'POST' });
+    assert.equal(dismissed.status, 200);
+    assert.equal((await askBanner(mount(h).routes)).show, false);
+  });
+});

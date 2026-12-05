@@ -37,6 +37,15 @@ export const QUIET_PERIOD_MS = 30 * 24 * 60 * 60 * 1000;
 /** How much growth ends the quiet period early, in bytes (2 GB). */
 export const GROWTH_THRESHOLD = 2 * 1024 ** 3;
 
+/**
+ * How many times the banner may appear before it stops asking on its own.
+ *
+ * REQ-F-F6-1 says once, and forbids it appearing within five opens. A person who
+ * never presses "not now" would otherwise see it on every launch, which is the
+ * failure the requirement names: the banner becomes noise and is learned past.
+ */
+export const SHOWN_LIMIT = 1;
+
 /** The preference file this module owns, beside the record and nothing else's. */
 export function spaceStatePathOf(home) {
   return join(home, 'occupancy', 'space.json');
@@ -56,6 +65,8 @@ export function readSpaceState(home) {
     return {
       ...(typeof parsed.dismissedAt === 'string' ? { dismissedAt: parsed.dismissedAt } : {}),
       ...(Number.isSafeInteger(parsed.footprintAtDismissal) ? { footprintAtDismissal: parsed.footprintAtDismissal } : {}),
+      ...(Number.isSafeInteger(parsed.shownCount) ? { shownCount: parsed.shownCount } : {}),
+      ...(typeof parsed.lastShownAt === 'string' ? { lastShownAt: parsed.lastShownAt } : {}),
       ...(Number.isSafeInteger(parsed.keepVersions) ? { keepVersions: parsed.keepVersions } : {}),
     };
   } catch {
@@ -118,18 +129,30 @@ export function thresholdOf({ totalBytes, reclaimableBytes, volume }) {
  * @returns {{show: boolean, reason: string}} the verdict.
  */
 export function bannerVerdictOf({ totalBytes, reclaimableBytes, volume, state, now = new Date() }) {
-  const threshold = thresholdOf({ totalBytes, reclaimableBytes, volume });
-  if (!threshold.speak) return { show: false, reason: threshold.reason };
-  if (state.dismissedAt === undefined) return { show: true, reason: threshold.reason };
-  const dismissed = Date.parse(state.dismissedAt);
-  if (!Number.isFinite(dismissed)) return { show: true, reason: threshold.reason };
-  if (now.getTime() - dismissed > QUIET_PERIOD_MS) {
-    return { show: true, reason: 'thirty days have passed since it was dismissed' };
+  const threshold = thresholdOf({ totalBytes, reclaimableBytes, volume })
+  if (!threshold.speak) return { show: false, reason: threshold.reason }
+  const shown = Number.isSafeInteger(state.shownCount) ? state.shownCount : 0
+  const dismissed = state.dismissedAt === undefined ? undefined : Date.parse(state.dismissedAt)
+
+  if (dismissed !== undefined && Number.isFinite(dismissed)) {
+    // A person who answered gets three ways back to being asked: the quiet
+    // period ends, the footprint grew by another 2 GB, or the threshold was
+    // crossed afresh below.
+    if (now.getTime() - dismissed > QUIET_PERIOD_MS) {
+      return { show: true, reason: 'thirty days have passed since it was dismissed' }
+    }
+    if (state.footprintAtDismissal !== undefined && totalBytes - state.footprintAtDismissal >= GROWTH_THRESHOLD) {
+      return { show: true, reason: 'the footprint grew by another 2 GB since it was dismissed' }
+    }
+    return { show: false, reason: 'it was dismissed recently and the footprint has not grown much' }
   }
-  if (state.footprintAtDismissal !== undefined && totalBytes - state.footprintAtDismissal > GROWTH_THRESHOLD) {
-    return { show: true, reason: 'the footprint grew by another 2 GB since it was dismissed' };
+
+  // Nobody answered: it is shown a bounded number of times and then stops, so a
+  // person who never presses the button is not asked on every launch (REQ-F-F6-1).
+  if (shown >= SHOWN_LIMIT) {
+    return { show: false, reason: 'it has been shown already and was not answered' }
   }
-  return { show: false, reason: 'it was dismissed recently and the footprint has not grown much' };
+  return { show: true, reason: threshold.reason }
 }
 
 /**
@@ -165,4 +188,31 @@ export function dismissBanner(home, { totalBytes }, now = new Date()) {
  */
 export function bannerLinesOf(banner) {
   return [banner.title, banner.body];
+}
+
+/**
+ * Record that the banner was shown, so it does not appear on every launch.
+ *
+ * Counted separately from a dismissal: a person who never answers is not
+ * refusing, they simply have not looked, and the requirement caps the showing
+ * either way.
+ * @param {string} home - the product home.
+ * @param {Date} [now] - the clock.
+ */
+export function recordShown(home, now = new Date()) {
+  const state = readSpaceState(home);
+  const shown = (Number.isSafeInteger(state.shownCount) ? state.shownCount : 0) + 1;
+  writeSpaceState(home, { ...state, shownCount: shown, lastShownAt: now.toISOString() });
+}
+
+/**
+ * Reset the count when the conditions change enough to be worth saying again.
+ * @param {string} home - the product home.
+ */
+export function resetShown(home) {
+  const state = readSpaceState(home);
+  const { shownCount, lastShownAt, ...rest } = state;
+  void shownCount;
+  void lastShownAt;
+  writeSpaceState(home, rest);
 }
