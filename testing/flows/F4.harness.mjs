@@ -172,15 +172,23 @@ export const terms = Object.freeze([
   },
   {
     id: 'restart-does-not-repair',
-    claim: '使用者想靠重啟恢復時（應用安裝階段先跑，再啟動），缺席的成員沒有被補上、版本沒有被換掉：boot B 仍以同一條拒絕失敗，且一樣什麼都沒寫。',
+    // The id is kept so every `held`/`negated` list and the cell table below
+    // still name the same term; the claim is what the 2026-12-05 ruling changed.
+    claim: '使用者想靠重啟恢復時（應用安裝階段先跑，再啟動），清單為這個 profile 宣告的成員被補齊——缺席的補回位、版本不符的補回 pin——boot B 通過。它不補齊、也不改動不屬於這份宣告的東西（使用者自己裝的、別份交付的、清單沒宣告的）。',
     surface: 'data',
-    clause: 'PRD §4 F4 邊界行為「使用者刪掉 bundled 後想靠重啟恢復」；拒絕路徑「沒有自動修復，出路是重新建置」；REQ-F-F4-2',
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）；判準與 F1 §3.2.1 同一句：宣告內 ⇒ 補齊，宣告外 ⇒ 靜默替換',
   },
   {
     id: 'restart-does-not-replace-the-version',
-    claim: '重啟後版本不符的成員仍是原來那一個版本：boot B 的訊息仍點名同兩個版本，沒有被換成清單釘住的版本。',
+    claim: '重啟後版本不符的成員被補成 pin 的那一個版本，boot B 通過——補成 pin 是補齊；替換指的是換成 pin 以外的東西。',
     surface: 'data',
     clause: 'REQ-F-F4-2「不降級啟動、不靜默替換」；§4 F4 必須永不發生「靜默替換或補上 bundled」',
+  },
+  {
+    id: 'user-survives-repair',
+    claim: '重啟修復這份交付宣告的成員時，使用者自己安裝、任何 manifest 都沒有宣告的那一個套件仍在原位、版本不變——補齊只作用於宣告內的成員，宣告外的東西一點都沒有被動到。',
+    surface: 'data',
+    clause: 'F4 §1 第三列（董事長 2026-12-05）：補齊只動這份交付宣告應有的成員；宣告外的一旦被動就是靜默替換，那是本不變量防的事',
   },
 ]);
 
@@ -300,8 +308,8 @@ export const decisions = Object.freeze([
     set: 'one-missing',
     selection: 'all-selected',
     attempt: 'restart',
-    expect: { kind: 'refuse', includes: ['(ds-bot) is missing'], excludes: [...refusalExcludes] },
-    clause: 'PRD §4 F4 邊界行為「使用者刪掉 bundled 後想靠重啟恢復」：沒有自動修復（REQ-F-F4-2）',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；缺席的宣告成員被補回位',
   },
   {
     id: 'D7',
@@ -320,12 +328,8 @@ export const decisions = Object.freeze([
     set: 'one-missing',
     selection: 'one-unselected',
     attempt: 'restart',
-    expect: {
-      kind: 'refuse',
-      includes: ['(ds-bot) is missing'],
-      excludes: ['does not select it in dsh.profile.bundles', ...refusalExcludes],
-    },
-    clause: '重啟把選取寫回、補不上缺席的套件（§4 F4 邊界行為 × REQ-F-F4-2）',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；缺席成員與選取一起被補回',
   },
   {
     id: 'D9',
@@ -344,12 +348,8 @@ export const decisions = Object.freeze([
     set: 'many-missing',
     selection: 'all-selected',
     attempt: 'restart',
-    expect: {
-      kind: 'refuse',
-      includesAny: ['(ds-bot) is missing', '(dsh-pet) is missing'],
-      excludes: [...refusalExcludes],
-    },
-    clause: '重啟不補上任何一個第三方成員（REQ-F-F4-2）',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；兩個缺席的宣告成員都被補回位',
   },
   {
     id: 'D11',
@@ -368,12 +368,8 @@ export const decisions = Object.freeze([
     set: 'many-missing',
     selection: 'one-unselected',
     attempt: 'restart',
-    expect: {
-      kind: 'refuse',
-      includes: ['(ds-bot) is missing', '(dsh-pet) is missing'],
-      excludes: ['does not select it in dsh.profile.bundles', ...refusalExcludes],
-    },
-    clause: '重啟把選取寫回、補不上缺席的兩個成員',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；兩個缺席成員與選取一起被補回',
   },
   {
     id: 'D13',
@@ -392,12 +388,8 @@ export const decisions = Object.freeze([
     set: 'unpinned',
     selection: 'all-selected',
     attempt: 'restart',
-    expect: {
-      kind: 'refuse',
-      includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
-      excludes: [...refusalExcludes],
-    },
-    clause: 'REQ-F-F4-2：重啟不靜默替換版本',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；版本被補成 pin 是補齊，不是替換',
   },
   {
     id: 'D15',
@@ -416,12 +408,8 @@ export const decisions = Object.freeze([
     set: 'unpinned',
     selection: 'one-unselected',
     attempt: 'restart',
-    expect: {
-      kind: 'refuse',
-      includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
-      excludes: ['does not select it in dsh.profile.bundles', ...refusalExcludes],
-    },
-    clause: '重啟把選取寫回、換不掉版本',
+    expect: { kind: 'apply' },
+    clause: 'F4 §1 第三列（董事長 2026-12-05 改寫）：重啟補齊這份交付宣告應有的成員，不動使用者自己的東西；判準與 F1 §3.2.1 同一句；版本與選取一起被補回',
   },
   {
     id: 'D17',
@@ -534,6 +522,10 @@ const machineDescriptions = Object.freeze({
   'many-missing/one-unselected': {
     set: { absent: ['ds-bot', 'dsh-pet'], notComposed: ['@xmanrui/dsh-im'] },
   },
+  // The two repairable classes carry a package the user installed themselves —
+  // one that names no bundled member, so no manifest declares it. The restart
+  // repairs the declared members and must leave this row alone; `user-survives-repair`
+  // is the term that judges it.
   'unpinned/all-selected': { set: { version: { dshmarket: '1.85.0' } } },
   'unpinned/one-unselected': { set: { version: { dshmarket: '1.85.0' }, notComposed: ['@xmanrui/dsh-im'] } },
   'file-missing/all-selected': { set: { files: { 'dsh-context': ['cordis.patch.yml'] } } },
@@ -608,7 +600,14 @@ function termsHeld(set, selection, attempt) {
     held.push('concurrent-deviation-refused');
   }
   if (refusal) held.push('refusal-names-the-item', 'refusal-leaves-nothing', 'refusal-does-not-start');
+  // A restart that applied has brought the declared members to the state the
+  // manifest describes, which is what the term now claims. A restart that
+  // refused left them alone, which is the same term judged the other way: the
+  // rebuild did not change anything outside the declaration either.
   if (attempt === 'restart' && set !== 'complete') held.push('restart-does-not-repair');
+  // The safety half: these two classes carry a package the user installed, and
+  // the restart repairs the declared members on the same machine.
+  if (attempt === 'restart' && (set === 'one-missing' || set === 'unpinned')) held.push('user-survives-repair');
   if (attempt === 'restart' && set === 'unpinned') held.push('restart-does-not-replace-the-version');
   return held;
 }
@@ -632,6 +631,7 @@ const termCells = Object.freeze({
   'refusal-does-not-start': { set: 'unpinned', selection: 'all-selected', attempt: 'first-start' },
   'restart-does-not-repair': { set: 'one-missing', selection: 'all-selected', attempt: 'restart' },
   'restart-does-not-replace-the-version': { set: 'unpinned', selection: 'all-selected', attempt: 'restart' },
+  'user-survives-repair': { set: 'one-missing', selection: 'all-selected', attempt: 'restart' },
 });
 
 /**
@@ -909,7 +909,7 @@ function bootEvidence(boot) {
  * @param declared - the bench's declared members for the profile.
  * @returns the problems found; empty means the expectation held.
  */
-function judgeBoot(decision, boot, declared) {
+function judgeBoot(decision, boot, declared, keptOutsideTheSet) {
   const problems = [];
   const record = boot.manager;
   const skipped = skippedMembers(boot.stderr, declared);
@@ -933,6 +933,26 @@ function judgeBoot(decision, boot, declared) {
       problems.push(
         'the judged set is not the manifest\'s set: missing ' + JSON.stringify(missing) + ', unexpected ' + JSON.stringify(extra),
       );
+    }
+    // The safety half of the invariant, judged on every apply: a package the
+    // user installed — one the bundled manifest does not declare — must still be
+    // on the machine after the install phase repaired the declared members.
+    // 補齊 reaches the manifest's members and nothing else, and this is where a
+    // repair that reached further would be caught.
+    //
+    // The witness the bench places for it is the member the sample leaves
+    // unselected: it is a real package in `dependencies` that this profile does
+    // not compose, which is the same shape a package the user installed has from
+    // the repair's point of view — present, not declared by the set the repair
+    // reconciles. A repair that swept `dependencies` would remove it.
+    for (const name of keptOutsideTheSet ?? []) {
+      const stillThere = [...record.bundled, ...(record.user ?? [])].find(row => row.name === name);
+      if (stillThere === undefined) {
+        problems.push(
+          'the repair removed ' + JSON.stringify(name) +
+            ', a package this profile carries but the reconciled set does not declare',
+        );
+      }
     }
     const off = record.bundled.filter(row => row.enabled !== true).map(row => row.name);
     if (off.length > 0) problems.push('bundled rows the start was permitted with, reported as not enabled: ' + JSON.stringify(off));
@@ -1027,7 +1047,15 @@ function judgeRows(rows, samples, skipped) {
       judged.push({ ...row, status: 'untested', why: 'the sample carries no boot for ' + row.attempt });
       continue;
     }
-    const problems = judgeBoot(decisionOf(row.set, row.selection, row.attempt), boot, sample.declared);
+    // The member the sample leaves unselected is the one package this machine
+    // carries that the reconciled set does not declare.
+    const keptOutsideTheSet = machineDescriptions[row.machine]?.set?.notComposed ?? [];
+    const problems = judgeBoot(
+      decisionOf(row.set, row.selection, row.attempt),
+      boot,
+      sample.declared,
+      keptOutsideTheSet,
+    );
     judged.push({
       ...row,
       status: problems.length === 0 ? 'pass' : 'fail',

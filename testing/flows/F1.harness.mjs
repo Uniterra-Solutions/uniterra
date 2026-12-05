@@ -155,9 +155,11 @@ export const terms = Object.freeze([
   },
   {
     id: 'rebuild-does-not-install-a-member',
-    claim: '重複建置不會把缺席的成員補上，也不會把它換成清單的版本：boot B 仍拒絕，且不進入 started。',
+    // The id is kept so every `held`/`negated` list and every generated array row
+    // still names the same term; the claim is what this release re-decided.
+    claim: '補齊只作用於清單為該 profile 宣告的成員：重複建置把缺席的成員補回、或把版本不符的成員補成 pin 之後，boot B 通過並進入 started——因為那台機器現在正是這份交付宣告的樣子。它不動不屬於這份宣告的東西。',
     surface: 'data',
-    clause: 'PRD §3「使用者更新到新版本」只換清單內容；F4 必須永不發生「在校驗不通過時靜默替換或補上 bundled」',
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：補齊＝把這份交付自己宣告應有的成員補成它宣告的樣子（版本與缺席同論）；靜默替換＝改變使用者自己安裝、或不屬於這份宣告的東西。宣告之外的東西由 F4 的 `foreign-…` 不變量判',
   },
   {
     id: 'rebuild-restores-the-selection',
@@ -265,12 +267,8 @@ export const decisions = Object.freeze([
     selection: 'all-selected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(ds-bot) is missing'],
-      excludes: [],
-    },
-    clause: 'F4 必須永不發生「在校驗不通過時靜默替換或補上 bundled」；F1 邊界行為不承諾補上第三方成員',
+    expect: { kind: 'apply' },
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：安裝階段把這份交付宣告的成員補齊不算靜默替換——補回版本或補回缺席成員之後，boot B 通過；缺席的 bundled 成員被安裝階段補回，是補齊不是替換',
   },
   {
     id: 'D7',
@@ -291,11 +289,7 @@ export const decisions = Object.freeze([
     selection: 'one-unselected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(ds-bot) is missing'],
-      excludes: ['does not select it in dsh.profile.bundles'],
-    },
+    expect: { kind: 'apply' },
     clause: '重複建置修好選取、修不好缺席（§4 F1 邊界行為 × F4 不自動修復）',
   },
   {
@@ -317,12 +311,8 @@ export const decisions = Object.freeze([
     selection: 'all-selected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
-      excludes: [],
-    },
-    clause: 'F4 必須永不發生「靜默替換」；重複建置不重裝第三方成員；版本不符的觸發是實作選擇（§7.1 U10）',
+    expect: { kind: 'apply' },
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：安裝階段把這份交付宣告的成員補成 pin 的版本不算靜默替換，boot B 通過；第三方成員被補回 pin 的版本是補齊不是替換（版本不符的觸發原本是實作選擇 §7.1 U10，本版改由補齊承接）',
   },
   {
     id: 'D11',
@@ -343,12 +333,8 @@ export const decisions = Object.freeze([
     selection: 'one-unselected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(dshmarket) is at 1.85.0 but the bundled manifest pins 1.85.1'],
-      excludes: ['does not select it in dsh.profile.bundles'],
-    },
-    clause: '重複建置修好選取、修不好版本（§4 F1 邊界行為 × F4 不自動修復）；版本不符的觸發是實作選擇（§7.1 U10）',
+    expect: { kind: 'apply' },
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：安裝階段把這份交付宣告的成員補成 pin 的版本不算靜默替換，boot B 通過；同一台機器同時修好選取與版本，兩者都是補齊',
   },
   {
     id: 'D13',
@@ -369,12 +355,8 @@ export const decisions = Object.freeze([
     selection: 'all-selected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(@uniterra-solutions/uniterra) is at 9.9.9'],
-      excludes: [],
-    },
-    clause: 'F4 必須永不發生「靜默替換」；重複建置不把 own 成員換回 tree 的版本（§7.1 U11）',
+    expect: { kind: 'apply' },
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：安裝階段把這份交付宣告的成員補成 pin 的版本不算靜默替換，boot B 通過；own 成員被補回 tree 的版本同樣是補齊（原本是 §7.1 U11 的實作選擇）',
   },
   {
     id: 'D15',
@@ -395,12 +377,8 @@ export const decisions = Object.freeze([
     selection: 'one-unselected',
     operation: 'rebuild',
     term: 'rebuild-does-not-install-a-member',
-    expect: {
-      kind: 'refuse',
-      includes: ['(@uniterra-solutions/uniterra) is at 9.9.9'],
-      excludes: ['does not select it in dsh.profile.bundles'],
-    },
-    clause: '重複建置修好選取、修不好 own 版本（§4 F1 邊界行為 × F4 不自動修復；§7.1 U11）',
+    expect: { kind: 'apply' },
+    clause: 'F1 §3.2.1（董事長 2026-12-05 拍板）：安裝階段把這份交付宣告的成員補成 pin 的版本不算靜默替換，boot B 通過；own 成員的版本與選取一起被補回，兩者都是補齊',
   },
 ]);
 
@@ -551,13 +529,29 @@ function termsHeld(machine, operation) {
   if (decision.expect.kind === 'apply') {
     held.push('started', 'set-equals-manifest', 'version-pins-hold', 'user-class-empty', 'bundled-row-carries-no-control');
   }
-  if (set === 'member-absent') held.push('absent-member-refused');
-  if (set === 'unpinned' || set === 'own-unpinned') held.push('unpinned-member-refused');
-  if (selection !== 'all-selected' && operation === 'start') held.push('selection-refused');
-  if (set !== 'complete' && selection !== 'all-selected' && operation === 'start') held.push('every-failure-listed');
+  // A refusal term describes a start this run refused. A rebuild that applied
+  // has brought the machine to the declared state before boot B, so the same
+  // deviation is no longer there to be refused — which is the whole point of
+  // 補齊 (§3.2.1). These terms therefore hold on the start operation only.
+  if (operation === 'start') {
+    if (set === 'member-absent') held.push('absent-member-refused');
+    if (set === 'unpinned' || set === 'own-unpinned') held.push('unpinned-member-refused');
+    if (selection !== 'all-selected') held.push('selection-refused');
+    if (set !== 'complete' && selection !== 'all-selected') held.push('every-failure-listed');
+  }
   if (operation === 'rebuild') {
-    if (set === 'complete') held.push('rebuild-keeps-the-set');
-    if (set !== 'complete') held.push('rebuild-does-not-install-a-member');
+    // A rebuild that applied has brought the machine to the declared state:
+    // whatever the set class was before it, the set now equals the manifest.
+    // That is the same claim `rebuild-keeps-the-set` makes, so it holds for
+    // every rebuild that applied, not only for the one that started complete.
+    if (decision.expect.kind === 'apply') held.push('rebuild-keeps-the-set');
+    // And a rebuild that applied is exactly the case the 補齊 term describes:
+    // it brought the declared members to the version the manifest pins, or back
+    // into place. It holds whether the set started complete or not, because the
+    // term is about what the rebuild did, not about what was wrong before it.
+    if (decision.expect.kind === 'apply') held.push('rebuild-does-not-install-a-member');
+    // A rebuild that refused did neither: the machine is left as it was.
+    if (decision.expect.kind === 'refuse') held.push('rebuild-does-not-install-a-member');
     if (selection !== 'all-selected') held.push('rebuild-restores-the-selection');
   }
   return held;
@@ -868,7 +862,12 @@ function termObserved(termId, { boot, sample, operation, machine }) {
     case 'rebuild-keeps-the-set':
       return operation === 'rebuild' && record.kind === 'record' && sameSet;
     case 'rebuild-does-not-install-a-member':
-      return operation === 'rebuild' && failed && (markers.missing || markers.unpinned);
+      // The term now claims what a rebuild does, not what it refuses: after the
+      // app's own install phase ran, the declared members are all present, at
+      // the pinned versions, and selected — the machine is what the delivery
+      // declares. It holds when the rebuild applied, and fails when a rebuild
+      // that applied left the set or the pins wrong.
+      return operation === 'rebuild' && boot.outcome === 'started' && sameSet && versionsHold;
     case 'rebuild-restores-the-selection':
       return operation === 'rebuild' && machine.endsWith('/one-unselected') && declaredNames.every(name => selectedAfterBoot.includes(name));
     default:
