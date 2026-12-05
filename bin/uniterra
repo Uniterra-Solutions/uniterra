@@ -43,7 +43,7 @@ import { planRetention, runRetention } from './lib/reclaim.mjs';
 import { clearPendingTidy, notePendingTidy, tidyOwedBy } from './lib/pending-tidy.mjs';
 import { refusalLines } from './lib/refusals.mjs';
 import { servicesOf } from './lib/sessions.mjs';
-import { measure } from './lib/footprint.mjs';
+import { measure } from './lib/walk.mjs';
 import {
   purgeListingOf, purgePathsOf, purgeRefusalLinesOf, purgeVerdictOf, residualLinesOf, tooDangerousToRemove,
 } from './lib/uninstall.mjs';
