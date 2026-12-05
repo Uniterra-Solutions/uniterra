@@ -16,7 +16,7 @@
  * and names the next step. See `bin/lib/help.mjs` for the per-command contract.
  */
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,13 @@ import {
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
 import { planRetention, runRetention } from './lib/reclaim.mjs';
+import { refusalLines } from './lib/refusals.mjs';
+import { servicesOf } from './lib/sessions.mjs';
+import { measure } from './lib/footprint.mjs';
+import {
+  purgeListingOf, purgePathsOf, purgeRefusalLinesOf, purgeVerdictOf, residualLinesOf, tooDangerousToRemove,
+} from './lib/uninstall.mjs';
+import { serviceLinesOf, statusJsonOf } from './lib/status.mjs';
 import { appendLaunch, runningVersionsOf } from './lib/launches.mjs';
 import { appRecordPath, readAppRecord, removeAppRecord } from '../packages/uniterra/src/app-record.js';
 import {
@@ -208,6 +215,7 @@ async function commandStart(args, { foreground = false } = {}) {
   const outcome = await startGateway({
     root, home, version, host, port,
     foreground: foreground || hasFlag(args, 'foreground'),
+    startedBy: 'cli',
   });
   if (outcome.kind === 'exited') return statusOf(outcome.status);
   recordStart('cli');
@@ -268,21 +276,35 @@ async function commandRestart(args) {
 async function commandStatus(args) {
   if (wantsHelp('status', args)) return 0;
   const status = await gatewayStatus(home);
+  // The services answer is read from the traces the backends left, and every
+  // pid in it is checked against the operating system without being signalled
+  // (REQ-F-F9-1, REQ-F-F9-3).
+  const services = servicesOf({
+    home,
+    recorded: status.state === 'running'
+      ? { pid: status.pid, origin: status.origin, startedAt: status.startedAt, version: status.version }
+      : undefined,
+  });
   if (hasFlag(args, 'json')) {
-    process.stdout.write(JSON.stringify(status, null, 2) + '\n');
-  } else if (status.state === 'running') {
-    process.stdout.write(`running  pid ${String(status.pid)}  ${status.origin}\n`);
-    process.stdout.write(`          version ${status.version}  since ${status.startedAt}\n`);
-    process.stdout.write(`          open ${status.url}\n`);
+    process.stdout.write(JSON.stringify(statusJsonOf({ status, services }), null, 2) + '\n');
   } else if (status.state === 'unreadable') {
-    process.stderr.write(`uniterra: the gateway record is unreadable: ${status.detail}\n`);
+    process.stderr.write(`uniterra: uniterra cannot read the state of its background service. Your conversations and settings are intact.\n`);
+    process.stderr.write(`uniterra: Run \`uniterra stop\`, then reopen the app.\n`);
+    process.stderr.write(`uniterra: ${status.detail}\n`);
+    process.stderr.write('uniterra: [state-unreadable]\n');
     return 1;
   } else if (status.state === 'unverified') {
-    process.stdout.write(`unverified  ${status.detail}\n`);
+    for (const line of serviceLinesOf({ services, recordState: status.state })) process.stdout.write(`${line}\n`);
+    process.stdout.write(`uniterra: one service is recorded and this product cannot inspect it.\n`);
+    process.stdout.write(`uniterra: Run \`uniterra doctor\` to see what is wrong. Your conversations and settings are untouched.\n`);
     return 1;
   } else {
-    process.stdout.write(`stopped  ${home}\n`);
-    if (status.stale === true) process.stdout.write(`          ${status.detail}\n`);
+    for (const line of serviceLinesOf({ services, recordState: status.state })) process.stdout.write(`${line}\n`);
+    if (status.state === 'running') {
+      process.stdout.write(`  version ${status.version}, open ${status.url}\n`);
+    } else if (status.stale === true) {
+      process.stdout.write(`  (${status.detail})\n`);
+    }
   }
   return status.state === 'running' ? 0 : status.state === 'stopped' ? 3 : 1;
 }
@@ -399,8 +421,9 @@ async function commandUninstall(args) {
   if (wantsHelp('uninstall', args)) return 0;
   const destination = installedAppPath();
   if (runningApplication(destination)) {
-    throw new CliError('app-running', 'the desktop application is running; quit it before uninstalling', {
-      hint: 'quit the application from its menu, then run `uniterra uninstall` again',
+    throw new CliError('app-running', 'Close the uniterra window before uninstalling.', {
+      safe: 'Your conversations and settings are kept.',
+      hint: 'close the window from its menu, then run `uniterra uninstall` again',
     });
   }
   const current = await readGateway(home);
@@ -408,8 +431,9 @@ async function commandUninstall(args) {
     throw new CliError('gateway-unverified', current.detail);
   }
   if (current.kind === 'running') {
-    throw new CliError('gateway-running', 'the gateway is running; stop it before uninstalling', {
-      hint: 'run `uniterra stop` first',
+    throw new CliError('gateway-running', "uniterra's background service is still running.", {
+      safe: 'Your conversations and settings are kept.',
+      hint: 'run `uniterra stop`, then uninstall again',
     });
   }
   const removed = unregister({ root, binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
@@ -421,24 +445,74 @@ async function commandUninstall(args) {
   if (!removal.ok) throw new CliError(removal.reason, removal.detail);
   for (const note of removeLegacyApplications()) process.stdout.write(`uniterra: ${note.detail}\n`);
   removeAppRecord(appRecordPath(home));
+  // What is still on disk is measured now, because an uninstall leaves the user
+  // to meet its leftovers months later if it does not say (REQ-F-F7-1).
+  const candidates = purgePathsOf({
+    home,
+    delivery: sourceRecordOf(home),
+    defaultSourceRoot: sourceRootOf(),
+  });
+  const residuals = candidates
+    .filter(candidate => existsSync(candidate.path))
+    .map(candidate => ({
+      id: candidate.id,
+      path: candidate.path,
+      bytes: measure(candidate.path).bytes,
+      description: describeResidual(candidate.id),
+    }));
   if (hasFlag(args, 'purge')) {
-    const target = resolve(home);
-    if (target === resolve('/') || target === resolve(homedir())) {
-      throw new CliError('refused-purge', `refusing to remove ${target}`);
+    const listing = purgeListingOf(residuals);
+    const terminal = process.stdin.isTTY === true;
+    const confirmedFlag = hasFlag(args, 'yes');
+    let answer;
+    if (!confirmedFlag && terminal) {
+      for (const line of listing) process.stdout.write(`${line}\n`);
+      answer = readOneLine();
     }
-    const delivery = sourceRecordOf(home);
-    rmSync(target, { recursive: true, force: true });
-    process.stdout.write(`uniterra: removed ${target}\n`);
-    // The remote entry's trees are the delivered program, not the home's data:
-    // a purge that kept them would leave gigabytes of source behind after the
-    // command that installed it is gone.
-    const trees = delivery === undefined ? sourceRootOf() : resolve(delivery.root);
-    if (trees !== resolve('/') && trees !== resolve(homedir()) && existsSync(trees)) {
-      rmSync(trees, { recursive: true, force: true });
-      process.stdout.write(`uniterra: removed ${trees}\n`);
+    const verdict = purgeVerdictOf({ terminal, confirmedFlag, answer });
+    if (!verdict.proceed) {
+      for (const line of purgeRefusalLinesOf(verdict.reason, listing)) process.stderr.write(`${line}\n`);
+      // D10: without a confirmation nothing is deleted and the registration
+      // stays, so the same command can be run again with the user certain.
+      return 1;
     }
+    for (const residual of residuals) {
+      if (tooDangerousToRemove(residual.path, homedir())) {
+        throw new CliError('refused-purge', `uniterra will not remove ${residual.path}. Nothing was deleted. Run \`uniterra doctor\` to see where it is installed.`);
+      }
+      rmSync(residual.path, { recursive: true, force: true });
+      process.stdout.write(`uniterra: removed ${residual.path}\n`);
+    }
+    return 0;
   }
+  for (const line of residualLinesOf(residuals, home)) process.stdout.write(`${line}\n`);
   return 0;
+}
+
+/**
+ * One thing an uninstall left on disk, in the user's words.
+ * @param {string} id - the residual's id.
+ * @returns {string} the description.
+ */
+function describeResidual(id) {
+  return id === 'home'
+    ? 'your conversations, settings and credentials'
+    : 'the source this was built from';
+}
+
+/**
+ * Read one line from the terminal, for a confirmation a person types.
+ * @returns {string} the line, or the empty string at end of input.
+ */
+function readOneLine() {
+  const buffer = Buffer.alloc(1024);
+  let fd;
+  try {
+    fd = readSync(0, buffer, 0, buffer.length, null);
+  } catch {
+    return '';
+  }
+  return fd > 0 ? buffer.subarray(0, fd).toString('utf8') : '';
 }
 
 /**
@@ -591,9 +665,21 @@ try {
   process.exitCode = await dispatch(process.argv.slice(2));
 } catch (error) {
   if (error instanceof CliError) {
-    process.stderr.write(`uniterra: ${error.code}: ${error.message}\n`);
-    if (error.detail !== undefined && error.detail !== '') process.stderr.write(`${error.detail}\n`);
-    if (error.hint !== undefined) process.stderr.write(`uniterra: ${error.hint}\n`);
+    // A person reads three things: what went wrong, whether their data is safe,
+    // and one next step (REQ-F-F8-1). The code and the exit status are unchanged,
+    // so a script or an agent that branches on them is unaffected (REQ-F-F8-2).
+    const plain = refusalLines({
+      code: error.code,
+      message: error.message,
+      ...(error.hint === undefined ? {} : { hint: error.hint }),
+      ...(error.detail === undefined ? {} : { detail: error.detail }),
+    });
+    for (const line of plain.lines) process.stderr.write(`${line}\n`);
+    // Raw diagnostics come after the sentence, never instead of it. The stable
+    // code travels with them, so a script or an agent can still match on it
+    // while a person never has to read it.
+    if (plain.detail !== undefined && plain.detail !== '') process.stderr.write(`${plain.detail}\n`);
+    process.stderr.write(`uniterra: [${error.code}]\n`);
     process.exitCode = error.exitCode;
   } else if (error?.code === 'EPIPE') {
     process.exitCode = 0;

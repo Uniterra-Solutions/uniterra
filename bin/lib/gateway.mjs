@@ -145,6 +145,7 @@ export function prepareHome(root, home) {
  * @param {string} [options.host] - the bind address; loopback by default.
  * @param {number} [options.port] - the port; zero lets the OS choose.
  * @param {boolean} [options.foreground] - run in this terminal instead of detaching.
+ * @param {'cli' | 'desktop' | 'unknown'} [options.startedBy] - what asked for this start, for `status` to report.
  * @param {number} [options.timeoutMs] - how long a detached start waits for readiness.
  * @returns {Promise<{kind: 'running', state: object} | {kind: 'exited', status: number}>} the outcome.
  */
@@ -178,7 +179,14 @@ export async function startGateway(options) {
   const target = statePathOf(home);
   // The bundle reads this one launch fact and removes it; the record itself is
   // the gateway's to write, never the CLI's.
-  writeFileSync(join(directory, 'launch.json'), JSON.stringify({ schemaVersion: 1, version }) + '\n', { mode: 0o600 });
+  // `startedBy` is what lets `status` answer "who opened this one": the gateway
+  // is the only process that knows it was started at all, so the fact travels
+  // with the one launch file it already reads (D11, REQ-F-F9-1).
+  writeFileSync(join(directory, 'launch.json'), JSON.stringify({
+    schemaVersion: 1,
+    version,
+    startedBy: options.startedBy ?? 'unknown',
+  }) + '\n', { mode: 0o600 });
   const env = childEnvironment(home);
   const launcher = launcherOf(root, home);
   const args = [

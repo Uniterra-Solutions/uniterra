@@ -11,12 +11,16 @@ export class CliError extends Error {
   /**
    * @param {string} code - the stable refusal code, lower-case kebab.
    * @param {string} message - the sentence a person reads.
-   * @param {{detail?: string, exitCode?: number, hint?: string}} [options] - extra output and status.
+   * @param {{detail?: string, exitCode?: number, hint?: string, safe?: string}} [options] - extra output and status.
    */
   constructor(code, message, options = {}) {
     super(message);
     this.name = 'CliError';
     this.code = code;
+    // Whether the user's own data is safe, in the words they read. A refusal
+    // that could imply data loss says so explicitly (REQ-F-F8-1); a refusal
+    // that was not in scope for this release leaves it undefined.
+    this.safe = options.safe;
     this.detail = options.detail;
     this.hint = options.hint;
     this.exitCode = options.exitCode ?? 1;

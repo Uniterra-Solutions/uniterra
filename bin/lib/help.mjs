@@ -164,20 +164,27 @@ Exit codes:
      was replaced
   1  the sync failed, or the recorded application could not be replaced
 `,
-  uninstall: `Usage: uniterra uninstall [--purge] [--bin-dir DIR]
+  uninstall: `Usage: uniterra uninstall [--purge [--yes]] [--bin-dir DIR]
 
 Remove what this installation owns: the installed desktop application and its
 registration, the launcher symlink, both completion files, and the launch agent.
 The home, sessions and credentials stay unless --purge is given.
 
+Either way the command ends by listing what is still on disk and how large it
+is, measured at that moment.
+
 Options:
-  --purge         remove the product home as well
+  --purge         also remove the product home and the source trees this was
+                  built from (several gigabytes, measured and listed first)
+  --yes           with --purge, confirm without asking; without it a purge asks
+                  you to type DELETE, and refuses when there is no terminal
   --bin-dir DIR   where the command was registered
   --data-dir DIR  where completions were written
 
 Exit codes:
   0  removed
-  1  the gateway or the application is running, or a path could not be removed
+  1  the gateway or the application is running, a path could not be removed, or
+     a purge was not confirmed
 `,
   space: `Usage: uniterra space [--json] [--refresh]
 
