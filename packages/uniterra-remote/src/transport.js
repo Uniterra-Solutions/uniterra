@@ -7,10 +7,12 @@
  * exists so that the shape a caller is handed is written down in one place, in
  * this bundle, rather than being whatever happens to be exported today.
  *
- * The shape is the port `bin/lib/remote-transport.js` names, and the two must
+ * The shape is the port `bin/lib/remote/transport.mjs` names, and the two must
  * agree key for key: the core asks for these four domains and the methods under
  * them, and a bundle that grew a fifth domain would be offering something no
- * caller asked for.
+ * caller asked for. `bin/lib/remote.test.mjs` compares the two shapes without
+ * launching this bundle, and refuses a core that has grown a fifth domain or a
+ * bundle that has grown one.
  *
  *   test        contact a machine without opening a tunnel
  *   tunnel      open a tunnel that is proved to carry something, and close it
@@ -32,20 +34,27 @@ import {
 import { execRemote, readRemoteState, requestRemoteStart, verifyPortAgreement } from './remote-lifecycle.js'
 import { credentialAccess } from './credentials.js'
 
-/** What the core's commands may ask of a transport. */
-export const remoteTransport = {
-  test: {
+/** The transport this bundle offers the core's one door. */
+export const remoteTransport = Object.freeze({
+  test: Object.freeze({
     connection: testConnection,
-  },
-  tunnel: {
+  }),
+  tunnel: Object.freeze({
     open: connectTunnel,
     close: closeTunnel,
-  },
-  backend: {
+  }),
+  backend: Object.freeze({
     request: requestRemoteStart,
     read: readRemoteState,
     verify: verifyPortAgreement,
     exec: execRemote,
-  },
-  credential: credentialAccess,
-}
+  }),
+  credential: Object.freeze({
+    resolve: credentialAccess.resolve,
+    typedSecretFor: credentialAccess.typedSecretFor,
+    readStored: credentialAccess.readStored,
+    deleteStored: credentialAccess.deleteStored,
+    storeStored: credentialAccess.storeStored,
+    nameOf: credentialAccess.nameOf,
+  }),
+})

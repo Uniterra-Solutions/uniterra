@@ -81,10 +81,15 @@ const SOURCES = [
   // and a test holds the list against the directory so a new file cannot be
   // added without being scanned.
   'bin/lib/remote/index.mjs',
+  'bin/lib/remote/credential.mjs',
   'bin/lib/remote/arguments.mjs',
   'bin/lib/remote/machines.mjs',
   'bin/lib/remote/keys.mjs',
-  'bin/lib/remote/reach.mjs',
+  'bin/lib/remote/secret.mjs',
+  'bin/lib/remote/seek.mjs',
+  'bin/lib/remote/test.mjs',
+  'bin/lib/remote/tunnel.mjs',
+  'bin/lib/remote/transport.mjs',
   'packages/uniterra/src/remote-messages.js',
   // The line a first start prints about the retired messaging bridge.
   'bin/lib/retired-im.mjs',

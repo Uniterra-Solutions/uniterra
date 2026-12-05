@@ -16,8 +16,11 @@
  *   keys.mjs       the keys this computer already has
  *   secret.mjs     the terminal a passphrase is typed into
  *   credential.mjs when a secret is kept, under what name, and when to ask
+ *   seek.mjs       which secret one connection attempt is given
  *   transport.mjs  the one place the component that reaches a machine is looked for
- *   reach.mjs      test, connect, disconnect — the commands that need that component
+ *   test.mjs       test — the smallest contact with a machine
+ *   tunnel.mjs     connect, disconnect — the commands that hold a tunnel open
+ *   probe.mjs      the question a new capability has to answer before it grows
  *
  * The split is not tidiness. The sentence table and the record are one module
  * each because the CLI and the desktop must agree with them; when a file held
@@ -40,7 +43,8 @@ import {
   subtaskUse,
 } from './machines.mjs';
 import { subtaskKeys } from './keys.mjs';
-import { subtaskConnect, subtaskDisconnect, subtaskTest } from './reach.mjs';
+import { subtaskTest } from './test.mjs';
+import { subtaskConnect, subtaskDisconnect } from './tunnel.mjs';
 
 /** The subcommands, in the order `help remote` presents them. */
 export const REMOTE_SUBCOMMANDS = [

@@ -38,7 +38,7 @@ import {
   readOrReport,
 } from './arguments.mjs';
 import { transport } from './transport.mjs';
-import { reachFor } from './reach.mjs';
+import { reachFor } from './seek.mjs';
 
 /** The options `add` and `edit` read a value from. */
 const ENTRY_VALUE_FLAGS = [
