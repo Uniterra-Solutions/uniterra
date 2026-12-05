@@ -11,6 +11,11 @@
  * A bundle at the destination that is not this product's is never replaced: the
  * product owns exactly one identifier, and anything else at that path belongs to
  * someone else. That refusal is the only thing here that can stop an install.
+ *
+ * A destination that is not a bundle at all is a different thing: no other
+ * product can launch from it, and this product's own interrupted replacement can
+ * leave exactly that. It is reported as damaged, not as foreign, so the verb can
+ * put a fresh copy there instead of refusing forever.
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
@@ -85,28 +90,38 @@ function isLegacyIdentifier(identifier) {
  * @param options.record - the application record, or undefined when nothing was published.
  * @param options.recordPath - where the record lives, for the refusal sentence.
  * @param options.destination - the path an installed copy would occupy.
- * @returns the verdict, and whether the path holds another product's bundle.
+ * @returns the verdict: whether a current copy is installed, whether the path
+ *   holds another product's readable bundle, and whether what is there is not a
+ *   bundle at all (a damaged copy this product may replace).
  */
 export function installedAppState({ record, recordPath, destination }) {
-  if (record === undefined) return { installed: false, foreign: false, detail: `no published application is recorded at ${recordPath}` }
-  if (!existsSync(destination)) return { installed: false, foreign: false, detail: `no application is installed at ${destination}` }
+  if (record === undefined) return { installed: false, foreign: false, damaged: false, detail: `no published application is recorded at ${recordPath}` }
+  if (!existsSync(destination)) return { installed: false, foreign: false, damaged: false, detail: `no application is installed at ${destination}` }
   const read = bundleFacts(destination)
-  if (!read.ok) return { installed: false, foreign: true, detail: read.detail }
+  if (!read.ok) {
+    // No Info.plist means nothing can launch from the path. It might be a
+    // half-removed copy of this product or an unrelated directory; either way
+    // it is not another product's application, so the foreign refusal does not
+    // apply and the verb may put a fresh copy in its place.
+    return { installed: false, foreign: false, damaged: true, detail: read.detail }
+  }
   if (read.facts.identifier !== PRODUCT_IDENTIFIER) {
-    return { installed: false, foreign: true, detail: `the bundle at ${destination} carries ${read.facts.identifier === '' ? 'no identifier' : read.facts.identifier}, not ${PRODUCT_IDENTIFIER}` }
+    return { installed: false, foreign: true, damaged: false, detail: `the bundle at ${destination} carries ${read.facts.identifier === '' ? 'no identifier' : read.facts.identifier}, not ${PRODUCT_IDENTIFIER}` }
   }
   if (record.installedPath !== destination || record.installedFrom !== record.publishedAt) {
-    return { installed: false, foreign: false, detail: `the copy at ${destination} was installed from another publication` }
+    return { installed: false, foreign: false, damaged: false, detail: `the copy at ${destination} was installed from another publication` }
   }
-  return { installed: true, foreign: false, detail: `the application is installed at ${destination}` }
+  return { installed: true, foreign: false, damaged: false, detail: `the application is installed at ${destination}` }
 }
 
 /**
  * Copy the published application into place and register it.
  *
- * The copy is staged beside the destination and renamed into it, so a failed or
- * interrupted copy leaves the previous installation in place instead of a partial
- * one under the name the Finder opens.
+ * The copy is staged beside the destination; the destination is then renamed
+ * aside, the staging renamed into its name, and only then is the old copy
+ * removed. A failed or interrupted copy therefore leaves either the previous
+ * installation in place or the complete new one — never a half-deleted
+ * directory under the name the Finder opens.
  * @param options.publishedPath - the application the packaging run produced.
  * @param options.destination - the path to install at.
  * @param options.recordPath - the application record to update.
@@ -116,19 +131,49 @@ export function installedAppState({ record, recordPath, destination }) {
 export function installApplication({ publishedPath, destination, recordPath, record }) {
   mkdirSync(dirname(destination), { recursive: true })
   const staging = `${destination}.installing`
+  const previous = `${destination}.previous-${String(process.pid)}`
   rmSync(staging, { recursive: true, force: true })
+  rmSync(previous, { recursive: true, force: true })
   const copy = spawnSync(DITTO, [publishedPath, staging], { encoding: 'utf8' })
   if (copy.error !== undefined || copy.status !== 0) {
     rmSync(staging, { recursive: true, force: true })
     const detail = copy.error !== undefined ? copy.error.message : copy.stderr.trim()
     return { ok: false, reason: 'app-missing', detail: `the application could not be copied to ${staging}${detail === '' ? '' : ` (${detail})`}` }
   }
+  // Move the old copy aside instead of deleting it in place. The old name and
+  // the new copy never coexist as a partial tree: a deletion that fails or is
+  // interrupted cannot consume the installation before its replacement exists.
+  let moved = false
+  if (existsSync(destination)) {
+    try {
+      renameSync(destination, previous)
+      moved = true
+    } catch (error) {
+      rmSync(staging, { recursive: true, force: true })
+      return { ok: false, reason: 'app-missing', detail: `the application at ${destination} could not be moved aside, so it was left in place (${error?.message ?? String(error)})` }
+    }
+  }
   try {
-    rmSync(destination, { recursive: true, force: true })
     renameSync(staging, destination)
   } catch (error) {
+    if (moved) {
+      try {
+        renameSync(previous, destination)
+      } catch {
+        // The old copy keeps its aside name; the refusal below still says that
+        // nothing was installed, and the path is not a half-deleted application.
+      }
+    }
     rmSync(staging, { recursive: true, force: true })
     return { ok: false, reason: 'app-missing', detail: `the application could not be moved into ${destination} (${error?.message ?? String(error)})` }
+  }
+  if (moved) {
+    try {
+      rmSync(previous, { recursive: true, force: true })
+    } catch {
+      // The copy is installed; a leftover aside directory is harmless and its
+      // name says what it is.
+    }
   }
   const unregistered = registerBundle(destination)
   try {

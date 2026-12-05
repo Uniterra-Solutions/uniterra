@@ -320,6 +320,13 @@ async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, 
     say(stderr, `foreign-application: ${installed.detail}. Nothing was replaced.`)
     return { ok: false, code: FAILED_EXIT_CODE }
   }
+  if (installed.damaged) {
+    // A path that is not a bundle cannot be another product's application, and
+    // this product's own replacement is what can leave one (a deletion that did
+    // not finish). It is replaced, not refused: refusing would wedge every later
+    // start behind the same path.
+    say(stdout, `app-damaged: ${installed.detail}; replacing it with a fresh copy`)
+  }
   if (installed.installed) {
     say(stdout, `${installed.detail}; using it`)
     return { ok: true, installPath }
@@ -328,7 +335,7 @@ async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, 
     say(stderr, `app-missing: ${installed.detail}, so there is no application to install.`)
     return { ok: false, code: FAILED_EXIT_CODE }
   }
-  say(stdout, `${installed.detail}; installing it`)
+  if (!installed.damaged) say(stdout, `${installed.detail}; installing it`)
   const installation = installApplication({
     publishedPath: packagedAppPath(repository, PRODUCT_NAME), destination: installPath, recordPath, record,
   })
