@@ -600,13 +600,24 @@ function launchable(launcher) {
 /** `uniterra space` */
 async function commandSpaceReport(args) {
   if (wantsHelp('space', args)) return 0;
-  const outcome = commandSpace({
-    args,
-    home,
-    env: process.env,
-    stdout: text => process.stdout.write(text),
-    stderr: text => process.stderr.write(text),
-  });
+  // A measurement may take tens of seconds, so Ctrl-C stops it and the last
+  // complete record survives (PRD §3.1).
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once('SIGINT', stop);
+  let outcome;
+  try {
+    outcome = commandSpace({
+      args,
+      home,
+      env: process.env,
+      signal: controller.signal,
+      stdout: text => process.stdout.write(text),
+      stderr: text => process.stderr.write(text),
+    });
+  } finally {
+    process.off('SIGINT', stop);
+  }
   return outcome.status;
 }
 

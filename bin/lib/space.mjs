@@ -70,11 +70,19 @@ export function volumeSpaceOf(path) {
  * @param {(line: string) => void} [options.report] - where progress goes.
  * @returns {{record: object, written: boolean, reason?: string}} the measurement.
  */
-export function measureFootprint({ home, env = process.env, now = new Date(), report = () => {}, applicationPath }) {
+export function measureFootprint({
+  home, env = process.env, now = new Date(), report = () => {}, applicationPath, signal,
+}) {
   const locations = boundLocationsOf({ home, env, userHome: homedir(), applicationPath });
   report(`measuring ${String(locations.length)} locations (this takes a few seconds and changes nothing)`);
   const entries = [];
   for (const location of locations) {
+    // A measurement is allowed to take tens of seconds, so it is allowed to be
+    // stopped (PRD §3.1). An interrupted one writes nothing: the record keeps
+    // the last complete value it had, never half of a new one.
+    if (signal?.aborted === true) {
+      return { record: readFootprint(home).record, written: false, reason: 'the measurement was stopped, so the record still holds the last complete measurement', interrupted: true };
+    }
     const measured = measure(location.path);
     if (measured.entries === 0 && measured.bytes === 0) continue;
     entries.push({
@@ -232,7 +240,7 @@ function exitFor(reading) {
  * @param {Record<string, string>} [options.env] - the environment.
  * @returns {{status: number}} the command's exit status.
  */
-export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath }) {
+export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath, signal }) {
   const json = args.includes('--json');
   const refresh = args.includes('--refresh');
   // Two small verbs for the surface that has to decide, on launch, whether to
@@ -254,6 +262,7 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
       home,
       env,
       applicationPath,
+      ...(signal === undefined ? {} : { signal }),
       report: line => { if (!json) stderr(`${line}\n`); },
     });
     if (!outcome.written && outcome.reason !== undefined) {
