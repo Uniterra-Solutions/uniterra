@@ -112,7 +112,10 @@ test('an existing profile is reconciled with the manifest, and an own bundle fro
     assert.equal(run.status, 0, run.stderr || run.stdout);
 
     // The profile that was behind ran the install, with the stale version named.
-    assert.match(run.stdout, /pdd-software-development 1\.18\.2 -> 3\.1\.0/u);
+    assert.ok(
+      run.stdout.includes(`pdd-software-development 1.18.2 -> ${skill.version}`),
+      'the stale version and the pinned version are both named',
+    );
     assert.match(run.stdout, /reconcile finished; every declared bundle resolves at the pinned version/u);
     assert.equal(existsSync(marker), true, 'the stub launcher was not asked to install');
     assert.match(readFileSync(marker, 'utf8'), /plugin --profile uniterra install/u);
