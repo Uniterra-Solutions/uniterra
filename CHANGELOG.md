@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-12-05
+
+### Fixed
+
+- **A source tree delivered by `npx` can be packaged.** The product's source is a tag archive, which carries
+  no `.git`, so `uniterra desktop` and `uniterra install --app` from a fresh `npx` installation refused with
+  `git rev-parse HEAD` before they packaged anything — first inside the vendored packaging entry, then inside
+  the client rebuild it starts. The delivery's own record names the release commit; the verb now passes it to
+  the packaging run, and the vendored commit reader falls back to that recorded commit only when the Git read
+  fails. A checkout still reads its own commit and uncommitted state. The fix carries unit regressions over
+  both halves, mutation-checked against the code they pin.
+
 ## [1.0.0] — 2026-12-05
 
 ### Changed

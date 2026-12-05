@@ -16,7 +16,7 @@ row settles, the plugin writes one owner-only record under the product home:
   "url": "http://127.0.0.1:3080/?token=…",
   "injections": [],
   "startedAt": "2026-12-03T00:00:00.000Z",
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
 ```
 
