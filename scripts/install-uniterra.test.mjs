@@ -201,7 +201,10 @@ test('an existing profile is reconciled with the manifest, and an own bundle fro
     // though the tree still holds the old package. A profile at the wrong
     // version therefore takes the direct invocation — the same `pnpm install`
     // the forwarder would have run, with the flag that makes it look at the tree.
-    assert.match(run.stdout, /pdd-software-development 1\.18\.2 -> [0-9.]+/u);
+    assert.match(
+      run.stdout,
+      new RegExp(`pdd-software-development 1\\.18\\.2 -> ${skill.version.replace(/\\./gu, '\\.')}`, 'u'),
+    );
     assert.match(run.stdout, /reconcile finished; every declared bundle resolves at the pinned version/u);
     assert.equal(existsSync(join(root, 'pnpm-ran')), true, 'no install actually ran for the profile that was behind');
     assert.match(readFileSync(join(root, 'pnpm-ran'), 'utf8'), /--force/u, 'the install must be able to repair a stale tree');
