@@ -188,6 +188,10 @@ export function overviewTextOf(model) {
   lines.push('');
   lines.push(`  Measured ${model.age}${model.anyStale ? ' (some of it has changed since then)' : ''}.`);
   if (model.anyStale) lines.push('  Run `uniterra space --refresh` to measure it again.');
+  if (model.timeline !== undefined) {
+    lines.push('');
+    lines.push(`  ${model.timeline}`);
+  }
   lines.push('');
   for (const line of footnoteOf({ paths: model.paths, home: model.home })) lines.push(line);
   return `${lines.join('\n')}\n`;

@@ -25,6 +25,11 @@ import {
   footprintBytesOf, groupsOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
 } from './overview.mjs';
 import { boundLocationsOf } from './locations.mjs';
+import { readUpdates, timelineLineOf } from './launches.mjs';
+import {
+  bannerLinesOf, bannerOf, bannerVerdictOf, dismissBanner, readSpaceState, writeSpaceState,
+} from './banner.mjs';
+import { sizeText as sizeTextOf } from './footprint.mjs';
 
 /** How fresh a reading has to be before the command says it is stale. */
 const STALE_AFTER_MS = 10 * 60 * 1000;
@@ -129,6 +134,7 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
       age: '',
       anyStale: false,
       oldVersions: 0,
+      timeline: timelineLineOf(readUpdates(home)),
       volume: volumeSpaceOf(home),
     };
   }
@@ -146,6 +152,7 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
     reclaimableBytes: reclaimableBytesOf(record),
     age: ageText(record.measuredAt, now),
     anyStale,
+    timeline: timelineLineOf(readUpdates(home), now),
     oldVersions: record.entries
       .filter(entry => entry.kind === 'trash')
       .reduce((sum, entry) => sum + entry.bytes, 0),
@@ -200,6 +207,7 @@ export function spaceJsonOf(model) {
         ...(entry.detail === undefined ? {} : { detail: entry.detail }),
       })),
     })),
+    ...(model.timeline === undefined ? {} : { timeline: model.timeline }),
     ...(model.volume === undefined ? {} : { volume: model.volume }),
   };
 }
@@ -227,7 +235,15 @@ function exitFor(reading) {
 export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath }) {
   const json = args.includes('--json');
   const refresh = args.includes('--refresh');
-  const unknown = args.filter(argument => !['--json', '--refresh', '--details'].includes(argument));
+  // Two small verbs for the surface that has to decide, on launch, whether to
+  // say anything at all. They live here so the decision is one implementation
+  // and can be tested without a window (REQ-F-F6-1..F6-3).
+  const banner = args.includes('--banner');
+  const dismiss = args.includes('--dismiss');
+  const keepIndex = args.indexOf('--keep-versions');
+  const keepValue = keepIndex < 0 ? undefined : args[keepIndex + 1];
+  const acceptable = new Set(['--json', '--refresh', '--details', '--banner', '--dismiss', '--keep-versions', keepValue]);
+  const unknown = args.filter(argument => argument !== undefined && !acceptable.has(argument));
   if (unknown.length > 0) {
     throw new CliError('unknown-option', `\`space\` does not take ${unknown.join(' ')}`, {
       hint: 'run `uniterra help space` for the options',
@@ -247,6 +263,58 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     }
   }
   const model = spaceModelOf({ home, env, applicationPath });
+  if (keepIndex >= 0) {
+    // How many trees to keep is the user's decision, and it belongs with the
+    // other decisions this file owns (REQ-F-F5 retention preference, D6).
+    const count = Number(keepValue);
+    if (!Number.isSafeInteger(count) || count < 1) {
+      throw new CliError('invalid-keep-versions', `--keep-versions needs a whole number of versions to keep, got ${JSON.stringify(keepValue)}`, {
+        hint: 'run `uniterra help space` for the options',
+      });
+    }
+    const state = readSpaceState(home);
+    writeSpaceState(home, { ...state, keepVersions: count });
+    if (json) stdout(`${JSON.stringify({ command: 'space', keepVersions: count }, null, 2)}\n`);
+    else stdout(`uniterra: keeping the last ${String(count)} versions from now on.\n`);
+    return { status: 0 };
+  }
+  if (dismiss) {
+    if (model.reading.kind !== 'ok') {
+      // Dismissing belongs to a banner that was shown, and a banner is only
+      // shown from a reading. Nothing to dismiss, nothing written.
+      if (json) stdout(`${JSON.stringify({ command: 'space', dismissed: false, reason: 'nothing has been measured' }, null, 2)}\n`);
+      else stdout('uniterra: there was nothing to dismiss.\n');
+      return { status: 0 };
+    }
+    dismissBanner(home, { totalBytes: model.totalBytes });
+    if (json) stdout(`${JSON.stringify({ command: 'space', dismissed: true }, null, 2)}\n`);
+    else stdout('uniterra: okay, this will not be mentioned again for thirty days.\n');
+    return { status: 0 };
+  }
+  if (banner) {
+    const verdict = model.reading.kind === 'ok'
+      ? bannerVerdictOf({
+        totalBytes: model.totalBytes,
+        reclaimableBytes: model.reclaimableBytes,
+        volume: model.volume,
+        state: readSpaceState(home),
+      })
+      : { show: false, reason: 'nothing has been measured on this machine yet' };
+    const text = verdict.show
+      ? bannerOf({ totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes }, sizeTextOf)
+      : undefined;
+    if (json) {
+      stdout(`${JSON.stringify({
+        command: 'space',
+        banner: verdict.show
+          ? { show: true, reason: verdict.reason, ...text }
+          : { show: false, reason: verdict.reason },
+      }, null, 2)}\n`);
+    } else if (text !== undefined) {
+      for (const line of bannerLinesOf(text)) stdout(`${line}\n`);
+    }
+    return { status: 0 };
+  }
   if (json) {
     stdout(`${JSON.stringify(spaceJsonOf(model), null, 2)}\n`);
     return { status: exitFor(model.reading) };

@@ -27,6 +27,7 @@ import { join, resolve } from 'node:path';
 
 import { acquireFootprintLock, measure, readFootprint, writeFootprint } from './footprint.mjs';
 import { protectedOf } from './launches.mjs';
+import { readSpaceState } from './banner.mjs';
 import { TRASH_PREFIX, treesOf } from './locations.mjs';
 
 /** How many version trees the rule keeps by default: the one in use, plus one. */
@@ -110,7 +111,11 @@ export function tooDangerousToRemove(path, home) {
  * @param {object[]} [options.entries] - the footprint record's entries, when one exists.
  * @returns {{keep: object[], remove: object[], protectedVersions: string[], skipped: object[]}} the plan.
  */
-export function planRetention({ home, sourceRoot, delivery = {}, keepVersions = DEFAULT_KEEP_VERSIONS, entries = [] }) {
+export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, entries = [] }) {
+  // The user's own setting wins over the default (REQ-F-F5 retention). The
+  // default is still written to the removal log when no setting exists, so the
+  // number that decided a deletion is never silent.
+  const keepCount = keepVersions ?? readSpaceState(home).keepVersions ?? DEFAULT_KEEP_VERSIONS;
   const protectedSet = protectedOf({ home, delivery });
   const measured = new Map(entries.map(entry => [resolve(entry.path), entry.bytes]));
   const found = treesOf(sourceRoot);
@@ -141,8 +146,8 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions = 
       kept += 1;
       continue;
     }
-    if (kept < keepVersions) {
-      keep.push({ path: tree.path, version: tree.version, reason: `one of the last ${String(keepVersions)}` });
+    if (kept < keepCount) {
+      keep.push({ path: tree.path, version: tree.version, reason: `one of the last ${String(keepCount)}` });
       kept += 1;
       continue;
     }
@@ -160,7 +165,7 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions = 
       bytes: measured.get(resolve(tree.path)),
     });
   }
-  return { keep, remove, protectedVersions: protectedSet.versions, skipped };
+  return { keep, remove, protectedVersions: protectedSet.versions, skipped, keepCount };
 }
 
 /**
@@ -224,7 +229,7 @@ export function finishInterruptedRemovals(sourceRoot) {
  * @param {Date} [options.now] - the clock.
  * @returns {{busy: boolean, plan: object | undefined, removed: object[], kept: object[], log: string[]}} the outcome.
  */
-export function runRetention({ home, sourceRoot, delivery = {}, keepVersions = DEFAULT_KEEP_VERSIONS, now = new Date() }) {
+export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, now = new Date() }) {
   let release;
   try {
     release = acquireFootprintLock(home);
@@ -250,11 +255,13 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions = D
     const keptText = plan.keep.length === 0
       ? 'nothing'
       : plan.keep.map(tree => tree.version).join(', ');
+    const effectiveKeep = keepVersions ?? readSpaceState(home).keepVersions ?? DEFAULT_KEEP_VERSIONS;
+    const keptTextForLog = `keeping the last ${String(effectiveKeep)}`;
     const removed = [];
     for (const tree of plan.remove) {
       const measured = measure(tree.path);
       const outcome = removeTree(tree.path, runId);
-      const line = `${now.toISOString()} runId=${runId} removed ${tree.version} (${bytesText(measured.bytes)}) — not in use; kept ${keptText}`
+      const line = `${now.toISOString()} runId=${runId} removed ${tree.version} (${bytesText(measured.bytes)}) — not in use; kept ${keptText} (${keptTextForLog})`
         + (outcome.removed ? '' : ` [not deleted: ${outcome.detail ?? 'unknown reason'}]`);
       lines.push(line);
       removed.push({ ...tree, bytes: measured.bytes, removed: outcome.removed, detail: outcome.detail });

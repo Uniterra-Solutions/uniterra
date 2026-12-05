@@ -186,7 +186,8 @@ Exit codes:
   1  the gateway or the application is running, a path could not be removed, or
      a purge was not confirmed
 `,
-  space: `Usage: uniterra space [--json] [--refresh]
+  space: `Usage: uniterra space [--json] [--refresh] [--keep-versions N]
+                     [--banner] [--dismiss]
 
 Show how much disk this product uses, split into what is in use, what can be
 reclaimed, and what was already marked for removal. Every size carries the
@@ -196,9 +197,12 @@ The application itself is listed under "In use" and is never offered for
 removal here; removing it is \`uninstall\`'s job.
 
 Options:
-  --json      print the same figures so a program can read them
-  --refresh   measure again now (a few seconds); without it the command reads
-              the last measurement and says how old it is
+  --json              print the same figures so a program can read them
+  --refresh           measure again now (a few seconds); without it the command
+                      reads the last measurement and says how old it is
+  --keep-versions N   keep the last N versions instead of the last two
+  --banner            ask whether this launch should mention disk use at all
+  --dismiss           record that the person said "not now" (for thirty days)
 
 Exit codes:
   0  a measurement was shown
