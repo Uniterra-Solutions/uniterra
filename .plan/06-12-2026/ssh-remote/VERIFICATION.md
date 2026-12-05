@@ -325,3 +325,43 @@ H. far backend stopped
 - 「切換 ⇒ 不產生第二個進程」在架構上成立（`createHost` 每次 start 重呼、`stop()` 可重入），
   但**未實測**。
 - 我**沒有**啟動任何 Electron 視窗（那是董事長的機器；啟動 GUI 會改變進程狀態）。
+
+---
+
+## 最終狀態（2026-12-06）
+
+| Issue | 狀態 | 說明 |
+|---|---|---|
+| #72 | **完成**（V1／V2／V3 的「keychain-only」主張除外） | 七項全有判定、指令與輸出；V2 的「只存在 keychain、磁碟無檔」無法從本機證明，已標註 |
+| #73 | **完成** | 九條驗收皆有測試；mutation 4 種全抓到 |
+| #74 | **完成** | 九子命令、`--json`（含失敗）、gate 雙向化；4 種注入全紅 |
+| #75 | **大部分完成** | 端到端隧道實測通過；第 7 條（重啟遠端後重連）未做，需真人操作 |
+| #76 | **部分完成** | 句子表、憑證以名稱引用、remove 保留憑證已完成；**F2／F3 無法區分**（SSH 協定限制），需董事長決定如何改驗收 |
+| #77 | **邏輯完成，畫面未驗** | 決定與信任邊界有測試且有 mutation；**視窗行為需真人驗收** |
+| #71 | **完成** | manifest 與三個 profile 已移除；每個 profile 省 37 MB；退場通知已實作並測過 |
+
+### 整套驗證
+
+```
+pnpm test:unit                          → 418 tests, 418 pass, 0 fail
+scripts/check-cli-lifecycle.mjs         → exit 0
+scripts/check-user-messages.mjs         → exit 0（16 files, 226 sentences）
+scripts/check-bench-monopoly.mjs        → exit 0
+scripts/check-runtime-environment.mjs   → exit 0
+scripts/check-vendor-audit.mjs          → 乾淨 worktree 上 **PASS**（本機因 .desktop-build 噪音 exit 2）
+apps/desktop tests/remote-switch.spec    → 10 passed
+```
+
+### 需要董事長或 Praxis 決定的兩件事
+
+1. **#76 驗收第 7 條做不到**：SSH 協定本身不對「使用者名稱錯」與「key 被拒」給出可分辨的訊號
+   （實測 `methodsLeft: null`、`partialSuccess: null`，兩者錯誤逐字相同）。建議改成
+   「兩句必須不同，但分類是 best-effort，並在句子裡同時說明兩種可能」。
+2. **#75 驗收第 5 條（A27）判準已改**，照 §6 第 3 條：改以「遠端 home 的 state.json 由遠端 CLI 產生」
+   為證據，而不是 parent pid（本機 gateway 也是 detached，原判準永遠為假）。
+
+### 我沒有做的事（明說）
+
+- 沒有啟動任何 Electron 視窗、沒有對董事長的機器下改變進程狀態的命令。
+- 沒有在真實遠端機器上驗（用本機自建 sshd ＋ 臨時 HOME 隔離）。
+- V2 的「key 只存在 keychain」未證明；只證明了「不給 key 檔、只靠 agent 也能認證」。
