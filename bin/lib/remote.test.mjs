@@ -19,6 +19,9 @@
  *   narrow       the domains are exactly the four the feature needs today.
  *                A fifth domain is a decision — it is the moment the interface
  *                is widened — and it cannot happen by accident.
+ *   covered      every module of the feature is in the user-messages gate's
+ *                scan list, so a new module cannot print a sentence no gate
+ *                ever reads.
  *
  * None of these needs `ssh2` or a machine to reach: they read the source the
  * way the rest of this repository's structural tests do.
@@ -26,10 +29,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { readFileSync } from 'node:fs';
 
 import {
   DOOR,
@@ -42,12 +44,12 @@ import {
 } from './remote/probe.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const bundleRoot = join(repoRoot, 'packages', 'uniterra-remote');
 
 /** The gate's own file, whose source list must cover this directory. */
 function readUserMessagesSources() {
   return readFileSync(join(repoRoot, 'scripts', 'check-user-messages.mjs'), 'utf8');
 }
-const bundleRoot = join(repoRoot, 'packages', 'uniterra-remote');
 
 /** The four domains, and only these, that reaching a machine needs today. */
 const DOMAINS = ['test', 'tunnel', 'backend', 'credential'];
@@ -104,9 +106,16 @@ test('the core and the bundle name the same methods for every domain', () => {
 
 test('the door resolves the component without this feature being installed', async () => {
   // The design the static import broke: a profile without the remote member must
-  // get an ordinary "not installed", never a crash while this module loads.
+  // get an ordinary "not installed", never a crash while this module loads. And
+  // the opposite: a module that exists and throws is a real failure and must
+  // reach the caller, not be reported as "not installed".
   const { loadModuleFrom } = await import('./remote/transport.mjs');
   assert.equal(await loadModuleFrom('./no-such-module-anywhere.mjs'), undefined);
+  await assert.rejects(
+    loadModuleFrom('data:text/javascript,throw new Error("the component is broken")'),
+    /the component is broken/u,
+    'a component that fails to load was reported as not installed',
+  );
 });
 
 test('every module of the feature is scanned for the sentences a person reads', () => {

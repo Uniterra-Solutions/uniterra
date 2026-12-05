@@ -63,10 +63,16 @@ const COMPONENT_IMPORT = /(?:from|import)\s*\(?\s*['"][^\n]*packages\/uniterra-r
 
 /**
  * Every module of the core's remote feature.
+ *
+ * Tests are not modules of the feature: they are read by `node --test` rather
+ * than by anything a person runs, and a sentence in one is a failure message
+ * for a developer, not a line the product prints.
  * @returns the file names, sorted.
  */
 export function remoteModuleNames() {
-  return readdirSync(REMOTE_DIRECTORY).filter(name => name.endsWith('.mjs')).sort();
+  return readdirSync(REMOTE_DIRECTORY)
+    .filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
+    .sort();
 }
 
 /**
@@ -154,6 +160,10 @@ export function bundleInterface(bundleRoot) {
   const start = source.indexOf('export const remoteTransport = Object.freeze({');
   if (start === -1) return undefined;
   const body = source.slice(start);
+  // The declaration ends at the `})` that closes `Object.freeze(` — not at the
+  // first `})` after it, which is the first domain's own close. Reading too far
+  // only widens the window; shortening the slice is what made an added method
+  // invisible.
   const end = body.indexOf('\n})');
   const shape = {};
   let domain;
@@ -164,7 +174,11 @@ export function bundleInterface(bundleRoot) {
       shape[domain] = [];
       continue;
     }
-    const method = /^\s{4}([A-Za-z]+):\s*[A-Za-z_.]+,/u.exec(line);
+    // Only the name is required after the colon. The first version of this
+    // line also required a plain identifier, so a method wired to an arrow
+    // function (`jumper: () => {}`) was invisible to the check — a rule that
+    // silently skipped exactly the shape a hurried edit writes.
+    const method = /^\s{4}([A-Za-z]+):/u.exec(line);
     if (method !== null && domain !== undefined) shape[domain].push(method[1]);
   }
   return shape;
