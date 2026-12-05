@@ -15,7 +15,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { INSTALL, parseArguments, supports, USAGE } from './cli.js';
 import { archiveUrlOf, downloadTo, extract, onlyEntryOf, remove as removeTree, reusable, sourceRootOf, verifies, writeRecord } from './source.js';
 import { buildSource, ensurePnpm, packageManagerOf, pathWith } from './build.js';
+import {
+  costLinesOf, missingToolLinesOf, missingToolsOf, STAGES, stageReporter,
+} from './install-report.mjs';
 
 /** The package's own directory: the npm tarball, not a checkout. */
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -83,18 +86,48 @@ async function install(options, { announce = true } = {}) {
   }
   const home = options.home === undefined ? process.env.DSH_HOME ?? join(homedir(), '.uniterra') : resolve(options.home);
   const sourceRoot = options.sourceDir === undefined ? sourceRootOf() : resolve(options.sourceDir);
+  // What this costs, before the first byte moves (REQ-F-F1-1), and whether this
+  // machine can build it at all (REQ-F-F1-2). A missing tool stops the run in
+  // seconds instead of at minute eight.
+  if (announce) {
+    for (const line of costLinesOf()) process.stderr.write(`${line}\n`);
+    if (process.stdin.isTTY === true) await new Promise(doContinue => {
+      const done = () => { process.stdin.pause(); doContinue(); };
+      process.stdin.once('data', done);
+      process.stdin.resume();
+    });
+  }
+  const { missing } = missingToolsOf();
+  if (missing.length > 0) {
+    for (const line of missingToolLinesOf(missing)) process.stderr.write(`${LABEL}${line}\n`);
+    return { code: 1 };
+  }
   const io = reporter();
+  let stage = 0;
+  const stages = stageReporter({ interactive: process.stderr.isTTY === true });
   try {
+    if (options.from === undefined) stages.stage(stage = 0);
     const source = options.from === undefined
       ? await fetchSource(sourceRoot, options, io)
       : localSource(options.from);
     io.end();
+    if (options.from === undefined) {
+      stages.done(0);
+      stages.done(1);
+      stage = 2;
+      stages.stage(2);
+    }
     const manager = packageManagerOf(source);
     const cache = join(sourceRoot, '.pnpm', manager.version);
     const pnpm = options.build || options.register
       ? ensurePnpm({ cache, version: manager.version, report: io.report })
       : undefined;
     io.end();
+    if (options.build) {
+      stages.done(2);
+      stage = 3;
+      stages.stage(3);
+    }
     if (options.build && !reusable(source, VERSION).reusable) {
       const commit = typeof PACKAGE.uniterra?.source?.commit === 'string' ? PACKAGE.uniterra.source.commit : undefined;
       if (commit === undefined && !existsSync(join(source, '.git'))) {
@@ -105,6 +138,7 @@ async function install(options, { announce = true } = {}) {
       }
       const status = buildSource({ source, pnpmBin: dirname(pnpm), ...(commit === undefined ? {} : { commit }), report: io.report });
       io.end();
+      stages.done(3);
       if (status !== 0) {
         process.stderr.write(`${LABEL}the vendored build failed (exit ${String(status)}); nothing was registered.\n`);
         return { code: 1, source };
@@ -134,9 +168,41 @@ async function install(options, { announce = true } = {}) {
     return { code: 0, source, home };
   } catch (error) {
     io.end();
+    // A stop says what was cleaned up and leaves nothing half-written
+    // (REQ-F-F1-4): a partial tree would be counted as an install by nothing,
+    // but it would sit there taking up a gigabyte that nobody owns.
+    const cleaned = cleanPartialInstall(sourceRoot);
+    if (cleaned.length > 0) process.stderr.write(`${LABEL}stopped; removed ${cleaned.join(', ')} and nothing else was written\n`);
     process.stderr.write(`${LABEL}${error instanceof Error ? error.message : String(error)}\n`);
     return { code: 1 };
   }
+}
+
+/**
+ * Remove what an interrupted install left in the source root: a staging
+ * directory, and an archive the run was still fetching.
+ * @param {string} sourceRoot - where the trees are kept.
+ * @returns {string[]} what was removed, for the sentence the user reads.
+ */
+function cleanPartialInstall(sourceRoot) {
+  const cleaned = [];
+  let names;
+  try {
+    names = readdirSync(sourceRoot);
+  } catch {
+    return cleaned;
+  }
+  for (const name of names) {
+    if (!name.startsWith('.staging-') && !name.endsWith('.tmp')) continue;
+    try {
+      rmSync(join(sourceRoot, name), { recursive: true, force: true });
+      cleaned.push(name);
+    } catch {
+      // A file this run could not remove is named by the sentence above as
+      // still present, rather than claimed as cleaned.
+    }
+  }
+  return cleaned;
 }
 
 /**
@@ -169,6 +235,57 @@ async function fetchSource(sourceRoot, options, io) {
   const url = archiveUrlOf(VERSION);
   io.report(`downloading ${url}`);
   return await downloadAndExtract(url, cached, sourceRoot, source, io);
+}
+
+/**
+ * Where unpacked archives are kept, and the size that place is allowed to reach.
+ *
+ * The delivery archive used to sit beside every version tree forever: one extra
+ * file per version that is never used again and that the user cannot recognise.
+ * Moving it into one bounded place fixes the pipe rather than sweeping up after
+ * it on every cleanup (REQ-F-F1-5).
+ */
+function archiveCacheOf(sourceRoot) {
+  return join(sourceRoot, '.archives');
+}
+
+/** How large the archive cache may grow before the oldest entries go. */
+const ARCHIVE_CACHE_LIMIT = 256 * 1024 * 1024;
+
+/**
+ * Move an unpacked archive into the bounded cache, dropping the oldest entries
+ * when the cache is over its size.
+ * @param {string} archive - the archive file.
+ * @param {string} sourceRoot - where the archive sits now.
+ */
+function parkArchive(archive, sourceRoot) {
+  const cache = archiveCacheOf(sourceRoot);
+  try {
+    mkdirSync(cache, { recursive: true });
+    const target = join(cache, archive.slice(archive.lastIndexOf('/') + 1));
+    renameSync(archive, target);
+    const kept = readdirSync(cache)
+      .map(name => {
+        const path = join(cache, name);
+        try {
+          return { name, path, size: statSync(path).size, mtime: statSync(path).mtimeMs };
+        } catch {
+          return { name, path, size: 0, mtime: 0 };
+        }
+      })
+      .sort((left, right) => right.mtime - left.mtime);
+    let total = 0;
+    for (const entry of kept) {
+      total += entry.size;
+      if (total > ARCHIVE_CACHE_LIMIT) {
+        try { rmSync(entry.path, { force: true }); } catch { /* the next run sweeps again */ }
+      }
+    }
+  } catch {
+    // Parking is tidiness, not correctness: a tree that is already complete is
+    // still complete with the archive beside it, and the next measurement counts
+    // it as reclaimable either way.
+  }
 }
 
 /**
@@ -222,6 +339,7 @@ function extractAndPlace(archive, sourceRoot, source, io) {
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
+  parkArchive(archive, sourceRoot);
   return source;
 }
 

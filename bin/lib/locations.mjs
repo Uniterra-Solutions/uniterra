@@ -171,6 +171,18 @@ export function boundLocationsOf({ home, env, userHome, applicationPath }) {
       detail: 'never used after it was unpacked',
     });
   }
+  // The bounded cache an unpacked archive is parked in (REQ-F-F1-5): one place,
+  // one size, instead of an extra file beside every version.
+  const archiveCache = join(sourceRoot, '.archives');
+  if (existsSync(archiveCache)) {
+    locations.push({
+      id: 'archive-cache',
+      label: 'Install archives',
+      path: archiveCache,
+      kind: 'archive',
+      detail: 'kept only so a reinstall of the same version need not download it again',
+    });
+  }
 
   // Trees already renamed for removal, which belong to no version (F5).
   for (const entry of trash) {
