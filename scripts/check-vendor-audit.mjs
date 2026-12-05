@@ -89,8 +89,16 @@ const vendoredTree = join(repoRoot, vendoredTreeRelative);
 /** The ledger states the second read covers this many upstream-owned `AGENTS.md` files. */
 const upstreamOwnedAgentsCount = 30;
 
-/** `VENDOR.md` reports "exactly thirty-two entries"; any other count means the ledger itself moved. */
-const recordedExceptionCount = 32;
+/**
+ * `VENDOR.md` reports "exactly thirty-four entries"; any other count means the
+ * ledger itself moved.
+ *
+ * The count moved from thirty-two to thirty-four when the remote feature added
+ * `apps/desktop/src/remote-switch.ts` and its spec beside the existing
+ * `remote-host.ts` row. It is a deliberate change to the pinned divergence set,
+ * recorded here so the set cannot grow without this line being edited too.
+ */
+const recordedExceptionCount = 34;
 
 /** The divergence table has one row per exception class: `package.json`, the no-op script, the shell and its tests, the gateway modules and their test, the brand pair and its test, the packaging and client-build pair, the four packaging-name files, the commit reader and the study globs. */
 const recordedDivergenceRowCount = 9;

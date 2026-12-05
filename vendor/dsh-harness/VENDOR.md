@@ -147,7 +147,7 @@ under an excluded directory, and it skips every `AGENTS.md`. The check measures
 those classes itself; read 1 is the only byte-level rsync comparison, read 1b is
 byte-level `package.json`, and read 1c is JSON-level `package.json` plus the digest of the other
 changed file. At this pin
-the dry run reports exactly thirty-two source entries, and nothing else once the
+the dry run reports exactly thirty-four source entries, and nothing else once the
 tree's build outputs are absent (they are gitignored, and the audit refuses an
 installed or built tree before it compares contents):
 
@@ -159,10 +159,12 @@ installed or built tree before it compares contents):
 *deleting apps/desktop/src/product-home.ts
 *deleting apps/desktop/src/product-version.ts
 *deleting apps/desktop/src/remote-host.ts
+*deleting apps/desktop/src/remote-switch.ts
 *deleting apps/desktop/tests/desktop-brand.spec.ts
 *deleting apps/desktop/tests/gateway-ensure.spec.ts
 *deleting apps/desktop/tests/product-home.spec.ts
 *deleting apps/desktop/tests/product-version.spec.ts
+*deleting apps/desktop/tests/remote-switch.spec.ts
 >fcsT.... package.json
 >fcsT.... apps/desktop/renderer/welcome.css
 >fcsT.... apps/desktop/scripts/desktop-build-commit.mjs
