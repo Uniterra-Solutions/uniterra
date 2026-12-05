@@ -515,22 +515,25 @@ export const untestedCells = Object.freeze([
 /** One machine class: the state description and the sample that places it. */
 const machineDescriptions = Object.freeze({
   'complete/all-selected': { set: {} },
-  'complete/one-unselected': { set: { notComposed: ['@xmanrui/dsh-im'] } },
+  'complete/one-unselected': { set: { notComposed: ['dsh-pet'] } },
   'one-missing/all-selected': { set: { absent: ['ds-bot'] } },
-  'one-missing/one-unselected': { set: { absent: ['ds-bot'], notComposed: ['@xmanrui/dsh-im'] } },
+  'one-missing/one-unselected': { set: { absent: ['ds-bot'], notComposed: ['dsh-pet'] } },
   'many-missing/all-selected': { set: { absent: ['ds-bot', 'dsh-pet'] } },
   'many-missing/one-unselected': {
-    set: { absent: ['ds-bot', 'dsh-pet'], notComposed: ['@xmanrui/dsh-im'] },
+    // `absent` and `notComposed` name different things, so one member cannot be
+    // both: a package cannot be missing from the profile and also present but
+    // unselected by the user.
+    set: { absent: ['ds-bot'], notComposed: ['dsh-pet'] },
   },
   // The two repairable classes carry a package the user installed themselves —
   // one that names no bundled member, so no manifest declares it. The restart
   // repairs the declared members and must leave this row alone; `user-survives-repair`
   // is the term that judges it.
   'unpinned/all-selected': { set: { version: { dshmarket: '1.85.0' } } },
-  'unpinned/one-unselected': { set: { version: { dshmarket: '1.85.0' }, notComposed: ['@xmanrui/dsh-im'] } },
+  'unpinned/one-unselected': { set: { version: { dshmarket: '1.85.0' }, notComposed: ['dsh-pet'] } },
   'file-missing/all-selected': { set: { files: { 'dsh-context': ['cordis.patch.yml'] } } },
   'file-missing/one-unselected': {
-    set: { files: { 'dsh-context': ['cordis.patch.yml'] }, notComposed: ['@xmanrui/dsh-im'] },
+    set: { files: { 'dsh-context': ['cordis.patch.yml'] }, notComposed: ['dsh-pet'] },
   },
 });
 

@@ -79,6 +79,8 @@ const SOURCES = [
   // the product's, so they are held to the product's vocabulary like the rest.
   'bin/lib/remote.mjs',
   'packages/uniterra/src/remote-messages.js',
+  // The line a first start prints about the retired messaging bridge.
+  'bin/lib/retired-im.mjs',
   'packages/uniterra/bootstrap/install-report.mjs',
   'packages/uniterra/bootstrap/main.js',
 ]

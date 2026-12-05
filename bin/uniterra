@@ -38,6 +38,7 @@ import {
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
 import { commandSpace } from './lib/space.mjs';
 import { commandRemote, remoteHelp } from './lib/remote.mjs';
+import { markRetiredImNoticed, retiredImNoticeOf } from './lib/retired-im.mjs';
 import { measureFootprint } from './lib/footprint-write.mjs';
 import { reclaimItems } from './lib/reclaim-space-write.mjs';
 import { planRetention, runRetention } from './lib/reclaim.mjs';
@@ -226,6 +227,13 @@ async function commandStart(args, { foreground = false } = {}) {
   process.stdout.write(`uniterra: gateway ${outcome.state.origin}\n`);
   process.stdout.write(`uniterra: open ${outcome.state.url}\n`);
   process.stdout.write('uniterra: stop it with `uniterra stop`\n');
+  // A retired bundle's data is not deleted, so it is not silently ignored
+  // either: one line, once, after the start has already succeeded.
+  const retired = retiredImNoticeOf(home);
+  if (retired !== undefined) {
+    process.stdout.write(`${retired}\n`);
+    markRetiredImNoticed(home);
+  }
   return 0;
 }
 

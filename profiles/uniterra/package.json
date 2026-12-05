@@ -7,7 +7,6 @@
     "ds-bot": "0.4.3",
     "dsh-context": "0.90.0",
     "dsh-pet": "0.4.9",
-    "@xmanrui/dsh-im": "5.10.0",
     "pdd-software-development": "github:Uniterra-Solutions/pdd-software-development#c213da3380c50a32cd184a9d9bbe979af439be44",
     "tidy-up-your-thoughts": "github:Uniterra-Solutions/tidy-up-your-thoughts#340518162ea3e9ed94b7c8d472f615e0f36d15e3"
   },
@@ -25,7 +24,6 @@
         "ds-bot",
         "dsh-context",
         "dsh-pet",
-        "@xmanrui/dsh-im",
         "pdd-software-development",
         "tidy-up-your-thoughts"
       ]
@@ -45,7 +43,6 @@
       "ds-bot",
       "dsh-context",
       "dsh-pet",
-      "@xmanrui/dsh-im",
       "pdd-software-development",
       "tidy-up-your-thoughts"
     ],

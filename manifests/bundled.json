@@ -183,19 +183,6 @@
       ]
     },
     {
-      "id": "im-bridge",
-      "bundle": "@xmanrui/dsh-im",
-      "version": "5.10.0",
-      "origin": "third-party",
-      "source": "https://github.com/xmanrui/dsh-im",
-      "order": 110,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
-    },
-    {
       "id": "skill-pdd-software-development",
       "bundle": "pdd-software-development",
       "version": "4.0.0",
