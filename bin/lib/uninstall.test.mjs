@@ -149,3 +149,23 @@ describe('measuring what is left', () => {
     assert.equal(measure(dir).bytes, 2048);
   });
 });
+
+describe('an uninstall on a machine with no application', () => {
+  it('does not fail when there is no applications directory at all', async () => {
+    // The residual listing is printed after the legacy-bundle sweep, so a sweep
+    // that throws takes the whole listing with it — and the machines that hit
+    // that are the ones that never had an application installed.
+    const { removeLegacyApplications } = await import('../../packages/uniterra/src/install-app.js');
+    const { mkdtempSync: temp, rmSync: remove } = process.getBuiltinModule('node:fs');
+    const { tmpdir: tmp } = process.getBuiltinModule('node:os');
+    const empty = temp(join(tmp(), 'uniterra-no-app-'));
+    try {
+      assert.doesNotThrow(() => removeLegacyApplications());
+      assert.doesNotThrow(() => removeLegacyApplications({}));
+      assert.doesNotThrow(() => removeLegacyApplications({ base: empty }));
+      assert.deepEqual(removeLegacyApplications({ base: empty }), []);
+    } finally {
+      remove(empty, { recursive: true, force: true });
+    }
+  });
+});

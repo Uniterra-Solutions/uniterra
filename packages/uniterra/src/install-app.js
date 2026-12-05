@@ -173,7 +173,7 @@ export function removeApplication({ destination }) {
  * @param options.base - the user's home.
  * @returns one line per path it kept and per path it could not remove.
  */
-export function removeLegacyApplications({ base = homedir() }) {
+export function removeLegacyApplications({ base = homedir() } = {}) {
   const notes = []
   for (const name of LEGACY_APP_NAMES) {
     const path = join(applicationsDirectory(base), name)
