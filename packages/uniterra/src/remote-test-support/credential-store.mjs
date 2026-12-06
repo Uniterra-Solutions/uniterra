@@ -77,23 +77,21 @@ export async function storeCredential({ ref, secret }) {
 }
 
 /*
- * The three functions above are the store. What the product does with them —
- * whether a secret is read, deleted, written back, and what it says — is the
- * core's, in `bin/lib/remote/credential.mjs`. This file used to answer
- * `resolveCredential` itself; it now assembles the core's decision over this
- * store, so the decision being tested is the one the product runs.
+ * The three functions above are the store, and the store is all this stand-in
+ * offers. What the product does with them — whether a secret is read, deleted,
+ * written back, and what it says — is the core's, in
+ * `bin/lib/remote/credential.mjs`, and the core's one door assembles the two.
+ *
+ * This file used to answer `resolveCredential` itself, and then used to assemble
+ * the core's decision here; both were a second answer standing where the product
+ * has one. It now offers exactly what the product's own `credentials.js` offers,
+ * which is what makes the standing-in honest: the same shape, from the same
+ * question, answered by the same rules.
  */
 
-import { assembleCredentialAccess } from '../../../../bin/lib/remote/credential.mjs';
-
-/** The core's credential decisions, carried out by this stand-in. */
-export const credentialAccess = assembleCredentialAccess({
+/** The store the core's door assembles its decisions with. */
+export const credentialStore = Object.freeze({
   readCredential,
   storeCredential,
   deleteCredential,
 });
-
-/** The secret a recorded connection needs, if any: the core's decision. */
-export async function resolveCredential({ entry, supplied }) {
-  return await credentialAccess.resolve({ entry, supplied });
-}

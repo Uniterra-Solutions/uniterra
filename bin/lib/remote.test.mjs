@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   bundleInterface,
+  bundleInterfaceDeclared,
   DOOR,
   declaredInterface,
   doorAddress,
@@ -86,12 +87,20 @@ test('the door declares exactly the three domains the feature needs', () => {
   assert.deepEqual(Object.keys(declared), DOMAINS);
 });
 
-test('the core and the bundle name the same methods for every domain', () => {
-  // The two halves of one interface. If the core asks for something the bundle
-  // does not offer, the failure is a `TypeError` at the moment a person connects;
-  // if the bundle offers something the core never asks for, the interface has
-  // quietly grown a feature no command uses. Both are caught here, before a run.
-  const declared = declaredInterface();
+test('the core and the bundle agree on what a bundle must hand over', () => {
+  // The two halves of one interface. If the core asks the bundle for something
+  // it does not offer, the failure is a `TypeError` at the moment a person
+  // connects; if the bundle offers something the core never asks for, the
+  // interface has quietly grown a feature no command uses. Both are caught here,
+  // before a run.
+  //
+  // Compared at the bundle's side of the door (`BUNDLE_INTERFACE`), not the
+  // commands' side: `credential` is six questions to a command and three store
+  // operations to a bundle, and the door is what turns one into the other. Holding
+  // the bundle against the wider list would demand a bundle that ships the
+  // decisions — the second copy this whole arrangement exists to prevent.
+  const declared = bundleInterfaceDeclared();
+  assert.notEqual(declared, undefined, `${DOOR} no longer declares BUNDLE_INTERFACE`);
   const offered = bundleInterface(bundleRoot);
   assert.notEqual(offered, undefined, 'the bundle no longer exports a transport');
   assert.deepEqual(Object.keys(offered).sort(), Object.keys(declared).sort());
@@ -102,6 +111,31 @@ test('the core and the bundle name the same methods for every domain', () => {
       `the ${domain} domain differs between the core's door and the bundle`,
     );
   }
+});
+
+test('the credential domain a command sees is assembled by the door, not by the bundle', () => {
+  // The six questions a command asks must exist after the door, and must not all
+  // come from the bundle. If the bundle shipped them, `BUNDLE_INTERFACE` above
+  // would have to grow to six and this check would be the only thing noticing.
+  const door = declaredInterface();
+  const bundle = bundleInterfaceDeclared();
+  const wider = new Set(door.credential);
+  const narrower = new Set(bundle.credential);
+  assert.equal(wider.size > narrower.size, true, 'the door does not widen the domain');
+  // Assembled, not merely wider: each side keeps at least one name the other does
+  // not have. A bundle that already offered the decisions would make the two lists
+  // equal, and a door that only relayed would make the same true from the other
+  // side.
+  const onlyInDoor = [...wider].filter((method) => !narrower.has(method));
+  const onlyInBundle = [...narrower].filter((method) => !wider.has(method));
+  assert.equal(onlyInDoor.length > 0, true, 'the door adds nothing the bundle does not ship');
+  assert.equal(onlyInBundle.length > 0, true, 'the bundle ships nothing outside the commands\u2019 view');
+  // Every store operation the bundle offers is one the door knows how to use.
+  assert.deepEqual(
+    onlyInBundle.filter((method) => !/Credential$/u.test(method)),
+    [],
+    'the bundle offers something that is not a store operation',
+  );
 });
 
 test('the door resolves the component without this feature being installed', async () => {
