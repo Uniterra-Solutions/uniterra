@@ -5,23 +5,23 @@
  * Answering "does the remote feature still exist without this file?" — yes, but
  * the part a person feels most goes away: a password would be asked for at every
  * connection and could never be remembered, so "add --remember" and
- * "remove --forget-credential" would be words that do nothing. That is what made
- * this the play, and it is still the play now that it lives in the bundle.
+ * "remove --forget-credential" would be words that do nothing. That is why this
+ * is the core and the store behind it is not.
  *
- * Why it is here rather than in `bin/lib/remote/`. It used to be there, and the
- * door in `transport.mjs` made the bundle import it back across the wall — a
- * bundle that reaches into `bin/` is a bundle that cannot start on a machine that
- * did not ship the CLI's source, and the import was the only thing that made it
- * so. Where it lives is decided by how the core can still use it: the core's
- * `machines.mjs` already loads it *through* the door, so the door is the only
- * address it needs. `packages/uniterra-remote/src/credentials.js` says what this
- * decides and why the decision may not be copied into a second answer.
+ * Why it is in the core and the store in the bundle. A bundle is copied out of
+ * this repository and installed on a machine that has no `bin/`; a bundle that
+ * imported this file could not start there, and that is the only thing the
+ * import ever did. The rules are the play, so they stay where the core can run
+ * them — and the core still runs them without the bundle, through the door in
+ * `transport.mjs`, which assembles them with whatever store is installed. The
+ * bundle brings the store and nothing else, so what to keep and under what name
+ * keeps one answer.
  *
  * The split runs down the middle of what used to be one file:
  *
  *   here             the name a secret is filed under, whether to keep one, when
  *                    to ask, and what to read back
- *   `credential-store.js`  really writing it into the system's credential store
+ *   the bundle       really writing it into the system's credential store
  *
  * The second is I/O, and I/O is replaceable: a keychain, a user-space secret
  * service, an encrypted file. What is kept and under what name is the feature.

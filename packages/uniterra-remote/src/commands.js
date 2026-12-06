@@ -25,7 +25,6 @@
  */
 
 import { fingerprintOf } from '../../uniterra/src/remote-fingerprint.js';
-import { resolveCredential } from './credentials.js';
 import { readRemoteState, requestRemoteStart, verifyPortAgreement } from './remote-lifecycle.js';
 import {
   closeClientTunnel,
@@ -117,8 +116,23 @@ export async function testConnection({ entry, password: supplied, agentSocket, s
  * test that holds that has to be able to make the round trip fail without a far
  * machine to fail it.
  */
+/*
+ * The secret this attempt carries, when the caller injected one.
+ *
+ * The rule that decides which secret an attempt gets is the core's — what a
+ * person typed, what was stored, or a prompt — and it runs on the core's side of
+ * the door, which reaches the bundle through `password`. This bundle never
+ * decides it: it already has the answer by the time it is called, which is what
+ * keeps one copy of the rule and keeps this bundle free of `bin/`.
+ *
+ * It stays a step in the list anyway, because "which secret is used" is one of
+ * the things a connection does in order, and a test replaces it for the same
+ * reason it replaces `openClient`: to see what the rest does with the answer.
+ */
+const injectedCredential = ({ supplied }) => Promise.resolve(supplied);
+
 const DEFAULT_STEPS = {
-  resolveCredential,
+  resolveCredential: injectedCredential,
   openClient,
   requestRemoteStart,
   verifyPortAgreement,

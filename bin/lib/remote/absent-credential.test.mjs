@@ -42,11 +42,9 @@ async function absentAccess() {
   return new Function(`return (${literal.replace(/^return\s*/u, '')});`)();
 }
 
-/** The bundle's store-less answer, taken from the bundle itself. */
+/** The core's own store-less answer, taken from the module that owns the rules. */
 async function absentBundleAccess() {
-  const module = await import(
-    resolve(repoRoot, 'packages', 'uniterra-remote', 'src', 'credential.js')
-  );
+  const module = await import(/** @type {string} */ (resolve(here, 'credential.mjs')));
   return module.assembleCredentialAccess(undefined);
 }
 
@@ -73,6 +71,28 @@ describe('without the remote bundle, the credential questions are still answered
       detail: '',
     });
     assert.equal((await access.deleteStored({ ref: 'uniterra-remote-x' })).ok, false);
+  });
+
+  it('the fallback names a secret the way the rule that owns the name does', async () => {
+    // The one thing the fallback spells out instead of delegating. A different
+    // prefix here would file nothing the core could ever find, so it is compared
+    // against the module that owns the rule rather than against a literal
+    // written twice.
+    const core = await absentAccess();
+    const owner = await absentBundleAccess();
+    for (const name of ['a', 'machine-1', '']) {
+      assert.equal(core.nameOf(name), owner.nameOf(name), `nameOf(${JSON.stringify(name)})`);
+    }
+  });
+
+  it('the fallback and the rule answer a store-less read the same way', async () => {
+    // The other question a store-less profile still has to answer. Both say
+    // "none", because a fallback that said anything else would connect with a
+    // secret nobody stored.
+    const core = await absentAccess();
+    const owner = await absentBundleAccess();
+    assert.equal(await core.readStored({ ref: 'x' }), undefined);
+    assert.equal(await owner.readStored({ ref: 'x' }), undefined);
   });
 
   it('the bundle holds no second copy of the decision', async () => {

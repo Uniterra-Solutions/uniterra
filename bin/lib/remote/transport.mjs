@@ -61,14 +61,34 @@ export const TRANSPORT_ENTRY = '../../../packages/uniterra-remote/src/transport.
 /**
  * The three domains the remote commands may ask a transport for.
  *
- * This is the interface, in data. It is read by the test that proves nothing
- * else is reachable from the core, so the list cannot be updated in one place
- * and forgotten in the other.
+ * This is the interface the *commands* see, in data. It is read by the test that
+ * proves nothing else is reachable from the core, so the list cannot be updated
+ * in one place and forgotten in the other.
+ *
+ * The `credential` domain is wider here than what a bundle hands over, and that
+ * is the point of the door: a bundle brings a store (see `BUNDLE_INTERFACE`),
+ * and the decisions that turn a store into the six questions a command asks are
+ * the core's, assembled by `transport()` below. A bundle that shipped the
+ * decisions too would be a second copy of the play.
  */
 export const TRANSPORT_INTERFACE = {
   test: ['connection'],
   tunnel: ['open', 'close'],
   credential: ['resolve', 'typedSecretFor', 'readStored', 'deleteStored', 'storeStored', 'nameOf'],
+};
+
+/**
+ * What a bundle has to hand over for the door to make `TRANSPORT_INTERFACE`.
+ *
+ * Only the store: the three operations that reach the system's keychain. The
+ * contract test holds this against what `transport.js` actually offers, so a
+ * bundle that grew a decision of its own — or one that stopped offering an
+ * operation the core assembles with — fails here rather than at a connection.
+ */
+export const BUNDLE_INTERFACE = {
+  test: ['connection'],
+  tunnel: ['open', 'close'],
+  credential: ['readCredential', 'storeCredential', 'deleteCredential'],
 };
 
 /**
@@ -103,9 +123,9 @@ export async function transport() {
   const loaded = await loadModuleFrom(TRANSPORT_ENTRY);
   const offered = loaded?.remoteTransport;
   if (offered === undefined) return undefined;
-  // The bundle hands over its store; the decision that decides which secret an
-  // attempt gets is the core's, so the access is assembled here rather than
-  // shipped assembled. `credential.mjs` is the one copy of that rule.
+  // A bundle brings the store; the six questions a command asks are the core's
+  // decisions assembled over it. This is the door doing the one thing that makes
+  // it a door rather than a lookup.
   return {
     ...offered,
     credential: assembleCredentialAccess(offered.credential),
