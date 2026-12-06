@@ -19,22 +19,37 @@
  * agent acting on that lie makes every later decision wrongly.
  *
  * `status` never signals anything it reads (REQ-F-F9-3).
+ *
+ * The module is split by direction, and the split is the bundle boundary:
+ *
+ *   writing  who leaves a trace — the backend, which is `uniterra-gateway`, so
+ *            `recordSession`/`forgetSession` are re-exported from
+ *            `packages/uniterra-gateway/src/session-trace.js`. The bundle may
+ *            not import into `bin/`, so the writer is the one side that must
+ *            live beside the bundle;
+ *   reading  who reads a trace — the CLI, on the machine that runs it, so
+ *            `readSessions`/`servicesOf` stay here. A bundle has no business
+ *            reading them, and would then require this file at import time.
+ *
+ * The file's path and shape are the writer's, and stay one spelling: see
+ * `tracePathOf` in the module this file re-exports.
  */
 
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-/** The sessions file's name inside the product home. */
-const SESSIONS = 'sessions.json';
+import { readFileSync } from 'node:fs';
+import {
+  forgetSession,
+  recordSession,
+  tracePathOf,
+} from '../../packages/uniterra-gateway/src/session-trace.js';
 
 /**
- * The sessions file's path.
+ * The sessions file's path, spelled once, in the module that writes it.
  * @param {string} home - the product home.
  * @returns {string} the absolute path.
  */
-export function sessionsPathOf(home) {
-  return join(home, 'occupancy', SESSIONS);
-}
+export const sessionsPathOf = tracePathOf;
+
+export { forgetSession, recordSession };
 
 /**
  * Whether a pid names a live process, without signalling it.
@@ -77,66 +92,6 @@ export function readSessions(home) {
       session.pid > 0 &&
       typeof session?.startedBy === 'string',
   );
-}
-
-/**
- * Write the traces atomically, keeping only the ones whose process is alive.
- *
- * Pruning on write keeps the file from growing for the life of the installation
- * without ever needing a scheduler: the only writer runs when a backend comes up.
- * @param {string} home - the product home.
- * @param {{at: string, pid: number, startedBy: string, origin?: string, version?: string}[]} sessions - the traces to keep.
- */
-export function writeSessions(home, sessions) {
-  const directory = join(home, 'occupancy');
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const path = sessionsPathOf(home);
-  const temporary = `${path}.${String(process.pid)}.tmp`;
-  const body = { schemaVersion: 1, sessions: sessions.filter((session) => isAlive(session.pid)) };
-  try {
-    writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
-    renameSync(temporary, path);
-  } catch (error) {
-    try {
-      rmSync(temporary, { force: true });
-    } catch {
-      /* the failure below is the one to report */
-    }
-    throw error;
-  }
-}
-
-/**
- * Record that this process is now serving a home.
- *
- * Called by the backend itself, on the activation that made it ready — the same
- * moment it publishes its state record — so the trace and the record cannot
- * disagree about whether a service exists.
- * @param {string} home - the product home.
- * @param {{pid?: number, startedBy: string, origin?: string, version?: string, at?: Date}} facts - what this process is.
- */
-export function recordSession(home, facts) {
-  const pid = facts.pid ?? process.pid;
-  const at = (facts.at ?? new Date()).toISOString();
-  const kept = readSessions(home).filter((session) => session.pid !== pid);
-  kept.push({
-    at,
-    pid,
-    startedBy: facts.startedBy,
-    ...(facts.origin === undefined ? {} : { origin: facts.origin }),
-    ...(facts.version === undefined ? {} : { version: facts.version }),
-  });
-  writeSessions(home, kept);
-}
-
-/**
- * Drop this process's trace, on the way out.
- * @param {string} home - the product home.
- * @param {number} [pid] - the process, this one by default.
- */
-export function forgetSession(home, pid = process.pid) {
-  const kept = readSessions(home).filter((session) => session.pid !== pid);
-  writeSessions(home, kept);
 }
 
 /**

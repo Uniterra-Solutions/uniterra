@@ -27,7 +27,7 @@
 
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { recordSession } from '../../../bin/lib/sessions.mjs';
+import { recordSession } from './session-trace.js';
 import { removeStateOf, statePathOf, writeState } from './state.js';
 
 /** The plugin's name, used by the loader in diagnostics. */
