@@ -11,9 +11,17 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { CliError } from './errors.mjs';
 import { closeOldProcesses, deliveryChanged } from './install.mjs';
@@ -178,21 +186,39 @@ test('an unverified gateway is refused before anything is relinked', async () =>
 });
 
 /**
+ * A path longer than a symlink target may be, chosen so `pgrep`, which matches a
+ * command line against the regex it is given, can never make it out of that
+ * handful of bytes: it carries braces, brackets, parentheses, a dot, a plus and
+ * a question mark, and the application lives under it.
+ * @returns {string} a `.app` path that is a pattern as well as a path.
+ */
+function patternShapedBundle() {
+  let base = tmpdir();
+  while (join(base, 'uniterra.app').length < 200) {
+    base = join(base, '(x)[a].+?.{30}', String(base.length).padEnd(40, 'x'));
+  }
+  return join(base, 'uniterra.app');
+}
+
+/**
  * Start a process whose command line carries an installed-application path.
+ *
+ * The bundle is real: its executable exists and runs from that directory, which
+ * is what the application search filters on. It is a copy rather than a symlink
+ * to `/bin/sleep` because the path below is a pseudofile name on the systems
+ * this runs on, so a symlink to it cannot be opened.
  * @returns the bundle directory and a cleanup.
  */
 async function fakeApplication() {
-  const root = mkdtempSync(join(tmpdir(), 'uniterra-app-'));
-  const destination = join(root, 'uniterra.app');
+  const destination = patternShapedBundle();
   const executable = join(destination, 'Contents', 'MacOS', 'uniterra');
   mkdirSync(join(destination, 'Contents', 'MacOS'), { recursive: true });
-  symlinkSync('/bin/sleep', executable);
-  // The application is spawned directly, not through a shell: a background job
-  // started by `sh` keeps the shell's inherited stdio and the shell does not
-  // exit until that job does, so a shell here makes the start unobservable for
-  // exactly as long as it is meant to last. Detaching puts it in its own
-  // process group, so a cleanup can never signal the test runner.
-  const child = spawn(executable, ['30'], { stdio: 'ignore', detached: true });
+  copyFileSync(process.execPath, executable);
+  utimesSync(executable, new Date(), new Date());
+  const child = spawn(executable, ['-e', 'setTimeout(() => {}, 30_000)'], {
+    stdio: 'ignore',
+    detached: true,
+  });
   await once(child, 'spawn');
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline && applicationProcessIds(destination).length === 0) {
@@ -213,7 +239,7 @@ async function fakeApplication() {
           /* gone */
         }
       }
-      rmSync(root, { recursive: true, force: true });
+      rmSync(dirname(destination), { recursive: true, force: true });
     },
   };
 }

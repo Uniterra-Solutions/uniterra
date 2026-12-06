@@ -45,7 +45,12 @@ export function isAlive(pid) {
  */
 export function applicationProcessIds(destination) {
   const prefix = join(destination, 'Contents', 'MacOS');
-  const finder = spawnSync('pgrep', ['-f', prefix], { encoding: 'utf8' });
+  // `pgrep -f` takes a regular expression, and a bundle path is not one: an
+  // idiomatic `.app` is already a wildcard, and a report directory holding
+  // brackets matches nothing. Both the listing and the comparison below use the
+  // path literally.
+  const literal = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const finder = spawnSync('pgrep', ['-f', literal], { encoding: 'utf8' });
   const listed = (finder.stdout ?? '')
     .split('\n')
     .map((line) => Number(line.trim()))
@@ -57,7 +62,7 @@ export function applicationProcessIds(destination) {
   return listed.filter((pid) => {
     if (pid === process.pid) return false;
     const command = commandOf(pid);
-    return command !== undefined && command.includes(`${prefix}/`);
+    return command !== undefined && command.includes(prefix);
   });
 }
 
