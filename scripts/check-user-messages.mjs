@@ -81,6 +81,7 @@ const SOURCES = [
   // The entry itself: it prints user-facing lines of its own, and a gate that
   // skips the file a person actually runs proves the wrong thing.
   'bin/uniterra',
+  'bin/lib/help.mjs',
   'bin/lib/refusals.mjs',
   'bin/lib/help.mjs',
   'bin/lib/register.mjs',
@@ -253,22 +254,51 @@ export const SCANNED_SOURCES = Object.freeze([...SOURCES]);
  */
 function sentencesOf(source) {
   const sentences = [];
-  const lines = source.split('\n');
-  lines.forEach((text, index) => {
-    const trimmed = text.trim();
-    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
+  // The scan reads the whole file, not one line at a time: a template literal
+  // that spans lines is one sentence a person reads, and the per-line version
+  // saw only its fragments — which is how `help.mjs` carried 26 banned words
+  // while this gate reported green. The newline is allowed inside every
+  // alternative now, and the reported line is the one the string starts on.
+  const commentRanges = commentRangesOf(source);
+  // Only a template literal may span lines. A quoted string that appears to is
+  // two strings whose quotes were paired across the code between them, which
+  // would report a whole function as one "sentence".
+  for (const match of source.matchAll(
+    /`((?:[^`\\]|\\[\s\S])*)`|'([^'\\\n]*(?:\\.[^'\\\n]*)*)'|"([^"\\\n]*(?:\\.[^"\\\n]*)*)"/gu,
+  )) {
+    const start = match.index ?? 0;
+    if (commentRanges.some(([from, to]) => start >= from && start < to)) continue;
+    const value = match[1] ?? match[2] ?? match[3] ?? '';
     // A quoted string that reads like a sentence: it carries a space and enough
     // letters to be prose rather than an identifier.
-    for (const match of text.matchAll(
-      /'([^'\\]*(?:\\.[^'\\]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`|"([^"\\]*(?:\\.[^"\\]*)*)"/gu,
-    )) {
-      const value = match[1] ?? match[2] ?? match[3] ?? '';
-      if (!/\s/u.test(value)) continue;
-      if (!/[a-z]{3}/iu.test(value)) continue;
-      sentences.push({ line: index + 1, text: value });
-    }
-  });
+    if (!/\s/u.test(value)) continue;
+    if (!/[a-z]{3}/iu.test(value)) continue;
+    // A nested template or a quote inside the text means the match ran past the
+    // literal's own end into the code around it — `shellQuote` builds one by
+    // wrapping a value whose replacement text is another quoted string, and the
+    // opener of that inner string is not a closing backtick.
+    if (value.includes('${') && /`/.test(value)) continue;
+    if (/^\s*[})\];,]/.test(value)) continue;
+    sentences.push({ line: source.slice(0, start).split('\n').length, text: value });
+  }
   return sentences;
+}
+
+/**
+ * The byte ranges a comment occupies, so a sentence quoted inside one is not
+ * mistaken for a message. Comments are blanked rather than skipped so the
+ * offsets of every other match stay where they are.
+ * @param {string} source - a file's text.
+ * @returns {[number, number][]} the start (inclusive) and end (exclusive) of each comment.
+ */
+function commentRangesOf(source) {
+  const ranges = [];
+  for (const match of source.matchAll(/\/\*[\s\S]*?\*\/|(^|[^:\\])\/\/[^\n]*/gmu)) {
+    const start = match.index ?? 0;
+    const body = match[1] === undefined ? start : start + match[1].length;
+    ranges.push([body, start + match[0].length]);
+  }
+  return ranges;
 }
 
 /**
@@ -345,6 +375,9 @@ function isProse(text) {
   if (/^(?:cat|ls|test|exec|command|cd|echo)\s/u.test(trimmed) && !/\b(?:cannot|could not|is not|are not)\b/u.test(trimmed)) {
     return false;
   }
+  // A plist written for `launchd` is a document handed to the system, not a
+  // sentence: the `DSH_HOME` in it is a variable name the launcher reads.
+  if (/^\s*<[?!]/u.test(trimmed)) return false;
   return true;
 }
 

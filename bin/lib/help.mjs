@@ -143,8 +143,8 @@ Exit codes:
 `,
   tui: `Usage: uniterra tui [arguments...]
 
-Enter the terminal interface. The TUI still runs in this process this version;
-it does not attach to a gateway. Extra arguments reach the launcher.
+Enter the terminal interface. The TUI still runs inside this terminal this version;
+it does not attach to the background service. Extra arguments reach the launcher.
 
 Exit codes:
   the TUI's own status
