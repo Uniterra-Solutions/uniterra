@@ -137,6 +137,27 @@ test('every module of the feature is scanned for the sentences a person reads', 
   }
 });
 
+test('listing this computer\'s keys does not ask the component for anything', () => {
+  // The key list is the core's: it reads this computer's files and reaches no
+  // machine, so it must answer with the remote component not installed at all.
+  // A profile without the remote member is a real user, and this is the one part
+  // of the feature they can still use. The failure this catches is a refactor
+  // that makes one core module import one more module which asks the door.
+  const keys = readRemoteModule('keys.mjs');
+  assert.doesNotMatch(keys, /from '\.\/transport\.mjs'/u, 'keys.mjs asks the component to list this computer\'s keys');
+  // Its other imports are the core's own (`arguments.mjs` for the output, and
+  // the core package's key lister); the directory it shares with the feature is
+  // where a module that asks the door could be reached from.
+  const sameDirectory = [...keys.matchAll(/from '(\.[^']+)'/gu)]
+    .map(match => match[1])
+    .filter(specifier => !specifier.startsWith('./.') && !specifier.startsWith('../'));
+  assert.deepEqual(
+    sameDirectory.sort(),
+    ['./arguments.mjs'],
+    'keys.mjs reaches a second module of this directory, and the key list must reach none that asks the component',
+  );
+});
+
 test('every module of the feature is reachable as itself', () => {
   // The directory is listed rather than a file list being written down, so a
   // module added later is covered by the rule above without anybody remembering

@@ -15,6 +15,7 @@ import {
   printResult,
   readOrReport,
 } from './arguments.mjs';
+import { pinHostKey } from './machines.mjs';
 import { reachFor } from './seek.mjs';
 import { transport } from './transport.mjs';
 
@@ -39,6 +40,13 @@ export async function subtaskTest(home, args, input) {
     ...await reachFor(args, existing, input),
   });
   if (outcome.ok) {
+    // The key was accepted, so it is the key this machine will be held to. It
+    // is written before "answered" is said, and a write that failed is reported
+    // rather than left to make the next contact another first contact.
+    const pinned = pinHostKey({ home, name: existing.name, fingerprint: outcome.facts.fingerprint });
+    if (!pinned.pinned) {
+      return fail(args, 'host-key-not-recorded', { name: existing.name }, { detail: pinned.detail });
+    }
     printResult(args, { ok: true, name: existing.name, ...outcome.facts },
       [`uniterra: ${existing.name} answered`]);
     return 0;

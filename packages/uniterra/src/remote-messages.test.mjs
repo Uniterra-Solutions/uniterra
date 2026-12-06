@@ -65,6 +65,11 @@ test('the ten failures carry the reasons the requirement names', () => {
     // that left the list while its stored secret stayed behind. It is a failure
     // rather than a notice because the person has to go and delete the secret.
     'credential-delete-failed',
+    // The connection worked and the key it answered with could not be kept. It
+    // is a failure because the run does not count as connected: a host key that
+    // was never recorded makes the next attempt another first contact, which is
+    // exactly what the pinned key exists to prevent.
+    'host-key-not-recorded',
   ])
 })
 

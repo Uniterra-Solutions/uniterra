@@ -170,6 +170,44 @@ async function entryFromArgs(args, existing, home, taken) {
   };
 }
 
+/**
+ * Write the fingerprint of a host key a connection just accepted.
+ *
+ * This is the other half of the host-key decision, and without it the decision
+ * means nothing: `hostVerifierFor` compares against the record, so a record that
+ * is never written makes every connection a first contact, and a key swapped
+ * between two connections is accepted in silence. The "pinned" in TOFU is this
+ * write.
+ *
+ * It goes through `updateRemoteRecord`, which is the record's only writer, so
+ * the write shares the lock and the atomic rename every other change does. And
+ * it is done *before* the connection reports success, so a failure here is
+ * reported rather than swallowed: a connection that was not recorded would make
+ * the very next one another first contact, which is the gap this closes.
+ *
+ * @param options.home - the product home.
+ * @param options.name - the machine whose key was just seen.
+ * @param options.fingerprint - what was seen.
+ * @returns whether it was written, and why not when it was not.
+ */
+export function pinHostKey({ home, name, fingerprint }) {
+  if (typeof fingerprint !== 'string' || fingerprint === '') {
+    // Nothing was seen, so there is nothing to pin, and saying so is the truth.
+    return { pinned: false, detail: 'the host key was not read, so there was nothing to keep' };
+  }
+  try {
+    updateRemoteRecord({ home, change: record => ({
+      current: record.current,
+      connections: record.connections.map(entry => (
+        entry.name === name ? { ...entry, hostKeyFingerprint: fingerprint } : entry
+      )),
+    }) });
+  } catch (error) {
+    return { pinned: false, detail: String(error?.message ?? error) };
+  }
+  return { pinned: true };
+}
+
 /** `remote add` — remember one machine. */
 export async function subtaskAdd(home, args, input) {
   const read = readOrReport(home, args);

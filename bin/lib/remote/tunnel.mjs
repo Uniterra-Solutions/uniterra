@@ -22,6 +22,7 @@ import {
   printResult,
   readOrReport,
 } from './arguments.mjs';
+import { pinHostKey } from './machines.mjs';
 import { reachFor } from './seek.mjs';
 import { transport } from './transport.mjs';
 
@@ -53,6 +54,18 @@ export async function subtaskConnect(home, args, input) {
   if (!outcome.ok) {
     if (outcome.kind === 'needs-approval') return fail(args, 'remote-backend-down', { ...existing, ...outcome.facts });
     return fail(args, outcome.reason, { ...existing, ...outcome.facts });
+  }
+  // The key that was just accepted is recorded before "connected" is said. A
+  // tunnel that was opened but whose key was not kept would make the next
+  // connection another first contact, and a swapped key would then be accepted
+  // without a word; so the half that did not happen is reported, and it is not
+  // reported as a connection that is ready.
+  const pinned = pinHostKey({ home, name: existing.name, fingerprint: outcome.fingerprint });
+  if (!pinned.pinned) {
+    // The tunnel is real, so it is closed rather than left holding a port
+    // nobody was told about.
+    await component.tunnel.close({ home });
+    return fail(args, 'host-key-not-recorded', { name: existing.name }, { detail: pinned.detail });
   }
   printResult(args, { ok: true, name: existing.name, url: outcome.url, localPort: existing.localPort },
     [`uniterra: ${existing.name} is reachable at http://127.0.0.1:${String(existing.localPort)}`]);

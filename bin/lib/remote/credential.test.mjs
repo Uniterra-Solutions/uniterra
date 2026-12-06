@@ -137,13 +137,19 @@ test('--no-prompt connects with what is stored and asks for nothing', async () =
 });
 
 test('an agent connection has no secret of its own, so none is asked for', async () => {
+  // The record a person really gets: `remote add --auth agent --key ~/.ssh/id`
+  // stores the key path as given, and an agent connection whose recorded key is
+  // a protected file is exactly the case that would be asked for a passphrase
+  // the agent already holds. The earlier fixture used `keyPath: null`, which
+  // made the assertion `asked === []` true before the agent rule existed — the
+  // test could not go red, so it was proving nothing.
   const { store, calls } = recorder();
   const { asked, askSecret } = asker('typed');
-  const entry = { user: 'op', host: 'w.example', auth: { kind: 'agent', keyPath: null, credentialRef: null } };
-  const got = await typedSecretFor({ ...options(), store, askSecret, args: [], entry });
+  const entry = { user: 'op', host: 'w.example', auth: { kind: 'agent', keyPath: '/keys/id_protected', credentialRef: null } };
+  const got = await typedSecretFor({ ...options({ keyIsProtected: () => true }), store, askSecret, args: [], entry });
   assert.deepEqual(got, {});
-  assert.deepEqual(asked, []);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(asked, [], 'an agent connection was asked for a passphrase the agent already holds');
+  assert.deepEqual(calls, [], 'an agent connection consulted the store it does not use');
 });
 
 test('a key connection is asked only when its key is protected', async () => {

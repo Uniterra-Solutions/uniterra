@@ -135,6 +135,16 @@ export const REMOTE_FAILURES = {
     hint: () => '到系統的鑰匙圈或密碼管理程式裡手動刪掉它',
     nextStep: '到系統的鑰匙圈裡手動刪掉它',
   },
+  'host-key-not-recorded': {
+    // The machine answered, and this product could not keep the key it answered
+    // with. Said as what did happen rather than as a connection that failed: the
+    // connection worked, and what is missing is the memory of which machine it
+    // was. Connecting anyway would make every attempt a first contact.
+    reason: 'host-key-not-recorded',
+    sentence: facts => `我連上了 ${fact(facts.name, '那台機器')}，可是沒辦法記下它的金鑰指紋，所以這次不算連上。`,
+    hint: () => '確認那個目錄可以寫入，然後再試一次',
+    nextStep: '確認目錄可寫入後重試',
+  },
 }
 
 
