@@ -142,7 +142,16 @@ export function apply(ctx) {
       version,
     };
     try {
-      writeState(target, state);
+      const published = writeState(target, state);
+      if (!published.written) {
+        // Another live gateway holds this home. This process reached ready, but
+        // it is not the one the record names, so it must not serve as a second
+        // backend behind an address nobody publishes: it says so and ends.
+        process.stderr.write(
+          `${name}: ${home} is already held by another gateway (pid ${String(published.heldBy)}), so no state was written; exiting\n`,
+        );
+        process.exit(0);
+      }
       written = state;
       // The trace belongs to the same moment as the record: a backend that
       // published an address is one this product can say exists, and a backend

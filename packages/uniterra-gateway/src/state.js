@@ -102,12 +102,53 @@ export function readState(path) {
 }
 
 /**
+ * Whether a pid names a live process.
+ *
+ * This is a copy of `bin/lib/process.mjs`'s check on purpose. That module is
+ * the CLI's; a bundle that imported it would run the CLI's code inside the
+ * gateway, and the product vendors this package on its own. Two callers of one
+ * operating-system question is a lesser cost than that edge, so the check is
+ * repeated here and nowhere else in this package.
+ * @param {number} pid - the process id.
+ * @returns {boolean} true when the process exists (including one this user may not signal).
+ */
+function isAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
+
+/**
  * Publish a state record atomically, with the directory and file modes the
  * launch URL requires.
+ *
+ * A write is refused when the record on disk belongs to a live process that is
+ * not the writer. `removeStateOf` already removes only the caller's own record,
+ * and this is the matching half: an earlier gateway keeps its record while it
+ * still runs, so a second boot of the same home cannot make the first one
+ * disappear from `status`, `stop` and the desktop shell. A pid that is gone, or
+ * a record this module cannot read, is not a holder and is overwritten — the
+ * caller has reached ready, and a dead process's address is stale by definition.
+ *
+ * The check uses the record's existing `pid` and adds no field: the file
+ * carries the launch URL, which authenticates its holder (D078).
  * @param {string} path - the record path.
  * @param {object} state - the record, already validated by its caller.
+ * @returns {{written: true} | {written: false, heldBy: number}} whether the record was published, and by which pid the home was already held.
  */
 export function writeState(path, state) {
+  const existing = readState(path);
+  if (
+    existing.kind === 'ok' &&
+    existing.state.pid !== state.pid &&
+    isAlive(existing.state.pid)
+  ) {
+    return { written: false, heldBy: existing.state.pid };
+  }
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   chmodSync(dirname(path), 0o700);
   const temporary = `${path}.${String(process.pid)}.tmp`;
@@ -123,6 +164,7 @@ export function writeState(path, state) {
     }
     throw error;
   }
+  return { written: true };
 }
 
 /**

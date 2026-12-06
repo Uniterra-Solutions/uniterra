@@ -6,9 +6,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { isGatewayState, readState, removeStateOf, statePathOf, writeState } from './state.js';
 
@@ -95,6 +95,82 @@ test('the written bytes stay valid JSON a human can inspect', () => {
     const parsed = JSON.parse(readFileSync(path, 'utf8'));
     assert.equal(parsed.pid, 1234);
     assert.equal(parsed.injections.length, 1);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+/**
+ * A pid that no process holds, found by asking the operating system instead of
+ * assuming one. `removeStateOf` and `writeState` both consult this question, so
+ * the test must not guess its answer.
+ * @returns {number} a pid `kill(pid, 0)` reports as gone.
+ */
+function deadPid() {
+  for (let candidate = 999_999; candidate > 999_000; candidate -= 1) {
+    try {
+      process.kill(candidate, 0);
+    } catch (error) {
+      if (error?.code === 'ESRCH') return candidate;
+    }
+  }
+  throw new Error('found no dead pid to test with');
+}
+
+test('an empty slot takes the record, and says it wrote', () => {
+  const home = scratch();
+  try {
+    const path = statePathOf(home);
+    assert.deepEqual(writeState(path, record({ pid: 555 })), { written: true });
+    assert.equal(readState(path).state.pid, 555);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a record held by another live pid is not overwritten, and the file is unchanged', () => {
+  const home = scratch();
+  try {
+    const path = statePathOf(home);
+    // This test's own process is certainly alive, which is what the check asks.
+    const holder = record({ pid: process.pid, url: 'http://127.0.0.1:3080/?token=holder' });
+    const before = JSON.stringify(holder, null, 2) + '\n';
+    // Written by hand rather than through `writeState`, so the fixture is the
+    // exact bytes a previous gateway left behind.
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, before, { mode: 0o600 });
+
+    const result = writeState(path, record({ pid: process.pid + 1, origin: 'http://127.0.0.1:3999' }));
+    assert.deepEqual(result, { written: false, heldBy: process.pid });
+    assert.equal(readFileSync(path, 'utf8'), before);
+    assert.equal(readState(path).state.url, 'http://127.0.0.1:3080/?token=holder');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a record whose pid is gone is stale, and the next gateway may take the home', () => {
+  const home = scratch();
+  try {
+    const path = statePathOf(home);
+    writeState(path, record({ pid: deadPid() }));
+    assert.deepEqual(writeState(path, record({ pid: 777 })), { written: true });
+    assert.equal(readState(path).state.pid, 777);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('the holder of a home may rewrite its own record', () => {
+  const home = scratch();
+  try {
+    const path = statePathOf(home);
+    writeState(path, record({ pid: process.pid, origin: 'http://127.0.0.1:3080' }));
+    assert.deepEqual(
+      writeState(path, record({ pid: process.pid, origin: 'http://127.0.0.1:3081' })),
+      { written: true },
+    );
+    assert.equal(readState(path).state.origin, 'http://127.0.0.1:3081');
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
