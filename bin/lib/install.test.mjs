@@ -187,12 +187,24 @@ async function fakeApplication() {
   const executable = join(destination, 'Contents', 'MacOS', 'uniterra');
   mkdirSync(join(destination, 'Contents', 'MacOS'), { recursive: true });
   symlinkSync('/bin/sleep', executable);
-  const child = spawn('sh', ['-c', `"${executable}" 30 &`], { stdio: 'ignore' });
+  // A background job inherits the shell's redirections, so its output cannot
+  // hold the shell open and the `exit` below is the shell's own. `detached`
+  // puts the application in its own process group, so a wrapper that execs it
+  // cannot be signalled with the test runner.
+  const child = spawn('sh', ['-c', `"${executable}" 30 >/dev/null 2>&1 &`], {
+    stdio: 'ignore',
+    detached: true,
+  });
   await once(child, 'exit');
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + 5000;
   while (Date.now() < deadline && applicationProcessIds(destination).length === 0) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+  assert.equal(
+    applicationProcessIds(destination).length,
+    1,
+    'the bundled application never started, so the test would prove nothing',
+  );
   return {
     destination,
     cleanup: () => {
