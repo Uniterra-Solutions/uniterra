@@ -46,6 +46,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const entryPath = join(repoRoot, 'bin', 'uniterra');
 const pathsPath = join(repoRoot, 'bin', 'lib', 'paths.mjs');
 const gatewayPath = join(repoRoot, 'bin', 'lib', 'gateway.mjs');
+/** The module that owns `prepareHome` — the installer's one entry (A-007). */
+const preparePath = join(repoRoot, 'bin', 'lib', 'install', 'prepare.mjs');
 const registerPath = join(repoRoot, 'bin', 'lib', 'register.mjs');
 const helpPath = join(repoRoot, 'bin', 'lib', 'help.mjs');
 const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
@@ -303,7 +305,11 @@ function remoteCommandFiles() {
     return read(single, { required: false }) === '' ? [] : [single];
   }
   return readdirSync(directory)
-    .filter((name) => name.endsWith('.mjs'))
+    // A test file sits in this directory and is not a command module: it names
+    // the record and the sentences on purpose, to prove the rule bites. Reading
+    // it as one of the feature's own files reported the test as the violation,
+    // which is a gate accusing the instrument instead of the code.
+    .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
     .sort()
     .map((name) => join(directory, name));
 }
@@ -400,10 +406,14 @@ function checkRemoteFields() {
 }
 
 function checkInstaller() {
-  const source = read(gatewayPath);
+  // `prepareHome` is the install state machine's transition and lives in its own
+  // module now (A-007: the gateway called it nowhere). The rule is unchanged —
+  // one function runs the installer, the entry calls it, no command spells the
+  // installer path — and the file it is read from follows the function.
+  const source = read(preparePath);
   const entry = read(entryPath);
   if (source === '' || entry === '') return;
-  require(source, 'install-uniterra.mjs', gatewayPath, 'installer-owner', 'prepareHome no longer runs the installer');
+  require(source, 'install-uniterra.mjs', preparePath, 'installer-owner', 'prepareHome no longer runs the installer');
   require(entry, 'prepareHome', entryPath, 'installer-owner', 'the entry does not prepare the home through prepareHome');
   forbid(
     entry,
