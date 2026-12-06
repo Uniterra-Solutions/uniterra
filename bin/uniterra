@@ -29,8 +29,9 @@ import {
 } from './lib/paths.mjs';
 import { isAlive, quitApplication, readTail, runInherit, which } from './lib/process.mjs';
 import { closeOldProcesses } from './lib/install.mjs';
+import { prepareHome } from './lib/install/prepare.mjs';
 import {
-  prepareHome, readGateway, restartGateway, startGateway, stopGateway, gatewayStatus,
+  readGateway, restartGateway, startGateway, stopGateway, gatewayStatus,
 } from './lib/gateway.mjs';
 import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
