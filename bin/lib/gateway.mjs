@@ -20,6 +20,7 @@ import {
 import { join } from 'node:path';
 import { readState, removeStateOf } from '../../packages/uniterra-gateway/src/state.js';
 import { CliError } from './errors.mjs';
+import { stateOf } from './gateway/state-of.mjs';
 import { childEnvironment, launcherOf, logPathOf, statePathOf } from './paths.mjs';
 import {
   commandOf,
@@ -118,28 +119,21 @@ function acquireStartLock(home) {
  * @returns {Promise<{kind: 'running', state: object} | {kind: 'stopped', stale: boolean, detail?: string} | {kind: 'unreadable', detail: string} | {kind: 'unverified', detail: string}>} the reading.
  */
 export async function readGateway(home) {
-  const read = readState(statePathOf(home));
-  if (read.kind === 'absent') return { kind: 'stopped', stale: false };
-  if (read.kind === 'unreadable') return { kind: 'unreadable', detail: read.detail };
-  const state = read.state;
-  if (state.home !== home)
-    return {
-      kind: 'stopped',
-      stale: true,
-      detail: 'the background service belongs to a different installation',
-    };
-  if (!isAlive(state.pid))
-    return { kind: 'stopped', stale: true, detail: 'the background service is no longer running' };
-  const answered = await probeGateway(state);
-  if (answered === true) return { kind: 'running', state };
-  if (answered === false) {
-    return { kind: 'stopped', stale: true, detail: 'the background service stopped answering' };
+  // Three readings in the order the decision needs them, then one pure call.
+  // The order is behaviour, not style: a record of another home is answered
+  // without touching that home's pid, and the probe and the command line are
+  // asked only of the record that got that far. The short-circuiting below is
+  // what keeps the new shape taking exactly the readings the old one took.
+  const record = readState(statePathOf(home));
+  const state = record.kind === 'ok' && record.state.home === home ? record.state : undefined;
+  const pidAlive = state !== undefined && isAlive(state.pid);
+  let probe;
+  let commandIsGateway = false;
+  if (pidAlive) {
+    probe = await probeGateway(state);
+    if (probe === undefined) commandIsGateway = isGatewayCommand(commandOf(state.pid));
   }
-  if (isGatewayCommand(commandOf(state.pid))) return { kind: 'running', state };
-  return {
-    kind: 'unverified',
-    detail: 'uniterra cannot read the state of its background service.',
-  };
+  return stateOf({ record, home, pidAlive, probe, commandIsGateway });
 }
 
 /**
