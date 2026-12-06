@@ -31,9 +31,16 @@
  */
 
 import { closeTunnel, connectTunnel, testConnection } from './commands.js';
-import { credentialAccess } from './credentials.js';
+import { credentialStore } from './credentials.js';
 
-/** The transport this bundle offers the core's one door. */
+/**
+ * The transport this bundle offers the core's one door.
+ *
+ * `credential` carries the store rather than an assembled access: the decision
+ * that decides which secret an attempt gets belongs to the feature and lives in
+ * the core (`bin/lib/remote/credential.mjs`), which assembles it with this
+ * store. A bundle that assembled its own copy would hold a second answer.
+ */
 export const remoteTransport = Object.freeze({
   test: Object.freeze({
     connection: testConnection,
@@ -42,12 +49,5 @@ export const remoteTransport = Object.freeze({
     open: connectTunnel,
     close: closeTunnel,
   }),
-  credential: Object.freeze({
-    resolve: credentialAccess.resolve,
-    typedSecretFor: credentialAccess.typedSecretFor,
-    readStored: credentialAccess.readStored,
-    deleteStored: credentialAccess.deleteStored,
-    storeStored: credentialAccess.storeStored,
-    nameOf: credentialAccess.nameOf,
-  }),
+  credential: credentialStore,
 });

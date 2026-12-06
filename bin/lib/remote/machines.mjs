@@ -75,8 +75,23 @@ function expandKeyPath(keyPath) {
 async function credentialAccess() {
   const component = await transport();
   if (component?.credential !== undefined) return component.credential;
-  const { assembleCredentialAccess } = await import('./credential.mjs');
-  return assembleCredentialAccess(undefined);
+  // The bundle is not installed, so the decisions are not either: they are the
+  // bundle's, reached through the door. `assembleCredentialAccess(undefined)` is
+  // what a store-less profile answers — the name a secret would be filed under,
+  // and "nothing is stored" — and it lives where the bundle does. Without the
+  // bundle there is no store to hand in, so what the core needs is one shape,
+  // spelled here, not a second copy of the rules that assemble one.
+  return {
+    resolve: async () => undefined,
+    typedSecretFor: async () => ({}),
+    readStored: async () => undefined,
+    deleteStored: async ({ ref }) =>
+      typeof ref === 'string' && ref !== ''
+        ? { ok: false, detail: 'the credential store module could not be loaded' }
+        : { ok: true, deleted: false, missing: true, detail: '' },
+    storeStored: async () => ({ ok: false, detail: 'the credential store module could not be loaded' }),
+    nameOf: (name) => `uniterra-remote-${name}`,
+  };
 }
 
 /** `remote list` — every machine this installation knows, and which one is current. */

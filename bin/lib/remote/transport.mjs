@@ -47,6 +47,8 @@
  * rather than kept for a caller that might arrive.
  */
 
+import { assembleCredentialAccess } from './credential.mjs';
+
 /**
  * The bundle entry, relative to this file.
  *
@@ -99,5 +101,13 @@ export async function loadModuleFrom(specifier) {
  */
 export async function transport() {
   const loaded = await loadModuleFrom(TRANSPORT_ENTRY);
-  return loaded?.remoteTransport;
+  const offered = loaded?.remoteTransport;
+  if (offered === undefined) return undefined;
+  // The bundle hands over its store; the decision that decides which secret an
+  // attempt gets is the core's, so the access is assembled here rather than
+  // shipped assembled. `credential.mjs` is the one copy of that rule.
+  return {
+    ...offered,
+    credential: assembleCredentialAccess(offered.credential),
+  };
 }

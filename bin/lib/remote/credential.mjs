@@ -5,24 +5,32 @@
  * Answering "does the remote feature still exist without this file?" — yes, but
  * the part a person feels most goes away: a password would be asked for at every
  * connection and could never be remembered, so "add --remember" and
- * "remove --forget-credential" would be words that do nothing. That is why this
- * is the core and the store behind it is not.
+ * "remove --forget-credential" would be words that do nothing. That is what made
+ * this the play, and it is still the play now that it lives in the bundle.
+ *
+ * Why it is here rather than in `bin/lib/remote/`. It used to be there, and the
+ * door in `transport.mjs` made the bundle import it back across the wall — a
+ * bundle that reaches into `bin/` is a bundle that cannot start on a machine that
+ * did not ship the CLI's source, and the import was the only thing that made it
+ * so. Where it lives is decided by how the core can still use it: the core's
+ * `machines.mjs` already loads it *through* the door, so the door is the only
+ * address it needs. `packages/uniterra-remote/src/credentials.js` says what this
+ * decides and why the decision may not be copied into a second answer.
  *
  * The split runs down the middle of what used to be one file:
  *
  *   here             the name a secret is filed under, whether to keep one, when
  *                    to ask, and what to read back
- *   the component    really writing it into the system's credential store
+ *   `credential-store.js`  really writing it into the system's credential store
  *
  * The second is I/O, and I/O is replaceable: a keychain, a user-space secret
  * service, an encrypted file. What is kept and under what name is the feature.
  *
- * The component is handed in as `store`, and it is the only thing this file
- * knows about it. A store that fails to load is not an error here — it is a
- * store that holds nothing, which is the truth for a profile without the remote
- * member: asking for a machine's password is a question, and "I cannot read a
- * store that is not installed" and "there is nothing stored" are the same answer
- * to that question.
+ * The store is handed in as `store`, and it is the only thing this file knows
+ * about it. A store that fails to load is not an error here — it is a store that
+ * holds nothing, which is the truth for a profile without the remote member: the
+ * core asks for a machine's password, and "I cannot read a store that is not
+ * installed" and "there is nothing stored" are the same answer to that question.
  */
 
 import { dirname } from 'node:path';

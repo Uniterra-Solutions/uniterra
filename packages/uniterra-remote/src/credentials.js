@@ -10,16 +10,29 @@
  * one answer that is false rather than unhelpful.
  *
  * So this file exists only to be the wired-in answer to that question. What it
- * decides is the core's, in `bin/lib/remote/credential.mjs`. There is no
- * fallback: a component that quietly substituted its own behaviour would be a
- * second answer to a question the core already answered, and the two would drift.
+ * decides is the play and is written once, in `credential.js` beside this file,
+ * because the core reaches the decisions only through the door in
+ * `bin/lib/remote/transport.mjs` and never by path. There is no fallback: a
+ * component that quietly substituted its own behaviour would be a second answer
+ * to a question already answered, and the two would drift.
+ *
+ * The decision module lives in this bundle and is not therefore the bundle's to
+ * change: it is the play. A second transport replacing this one has to carry the
+ * same decisions, not write new ones, which is why the core's tests reach it
+ * through the door rather than beside it.
  */
 
-import { assembleCredentialAccess } from '../../../bin/lib/remote/credential.mjs';
 import { deleteCredential, readCredential, storeCredential } from './credential-store.js';
 
-/** The core's decision, carried out by this system's store. */
-export const credentialAccess = assembleCredentialAccess({
+/**
+ * The three operations this system's store offers the core.
+ *
+ * The core assembles them with its own decision (`bin/lib/remote/credential.mjs`)
+ * to make the access a command asks for. Only the store is exported: the rule
+ * that decides which secret an attempt gets is the feature's, and it lives in
+ * the core, so a copy here would be a second answer to the same question.
+ */
+export const credentialStore = Object.freeze({
   readCredential,
   storeCredential,
   deleteCredential,

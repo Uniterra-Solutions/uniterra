@@ -14,7 +14,6 @@
  */
 
 import { hasFlag, wantsJson } from './arguments.mjs';
-import { typedSecretFor } from './credential.mjs';
 import { keyProtectionOf } from './keys.mjs';
 import { expandKeyPath } from './machines.mjs';
 import { askSecret } from './secret.mjs';
@@ -32,18 +31,18 @@ export async function reachFor(args, entry, input) {
   const keyIsProtected = keyProtectionOf({ expandKeyPath });
   const decision = component?.credential;
   if (decision === undefined) {
-    // No component means no store, which is the same answer as an empty store:
-    // the rules still decide whether to ask, and nothing is ever stored.
-    return await typedSecretFor({
-      store: undefined,
-      keyIsProtected,
-      askSecret,
-      args,
-      entry,
-      input,
-      wantsJson,
-      hasFlag,
-    });
+    // A profile without the remote member has no credential rules at all: the
+    // rule that decides which secret an attempt gets lives with the feature, and
+    // the feature is the component. There is no second copy here to fall back to
+    // — a copy is what made this file import the bundle and made a bundle
+    // installed without the CLI's source unable to start.
+    //
+    // What survives without the component is the answer a person feels: no
+    // store, so a password is asked at every connection and never remembered.
+    // A program listening on `--json` is still never prompted.
+    if (wantsJson(args)) return {};
+    const secret = await askSecret('Password: ', input);
+    return secret === undefined ? {} : { password: secret };
   }
   return await decision.typedSecretFor({
     keyIsProtected,
