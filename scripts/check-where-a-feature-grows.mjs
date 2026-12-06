@@ -7,8 +7,12 @@
  * declares. A third way — a command file reaching into the bundle — is the
  * failure the restructure existed to prevent, and it must be refused.
  *
- * Three experiments, each run against the tree and then undone:
+ * Four experiments:
  *
+ *   A0. standing the tree as it stands. Every module of the core either asks
+ *                 the door or does not, and a reach that is already committed
+ *                 leaves every other experiment below green — so this one reads
+ *                 the tree before anything is written into it.
  *   A. force      the same new capability, written three ways. The honest
  *                 domain-widening passes; a static reach and a lazy `import()`
  *                 are both refused by `probe.mjs`, with file and line.
@@ -17,6 +21,11 @@
  *   C. orphan     the other direction: a domain in the interface that no
  *                 command ever calls is an interface that grew a field for a
  *                 feature nobody wrote.
+ *
+ * A0 is the one this script exists for. A, B and C prove the probe refuses a
+ * reach it is shown; none of them asks about the code that was committed, so
+ * the four reaches that actually happened in this repository once left every
+ * experiment green.
  *
  * Every write is reverted in a `finally`, so the tree is left exactly as found
  * (the script prints `git status --short` at the end for that reason).
@@ -55,6 +64,21 @@ function probeFile(source) {
   }
 }
 
+console.log('=== A0. THE TREE AS IT STANDS: is the wall intact right now? ===\n');
+
+// A2 and A3 below prove the probe refuses a reach it is *shown*. Neither asks
+// about the tree as it stands, so a reach that is already committed — the way
+// the first four grew — leaves every experiment green. This one asks.
+const standing = probe.strayComponentImports();
+record(
+  'A0 no core module reaches into the component, as the tree stands',
+  standing.length === 0 ? 'PASS' : 'FAIL',
+  standing.length === 0
+    ? `every module of ${probe.REMOTE_DIRECTORY.split('/').pop()}/ asks the door; only ${probe.DOOR} names the component`
+    : 'already committed, before any experiment:\n' +
+        standing.map((one) => `      ${one.file}:${String(one.line)}  ${one.text}`).join('\n'),
+);
+
 console.log('=== A. FORCE: a capability that must reach a machine, written three ways ===\n');
 
 // A1 — the honest way: join a domain in the door.
@@ -71,7 +95,7 @@ record(
   'A1 a new domain added to the door is a visible interface decision',
   a1Interface && a1.stray.length === 0 ? 'PASS' : 'FAIL',
   `the door's interface can carry \`jump: ['through']\` (${a1Interface}); ` +
-    `a core module beside it has no stray import (${a1.stray.length}) — this is the narrow door holding`,
+    `a throwaway core module beside it has no stray import (${a1.stray.length}) — widening is possible without a reach`,
 );
 
 // A2 — the old way: reach into the bundle from a command file.
@@ -106,8 +130,8 @@ try {
   writeFileSync(
     bundleTransport,
     backup.replace(
-      '  backend: Object.freeze({',
-      '  jump: Object.freeze({\n    through: () => {},\n  }),\n  backend: Object.freeze({',
+      '  tunnel: Object.freeze({',
+      '  jump: Object.freeze({\n    through: () => {},\n  }),\n  tunnel: Object.freeze({',
     ),
   );
   try {
@@ -115,7 +139,7 @@ try {
       stdio: 'pipe',
     });
     b = 'FAIL';
-    bDetail = 'a fifth domain grew in the bundle and every test stayed green';
+    bDetail = 'a fourth domain grew in the bundle and every test stayed green';
   } catch (error) {
     const out = String(error.stdout ?? '');
     const named = out
@@ -130,7 +154,7 @@ try {
   writeFileSync(bundleTransport, backup);
   rmSync(`${bundleTransport}.bak`, { force: true });
 }
-record('B1 a fifth domain offered by the bundle is refused at the boundary', b, bDetail);
+record('B1 a fourth domain offered by the bundle is refused at the boundary', b, bDetail);
 
 console.log('\n=== C. ORPHAN: a domain in the interface no command ever calls ===\n');
 

@@ -1,5 +1,5 @@
 /**
- * The transport a caller is handed: four domains, and nothing else.
+ * The transport a caller is handed: three domains, and nothing else.
  *
  * Answering "does the remote feature still exist without this file?" — yes: the
  * record, the key list, the sentences and the credential decisions are the
@@ -8,17 +8,21 @@
  * this bundle, rather than being whatever happens to be exported today.
  *
  * The shape is the port `bin/lib/remote/transport.mjs` names, and the two must
- * agree key for key: the core asks for these four domains and the methods under
- * them, and a bundle that grew a fifth domain would be offering something no
- * caller asked for. `bin/lib/remote.test.mjs` compares the two shapes without
- * launching this bundle, and refuses a core that has grown a fifth domain or a
- * bundle that has grown one.
+ * agree key for key: the core asks for these three domains and the methods
+ * under them, and a bundle that grew a fourth domain would be offering
+ * something no caller asked for. `bin/lib/remote.test.mjs` compares the two
+ * shapes without launching this bundle, and refuses a core that has grown a
+ * fourth domain or a bundle that has grown one.
  *
  *   test        contact a machine without opening a tunnel
  *   tunnel      open a tunnel that is proved to carry something, and close it
- *   backend     ask the far end to start, and read what it answered
  *   credential  the secret a connection needs, decided by the core and kept by
  *               this system's store
+ *
+ * There is no `backend` domain. Asking the far end to start, reading what it
+ * answered and checking the port it bound are steps of opening a tunnel, and
+ * this bundle calls them itself; nothing outside it ever asked for them off
+ * this shape, so offering them here was an interface wider than its callers.
  *
  * Replacing SSH with another transport (WireGuard, an HTTP tunnel, a serial
  * line) replaces this file's contents and `tunnel.js`, `gate.js` and the `ssh2`
@@ -28,12 +32,6 @@
 
 import { closeTunnel, connectTunnel, testConnection } from './commands.js';
 import { credentialAccess } from './credentials.js';
-import {
-  execRemote,
-  readRemoteState,
-  requestRemoteStart,
-  verifyPortAgreement,
-} from './remote-lifecycle.js';
 
 /** The transport this bundle offers the core's one door. */
 export const remoteTransport = Object.freeze({
@@ -43,12 +41,6 @@ export const remoteTransport = Object.freeze({
   tunnel: Object.freeze({
     open: connectTunnel,
     close: closeTunnel,
-  }),
-  backend: Object.freeze({
-    request: requestRemoteStart,
-    read: readRemoteState,
-    verify: verifyPortAgreement,
-    exec: execRemote,
   }),
   credential: Object.freeze({
     resolve: credentialAccess.resolve,

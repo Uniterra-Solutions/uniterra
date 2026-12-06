@@ -1,8 +1,9 @@
 name: Verify
 
-# Three small jobs, in parallel, each one fast enough to read the result in a
-# minute: the format, the lint, and the unit tests. None waits on another, so a
-# failure names the one thing that broke instead of a 90-minute container run.
+# Four small jobs, in parallel, each one fast enough to read the result in a
+# minute: the format, the lint, the unit tests, and the door. None waits on
+# another, so a failure names the one thing that broke instead of a 90-minute
+# container run.
 #
 # Everything here is local: no `pnpm install`, no registry, no lockfile. The
 # toolchain downloads Biome pinned by version and fetches nothing else, and
@@ -61,3 +62,23 @@ jobs:
           node-version-file: .nvmrc
       - name: Unit tests
         run: pnpm test:unit
+
+  # The one job that guards a structural fact rather than a style or a test.
+  # `bin/lib/remote/transport.mjs` is the single door the core may reach the
+  # remote component through, and a core file importing that component's internals
+  # directly has happened four times in this repository. `remote.test.mjs` fails
+  # on it, and this script also asks the question of the tree as it stands (A0)
+  # before it writes anything, so a reach that is already committed is named by
+  # file and line. It runs alone rather than through `pnpm install`: it needs no
+  # dependency beyond Node.
+  where:
+    name: Where a feature grows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Every capability has one honest place to grow
+        run: node scripts/check-where-a-feature-grows.mjs

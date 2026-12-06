@@ -16,14 +16,15 @@
  * another hand reaching through the wall, and the wall is not a thing you can
  * see from inside the core: nothing stopped the fifth.
  *
- * There is now one door, and it has four domains, because a new capability has
- * exactly three honest places to go:
+ * There is now one door, and it has three domains, because a new capability
+ * has exactly three honest places to go:
  *
  *   1. It is a question the core answers — put it beside the core's own modules
  *      (`bin/lib/remote/`), with no door at all.
- *   2. It is part of reaching a machine — it joins one of the four domains below.
- *      A fifth domain is a new question the core is asking a transport, and it
- *      is written here, once, where the whole interface is visible.
+ *   2. It is part of reaching a machine — it joins one of the three domains
+ *      below. A fourth domain is a new question the core is asking a
+ *      transport, and it is written here, once, where the whole interface is
+ *      visible.
  *   3. It replaces the transport entirely — it is a different bundle exporting
  *      the same shape, and this file is the only thing that changes address.
  *
@@ -34,8 +35,16 @@
  *
  * The domains are deliberately narrow. Nothing is reserved for a feature that
  * does not exist: a jump host or a host-key confirmation dialog would have to
- * come in through one of these four and be argued for, which is the moment
+ * come in through one of these three and be argued for, which is the moment
  * someone has to say which question it really is.
+ *
+ * There were four. `backend` — `request`, `read`, `verify`, `exec` — was
+ * declared for a command to ask a transport to start or interrogate the far
+ * machine, and no command ever did: starting the far end is a step inside
+ * `connectTunnel`, and the only two callers of those four functions are the
+ * bundle's own `commands.js` and its tests. A domain nobody asks is not a
+ * narrower interface, it is a wider one that nobody noticed, so it was removed
+ * rather than kept for a caller that might arrive.
  */
 
 /**
@@ -48,7 +57,7 @@
 export const TRANSPORT_ENTRY = '../../../packages/uniterra-remote/src/transport.js';
 
 /**
- * The four domains the remote commands may ask a transport for.
+ * The three domains the remote commands may ask a transport for.
  *
  * This is the interface, in data. It is read by the test that proves nothing
  * else is reachable from the core, so the list cannot be updated in one place
@@ -57,7 +66,6 @@ export const TRANSPORT_ENTRY = '../../../packages/uniterra-remote/src/transport.
 export const TRANSPORT_INTERFACE = {
   test: ['connection'],
   tunnel: ['open', 'close'],
-  backend: ['request', 'read', 'verify', 'exec'],
   credential: ['resolve', 'typedSecretFor', 'readStored', 'deleteStored', 'storeStored', 'nameOf'],
 };
 

@@ -10,8 +10,8 @@
  * redirects the component's real `transport.js`, so the product carries no
  * branch for a test: the CLI's own import of the door is what gets answered.
  *
- * The shape is the four domains the door declares, key for key. A stand-in that
- * offered a fifth domain would pass a test the real bundle should fail.
+ * The shape is the three domains the door declares, key for key. A stand-in
+ * that offered a fourth domain would pass a test the real bundle should fail.
  */
 
 import { appendFileSync } from 'node:fs';
@@ -85,12 +85,6 @@ export const remoteTransport = Object.freeze({
       record('close');
       return { closed: true };
     },
-  }),
-  backend: Object.freeze({
-    request: async () => ({ ok: false }),
-    read: async () => ({ kind: 'down' }),
-    verify: () => ({ agree: false }),
-    exec: async () => ({ ok: false }),
   }),
   credential: Object.freeze({
     resolve: async () => undefined,

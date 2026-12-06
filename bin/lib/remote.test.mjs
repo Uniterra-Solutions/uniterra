@@ -12,12 +12,12 @@
  *   one door     only `transport.mjs` may name a module of the component. Any
  *                other file that writes the component's path is refused, by
  *                file and line, before anyone has to notice in review.
- *   one shape    the four domains the door declares and the four the bundle
- *                exports must name the same methods. A core that grew a fifth
+ *   one shape    the three domains the door declares and the three the bundle
+ *                exports must name the same methods. A core that grew a fourth
  *                domain, or a bundle that offers one nobody asked for, is a
  *                gap between the two halves of one interface.
- *   narrow       the domains are exactly the four the feature needs today.
- *                A fifth domain is a decision — it is the moment the interface
+ *   narrow       the domains are exactly the three the feature needs today.
+ *                A fourth domain is a decision — it is the moment the interface
  *                is widened — and it cannot happen by accident.
  *   covered      every module of the feature is in the user-messages gate's
  *                scan list, so a new module cannot print a sentence no gate
@@ -51,8 +51,8 @@ function readUserMessagesSources() {
   return readFileSync(join(repoRoot, 'scripts', 'check-user-messages.mjs'), 'utf8');
 }
 
-/** The four domains, and only these, that reaching a machine needs today. */
-const DOMAINS = ['test', 'tunnel', 'backend', 'credential'];
+/** The three domains, and only these, that reaching a machine needs today. */
+const DOMAINS = ['test', 'tunnel', 'credential'];
 
 test('only the one door names a module of the remote component', () => {
   // Every other file in `bin/lib/remote/` asks the door. This is the rule the
@@ -76,9 +76,9 @@ test('the one door is the file that names the component at all', () => {
   assert.equal(doorAddress(), '../../../packages/uniterra-remote/src/transport.js');
 });
 
-test('the door declares exactly the four domains the feature needs', () => {
+test('the door declares exactly the three domains the feature needs', () => {
   // A jump host, a host-key confirmation, a port-forward rule: each is a new
-  // question the core asks a transport. The answer is one of these four, and
+  // question the core asks a transport. The answer is one of these three, and
   // widening the interface is a decision somebody makes on purpose — not a file
   // that grows a place for a feature that does not exist yet.
   const declared = declaredInterface();

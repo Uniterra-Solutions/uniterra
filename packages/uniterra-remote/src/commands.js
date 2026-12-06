@@ -3,8 +3,8 @@
  *
  * Answering "does the remote feature still exist without this file?" — no, this
  * is the contact itself, and it is the component the core reaches through the one
- * port `bin/lib/remote-transport.js` defines (`test`, `tunnel`, `backend`,
- * `credential`). The core owns the record and the words; here is the asking.
+ * port `bin/lib/remote-transport.js` defines (`test`, `tunnel`, `credential`).
+ * The core owns the record and the words; here is the asking.
  * Keeping the split is what lets `remote list` and `remote keys` work with this
  * bundle not installed at all, and what keeps the core from growing an SSH
  * client.

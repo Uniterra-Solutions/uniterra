@@ -14,9 +14,9 @@
  *   1. It is a question the core answers. It goes beside the other core modules
  *      of this directory, and it needs no door, because nothing outside the core
  *      is asked.
- *   2. It is part of reaching a machine. It joins one of the four domains in
- *      `transport.mjs` — `test`, `tunnel`, `backend`, `credential` — and that
- *      file is where the whole interface is visible at once.
+ *   2. It is part of reaching a machine. It joins one of the three domains in
+ *      `transport.mjs` — `test`, `tunnel`, `credential` — and that file is where
+ *      the whole interface is visible at once.
  *   3. It replaces the transport. It is another bundle exporting the same shape,
  *      and `transport.mjs`'s single address changes.
  *
