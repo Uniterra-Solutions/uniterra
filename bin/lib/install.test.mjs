@@ -23,7 +23,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { CliError } from './errors.mjs';
+import { CliError } from '../../packages/uniterra-space/src/index.js';
 import { closeOldProcesses, deliveryChanged } from './install.mjs';
 import { applicationProcessIds, quitApplication } from './process.mjs';
 

@@ -25,8 +25,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { footprintPathOf, writeFootprint } from './footprint.mjs';
-import { appendLaunch, readUpdates, timelineLineOf } from './launches.mjs';
+import { footprintPathOf, writeFootprint } from '../../packages/uniterra-space/src/index.js';
+import { appendLaunch, readUpdates, timelineLineOf } from '../../packages/uniterra-space/src/index.js';
 import { notePendingTidy, readPendingTidy, tidyOwedBy } from './pending-tidy.mjs';
 import { runRetention } from './reclaim.mjs';
 import { measure } from './walk.mjs';

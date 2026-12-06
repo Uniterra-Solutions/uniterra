@@ -24,9 +24,9 @@
 
 import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readSpaceState } from './banner.mjs';
-import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
-import { protectedOf } from './launches.mjs';
+import { readSpaceState } from '../../packages/uniterra-space/src/index.js';
+import { acquireFootprintLock, readFootprint, writeFootprint } from '../../packages/uniterra-space/src/index.js';
+import { protectedOf } from '../../packages/uniterra-space/src/index.js';
 import { TRASH_PREFIX, treesOf } from './locations.mjs';
 import { measure } from './walk.mjs';
 

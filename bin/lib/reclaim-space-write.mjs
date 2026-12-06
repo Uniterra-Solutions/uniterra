@@ -11,7 +11,7 @@
 
 import { rmSync } from 'node:fs';
 
-import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
+import { acquireFootprintLock, readFootprint, writeFootprint } from '../../packages/uniterra-space/src/index.js';
 import { measure } from './walk.mjs';
 
 /**

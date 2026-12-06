@@ -26,8 +26,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { writeFootprint } from './footprint.mjs';
-import { commandSpace } from './space.mjs';
+import { writeFootprint } from '../../packages/uniterra-space/src/index.js';
+import { commandSpace } from '../../packages/uniterra-space/src/index.js';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-a-c-1-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -236,13 +236,20 @@ describe('the presenting module cannot reach anything that measures', () => {
   const here = process
     .getBuiltinModule('node:path')
     .dirname(process.getBuiltinModule('node:url').fileURLToPath(import.meta.url));
+  // The presenting module lives in the bundle now (`packages/uniterra-space`,
+  // beside the route that serves the same decision), so the walk starts there.
+  // The rule is unchanged: whatever every surface goes through must not be able
+  // to reach a walker.
+  const presenting = process
+    .getBuiltinModule('node:path')
+    .join(here, '..', '..', 'packages', 'uniterra-space', 'src', 'space.js');
 
   it('does not import the measuring module, directly or transitively', () => {
     // The behavioural witness above proves the presentation does not go stale
     // when the disk changes. It cannot see a walk whose result is thrown away —
     // that changes no output at all. This is the half that can: the module every
     // surface goes through must not be able to reach a walker.
-    const reachable = reachableFrom(join(here, 'space.mjs'));
+    const reachable = reachableFrom(presenting);
     const names = [...reachable].map((path) => path.split('/').at(-1));
     assert.equal(
       names.includes('footprint-write.mjs'),
@@ -269,7 +276,7 @@ describe('the presenting module cannot reach anything that measures', () => {
   it('does not use a measuring function even if it could import one', () => {
     const source = process
       .getBuiltinModule('node:fs')
-      .readFileSync(join(here, 'space.mjs'), 'utf8');
+      .readFileSync(presenting, 'utf8');
     // A dynamic import would be a reachable walker that the static walk cannot see.
     assert.equal(/import\s*\(/u.test(source), false, 'space.mjs uses a dynamic import');
     // And the functions themselves must not be called here.
@@ -294,7 +301,10 @@ describe('the presenting module cannot reach anything that measures', () => {
     // named in exactly the places that are allowed to.
     const { readFileSync, readdirSync } = process.getBuiltinModule('node:fs');
     const { join: joinPath, dirname: dirnameOf } = process.getBuiltinModule('node:path');
-    const lib = dirnameOf(joinPath(here, 'space.mjs'));
+    // Still the command's own directory: the rule this half states is about
+    // `bin/lib`, where the entry's siblings live and where a stray wiring would
+    // be invisible.
+    const lib = here;
     const inLib = readdirSync(lib)
       .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
       .filter((name) =>

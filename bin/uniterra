@@ -37,7 +37,7 @@ import {
   binDirOf, register, registrationConflict, registrationOf, unregister,
 } from './lib/register.mjs';
 import { retentionMayRun, updateProduct } from './lib/update.mjs';
-import { commandSpace } from './lib/space.mjs';
+import { commandSpace } from '../packages/uniterra-space/src/index.js';
 import { commandRemote, remoteHelp } from './lib/remote/index.mjs';
 import { markRetiredImNoticed, retiredImNoticeOf } from './lib/retired-im.mjs';
 import { measureFootprint } from './lib/footprint-write.mjs';

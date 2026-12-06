@@ -72,13 +72,19 @@ const SOURCES = [
   // skips the file a person actually runs proves the wrong thing.
   'bin/uniterra',
   'bin/lib/refusals.mjs',
-  'bin/lib/errors.mjs',
   'bin/lib/update.mjs',
   'bin/lib/gateway.mjs',
   'bin/lib/uninstall.mjs',
-  'bin/lib/space.mjs',
-  'bin/lib/overview.mjs',
-  'bin/lib/banner.mjs',
+  // The space rules moved into the bundle that serves them, and they print
+  // sentences a person reads there too (`uniterra space` shows them), so the
+  // scan follows the words rather than the directory they used to live in.
+  'packages/uniterra-space/src/errors.js',
+  'packages/uniterra-space/src/space.js',
+  'packages/uniterra-space/src/overview.js',
+  'packages/uniterra-space/src/banner.js',
+  'packages/uniterra-space/src/footprint.js',
+  'packages/uniterra-space/src/reclaim-space.js',
+  'packages/uniterra-space/src/launches.js',
   'bin/lib/status.mjs',
   'bin/lib/sessions.mjs',
   // The remote feature prints sentences a person reads on failure. Its words are

@@ -14,8 +14,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { writeSpaceState } from '../../../bin/lib/banner.mjs';
-import { writeFootprint } from '../../../bin/lib/footprint.mjs';
+import { writeSpaceState } from './banner.js';
+import { writeFootprint } from './footprint.js';
 import { apply } from './index.js';
 
 const GB = 1024 ** 3;

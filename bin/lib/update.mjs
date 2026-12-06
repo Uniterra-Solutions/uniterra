@@ -24,8 +24,8 @@
  * and the order without a real home, a real gateway or a real launcher.
  */
 
-import { CliError } from './errors.mjs';
-import { sizeText } from './footprint.mjs';
+import { CliError } from '../../packages/uniterra-space/src/index.js';
+import { sizeText } from '../../packages/uniterra-space/src/index.js';
 import { measure } from './walk.mjs';
 
 /** What one update costs on disk, as the sentence the user reads. */

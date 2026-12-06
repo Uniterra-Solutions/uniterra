@@ -4,5 +4,4 @@
 # A line is a known hole, not a permission: the list may only get shorter. When a
 # bundle here stops reaching out of its package, the checker exits 2 until its
 # line is deleted.
-uniterra-space	host half imports ../../../bin/lib/{banner,footprint,overview,space}.mjs to reuse the CLI's decisions (REQ-A-J-2: one answer for both frontends)	2026-12-06
 uniterra-remote	src/commands.js imports ../../uniterra/src/remote-fingerprint.js, a sibling bundle's internals	2026-12-06

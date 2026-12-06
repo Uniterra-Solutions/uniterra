@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { appendLaunch, readLaunches } from './launches.mjs';
+import { appendLaunch, readLaunches } from '../../packages/uniterra-space/src/index.js';
 import {
   clearPendingTidy,
   notePendingTidy,

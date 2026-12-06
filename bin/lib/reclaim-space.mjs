@@ -20,8 +20,8 @@
  * cannot happen by construction.
  */
 
-import { readFootprint } from './footprint.mjs';
-import { offersOf } from './overview.mjs';
+import { readFootprint } from '../../packages/uniterra-space/src/index.js';
+import { offersOf } from '../../packages/uniterra-space/src/index.js';
 
 /** The words that confirm a reclaim, matching the word the user is shown. */
 export const RECLAIM_WORD = 'REMOVE';

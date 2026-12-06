@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CliError } from './errors.mjs';
+import { CliError } from '../../packages/uniterra-space/src/index.js';
 import { OUT_OF_SCOPE, plainRefusalOf, refusalLines } from './refusals.mjs';
 
 /**

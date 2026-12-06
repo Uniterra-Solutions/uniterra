@@ -13,7 +13,7 @@
  * real home, a real gateway or a real application.
  */
 
-import { CliError } from './errors.mjs';
+import { CliError } from '../../packages/uniterra-space/src/index.js';
 
 /**
  * Whether this installation replaces an older delivery on the home.

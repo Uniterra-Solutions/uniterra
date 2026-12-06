@@ -20,7 +20,7 @@
 
 import { homedir } from 'node:os';
 
-import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
+import { acquireFootprintLock, readFootprint, writeFootprint } from '../../packages/uniterra-space/src/index.js';
 import { boundLocationsOf } from './locations.mjs';
 import { measure } from './walk.mjs';
 

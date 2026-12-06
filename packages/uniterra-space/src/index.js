@@ -27,10 +27,78 @@ import {
   dismissBanner,
   readSpaceState,
   recordShown,
-} from '../../../bin/lib/banner.mjs';
-import { sizeText } from '../../../bin/lib/footprint.mjs';
-import { unmeasuredTextOf } from '../../../bin/lib/overview.mjs';
-import { spaceModelOf } from '../../../bin/lib/space.mjs';
+} from './banner.js';
+import { sizeText } from './footprint.js';
+import { unmeasuredTextOf } from './overview.js';
+import { spaceModelOf } from './space.js';
+
+/**
+ * What the command line reads from this package, and nothing more.
+ *
+ * The decision is made here, beside the route that serves it, and the command is
+ * one of two callers — so both frontends ask the same file about the same record
+ * and cannot disagree (REQ-A-J-2). The command's own half, parsing arguments and
+ * printing, stays in `bin/`: this list is deliberately the minimum that keeps a
+ * second copy of the rules from growing in the command.
+ *
+ * A symbol added here is a promise to `bin/lib/*.mjs`; a symbol not here is
+ * private to the package.
+ */
+export {
+  FOOTPRINT_SCHEMA_VERSION,
+  acquireFootprintLock,
+  ageText,
+  footprintPathOf,
+  freshnessOf,
+  readFootprint,
+  sizeText,
+  writeFootprint,
+} from './footprint.js';
+export {
+  footnoteOf,
+  footprintBytesOf,
+  groupsOf,
+  offersOf,
+  overviewTextOf,
+  reclaimableBytesOf,
+  unmeasuredTextOf,
+} from './overview.js';
+export {
+  FREE_FRACTION_THRESHOLD,
+  SHOWN_LIMIT,
+  bannerLinesOf,
+  bannerOf,
+  bannerVerdictOf,
+  dismissBanner,
+  readSpaceState,
+  recordShown,
+  spaceStatePathOf,
+  thresholdOf,
+  writeSpaceState,
+} from './banner.js';
+export {
+  appendLaunch,
+  launchLogPathOf,
+  protectedOf,
+  readLaunches,
+  readUpdates,
+  runningVersionsOf,
+  timelineLineOf,
+} from './launches.js';
+export {
+  RECLAIM_WORD,
+  reclaimListingOf,
+  reclaimPlanOf,
+  reclaimRefusalLinesOf,
+  reclaimVerdictOf,
+} from './reclaim-space.js';
+export { CliError } from './errors.js';
+export {
+  commandSpace,
+  spaceJsonOf,
+  spaceModelOf,
+  volumeSpaceOf,
+} from './space.js';
 
 /** The plugin's name, used by the loader in diagnostics; equal to the package name. */
 export const name = 'uniterra-space';

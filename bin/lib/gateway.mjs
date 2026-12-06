@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { readState, removeStateOf } from '../../packages/uniterra-gateway/src/state.js';
-import { CliError } from './errors.mjs';
+import { CliError } from '../../packages/uniterra-space/src/index.js';
 import { stateOf } from './gateway/state-of.mjs';
 import { childEnvironment, launcherOf, logPathOf, statePathOf } from './paths.mjs';
 import {

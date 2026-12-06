@@ -28,8 +28,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { footprintPathOf, writeFootprint } from './footprint.mjs';
-import { appendLaunch } from './launches.mjs';
+import { footprintPathOf, writeFootprint } from '../../packages/uniterra-space/src/index.js';
+import { appendLaunch } from '../../packages/uniterra-space/src/index.js';
 import { TRASH_PREFIX } from './locations.mjs';
 import {
   DEFAULT_KEEP_VERSIONS,

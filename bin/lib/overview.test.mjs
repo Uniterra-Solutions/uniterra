@@ -24,7 +24,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { footprintPathOf, readFootprint, writeFootprint } from './footprint.mjs';
+import { footprintPathOf, readFootprint, writeFootprint } from '../../packages/uniterra-space/src/index.js';
 import { measureFootprint } from './footprint-write.mjs';
 import { boundLocationsOf, coveredPathsOf, TRASH_PREFIX, treesOf } from './locations.mjs';
 import {
@@ -35,9 +35,9 @@ import {
   overviewTextOf,
   reclaimableBytesOf,
   unmeasuredTextOf,
-} from './overview.mjs';
+} from '../../packages/uniterra-space/src/index.js';
 import { reclaimItems } from './reclaim-space-write.mjs';
-import { commandSpace, spaceModelOf } from './space.mjs';
+import { commandSpace, spaceModelOf } from '../../packages/uniterra-space/src/index.js';
 import { measure } from './walk.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-overview-'));

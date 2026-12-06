@@ -26,7 +26,7 @@ import {
   readFootprint,
   sizeText,
   writeFootprint,
-} from './footprint.mjs';
+} from '../../packages/uniterra-space/src/index.js';
 import { measure } from './walk.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-footprint-'));

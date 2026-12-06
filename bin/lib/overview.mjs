@@ -19,7 +19,7 @@
  * the user's daily entry point, and removing it is the uninstall flow's job.
  */
 
-import { sizeText } from './footprint.mjs';
+import { sizeText } from '../../packages/uniterra-space/src/index.js';
 
 /** The three groups the overview shows. */
 const GROUPS = Object.freeze({

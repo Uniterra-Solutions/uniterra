@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { footprintPathOf, readFootprint, writeFootprint } from './footprint.mjs';
+import { footprintPathOf, readFootprint, writeFootprint } from '../../packages/uniterra-space/src/index.js';
 import { measureFootprint } from './footprint-write.mjs';
 import {
   RECLAIM_WORD,
@@ -20,9 +20,9 @@ import {
   reclaimPlanOf,
   reclaimRefusalLinesOf,
   reclaimVerdictOf,
-} from './reclaim-space.mjs';
+} from '../../packages/uniterra-space/src/index.js';
 import { reclaimItems, reclaimItems as reclaimItemsWrite } from './reclaim-space-write.mjs';
-import { commandSpace } from './space.mjs';
+import { commandSpace } from '../../packages/uniterra-space/src/index.js';
 
 const MB = 1024 ** 2;
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-reclaim-space-'));

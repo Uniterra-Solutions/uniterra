@@ -23,30 +23,30 @@ import {
   dismissBanner,
   readSpaceState,
   writeSpaceState,
-} from './banner.mjs';
-import { CliError } from './errors.mjs';
+} from './banner.js';
+import { CliError } from './errors.js';
 import {
   ageText,
   freshnessOf,
   readFootprint,
   sizeText,
   sizeText as sizeTextOf,
-} from './footprint.mjs';
-import { readUpdates, timelineLineOf } from './launches.mjs';
+} from './footprint.js';
+import { readUpdates, timelineLineOf } from './launches.js';
 import {
   footprintBytesOf,
   groupsOf,
   overviewTextOf,
   reclaimableBytesOf,
   unmeasuredTextOf,
-} from './overview.mjs';
+} from './overview.js';
 import {
   RECLAIM_WORD,
   reclaimListingOf,
   reclaimPlanOf,
   reclaimRefusalLinesOf,
   reclaimVerdictOf,
-} from './reclaim-space.mjs';
+} from './reclaim-space.js';
 
 /** How fresh a reading has to be before the command says it is stale. */
 const STALE_AFTER_MS = 10 * 60 * 1000;

@@ -22,7 +22,7 @@
 
 import { resolve as resolvePath } from 'node:path';
 
-import { sizeText } from './footprint.mjs';
+import { sizeText } from '../../packages/uniterra-space/src/index.js';
 
 /** The word a person types to confirm an irreversible purge. */
 export const PURGE_WORD = 'DELETE';

@@ -24,7 +24,7 @@ import {
   spaceStatePathOf,
   thresholdOf,
   writeSpaceState,
-} from './banner.mjs';
+} from '../../packages/uniterra-space/src/index.js';
 
 const GB = 1024 ** 3;
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-banner-'));
