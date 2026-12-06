@@ -233,7 +233,6 @@ export function openApplication(appPath, environment, spawn = spawnSync) {
  */
 function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
   const recordPath = buildRecordPath(profile.home);
-  adoptDeliveryBuild({ repository, recordPath });
   const state = judgeBuildState({
     recordPath,
     repository: repository.root,
@@ -342,6 +341,16 @@ async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, 
 
   const recordPath = appRecordPath(profile.home);
   const installPath = installedAppPath(home);
+
+  // Adopting a delivered build is a step of the delivery machine, not of the
+  // desktop application's life cycle: a remote entry that already built this
+  // tree leaves its completion record, and this step turns that record into the
+  // home's own before the build decision reads it. It is done here, before the
+  // decision, because publication does not consult the build record at all: a
+  // published application takes this path's build as settled, and a build is
+  // adopted only when one is about to be decided.
+  adoptDeliveryBuild({ repository, recordPath: buildRecordPath(profile.home) });
+
   const state = publishedAppState({ home: profile.home, repository });
   if (state.published) {
     say(stdout, `${state.detail}; using it without packaging`);
