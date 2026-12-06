@@ -18,8 +18,5 @@
     "format:write": "biome format --write .",
     "lint": "biome lint .",
     "check:format-lint": "biome check ."
-  },
-  "devDependencies": {
-    "@biomejs/biome": "^2.6.10"
   }
 }

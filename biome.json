@@ -1,18 +1,15 @@
 {
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true
-  },
   "files": {
     "includes": [
       "**",
-      "!!packages/*/node_modules",
-      "!!vendor/dsh-harness",
-      "!!testing",
+      "!**/.git",
+      "!**/node_modules",
       "!!.plan",
       "!!.desktop-build",
-      "!!.worktrees"
+      "!!.worktrees",
+      "!!testing",
+      "!!vendor/dsh-harness",
+      "!!**/*.md"
     ]
   },
   "formatter": {

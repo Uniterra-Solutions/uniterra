@@ -4,6 +4,11 @@ name: Verify
 # minute: the format, the lint, and the unit tests. None waits on another, so a
 # failure names the one thing that broke instead of a 90-minute container run.
 #
+# Everything here is local: no `pnpm install`, no registry, no lockfile. The
+# toolchain downloads Biome pinned by version and fetches nothing else, and
+# `pnpm test:unit` runs the repository's own files. That keeps the verdict a
+# property of the commit rather than of a registry that day.
+#
 # The isolated container suite and the macOS Electron harness this workflow used
 # to carry are gone with the testing/ tree they ran; this workflow is not a
 # release gate (release.yml stays separate).
@@ -24,17 +29,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.28.5
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
       - name: Format
-        run: pnpm run format
+        run: npx --yes @biomejs/biome@2.6.10 format .
 
   lint:
     name: Lint (Biome)
@@ -42,17 +41,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.28.5
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
       - name: Lint
-        run: pnpm run lint
+        run: npx --yes @biomejs/biome@2.6.10 lint .
 
   unit:
     name: Unit tests
@@ -66,8 +59,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
       - name: Unit tests
         run: pnpm test:unit
