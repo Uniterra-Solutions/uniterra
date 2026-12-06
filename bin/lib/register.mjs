@@ -126,11 +126,11 @@ _uniterra() {
     'gateway:run the gateway in this terminal'
     'desktop:open the desktop shell against the gateway'
     'tui:enter the terminal interface'
-    'install:register the command and prepare the home'
-    'update:sync the home with this delivery'
+    'install:register the command and prepare its data folder'
+    'update:bring this installation in line with this delivery'
     'uninstall:remove the registration'
     'doctor:check the installation'
-    'plugin:manage a profile'"'"'s plugins'
+    'plugin:manage the plugins this installation starts with'
     'help:print help'
     'version:print the version'
   )
@@ -145,7 +145,7 @@ _uniterra() {
       case \$words[1] in
         logs) _arguments '--follow[follow new lines]' '--lines[number of lines]:n' ;;
         start|gateway) _arguments '--foreground[run in this terminal]' '--port[bind port]:port' '--host[bind address]:host' ;;
-        install|uninstall) _arguments '--bin-dir[registration directory]:dir' '--service[register the launch agent]' '--purge[remove the home]' ;;
+        install|uninstall) _arguments '--bin-dir[registration directory]:dir' '--service[register the launch agent]' '--purge[also remove your data folder]' ;;
         help) _describe 'command' commands ;;
       esac
       ;;

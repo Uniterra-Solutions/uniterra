@@ -33,10 +33,10 @@ Usage:
   uniterra help <command>      print one command's help
 
 Lifecycle:
-  install       register the command on this machine and prepare the home
-  update        bring the home in line with this delivery
-  uninstall     remove the application and the registration (the home stays unless --purge)
-  doctor        check the installation, home and gateway
+  install       register the command on this machine and prepare its data folder
+  update        bring this installation in line with this delivery
+  uninstall     remove the application and the registration (your data stays unless --purge)
+  doctor        check the installation, the data folder and the gateway
   space         show how much disk this product uses, and what can be removed
 
 Gateway:
@@ -53,7 +53,7 @@ Frontends:
 
 Other:
   remote        manage the other machines this installation can reach
-  plugin        manage a profile's plugins (forwarded to the launcher)
+  plugin        manage the plugins this installation starts with (forwarded to the launcher)
   help          print this help, or one command's help
   version       print the product version
 
@@ -87,17 +87,17 @@ Exit codes:
 `,
   stop: `Usage: uniterra stop
 
-Stop the gateway this home records. Graceful first; a process that misses the
-grace deadline is terminated and the command says so.
+Stop the gateway this installation knows about. Graceful first; a program that
+misses the grace deadline is terminated and the command says so.
 
 Exit codes:
   0  the gateway is stopped (or was not running)
-  1  the recorded process could not be stopped
+  1  the gateway that was known to be running could not be stopped
 `,
   restart: `Usage: uniterra restart
 
-Stop the recorded gateway, then start a fresh one. The home's sessions and
-credentials are not touched.
+Stop the running gateway, then start a fresh one. Your sessions and credentials
+are not touched.
 
 Exit codes:
   0  one gateway is running
@@ -105,13 +105,13 @@ Exit codes:
 `,
   status: `Usage: uniterra status [--json]
 
-Report what this home records about its gateway, and whether that is still true.
-This command starts nothing and writes nothing.
+Report whether the gateway is running and where it answers. This command starts
+nothing and writes nothing.
 
 Exit codes:
   0  running
   3  stopped
-  1  the record is unreadable
+  1  the saved status cannot be read
 `,
   logs: `Usage: uniterra logs [--follow] [--lines N]
 
@@ -151,10 +151,11 @@ Exit codes:
 `,
   install: `Usage: uniterra install [--bin-dir DIR] [--service] [--app]
 
-Prepare the product home and register the command on this machine: a symlink in
-a PATH directory, bash and zsh completion, and optionally a launch agent that
-starts the gateway at login. With --app the desktop application is packaged and
-installed in ~/Applications as well, without opening it.
+Prepare this installation's data folder and register the command on this
+machine: a symlink in a PATH directory, bash and zsh completion, and optionally
+a launch agent that starts the gateway at login. With --app the desktop
+application is packaged and installed in ~/Applications as well, without opening
+it.
 
 Options:
   --bin-dir DIR   where to put the command (default: $XDG_BIN_HOME or ~/.local/bin)
@@ -164,33 +165,35 @@ Options:
 
 Exit codes:
   0  the command and completions are registered
-  1  the home could not be prepared, the path is occupied, or the application
-     could not be published or installed
+  1  the data folder could not be prepared, the path is occupied, or the
+     application could not be published or installed
 `,
   update: `Usage: uniterra update
 
-Bring the home in line with this delivery: stop the gateway if it is running,
-sync the bundled list, keep user-installed plugins, restart the gateway if it
-was running, and replace the installed desktop application when one was
-published. The delivery tree itself is not replaced.
+Bring this installation in line with this delivery: stop the gateway if it is
+running, sync the list of plugins this product brings, keep the plugins you
+installed yourself, restart the gateway if it was running, and replace the
+installed desktop application when one was published. The delivery tree itself
+is not replaced.
 
 Exit codes:
-  0  the home is in line, the gateway is as it was, and any recorded application
-     was replaced
-  1  the sync failed, or the recorded application could not be replaced
+  0  this installation is in line, the gateway is as it was, and any saved
+     application was replaced
+  1  the sync failed, or that saved application could not be replaced
 `,
   uninstall: `Usage: uniterra uninstall [--purge [--yes]] [--bin-dir DIR]
 
 Remove what this installation owns: the installed desktop application and its
 registration, the launcher symlink, both completion files, and the launch agent.
-The home, sessions and credentials stay unless --purge is given.
+Your data folder, sessions and credentials stay unless --purge is given.
 
 Either way the command ends by listing what is still on disk and how large it
 is, measured at that moment.
 
 Options:
-  --purge         also remove the product home and the source trees this was
-                  built from (several gigabytes, measured and listed first)
+  --purge         also remove this installation's data folder and the source
+                  trees it was built from (several gigabytes, measured and
+                  listed first)
   --yes           with --purge, confirm without asking; without it a purge asks
                   you to type DELETE, and refuses when there is no terminal
   --bin-dir DIR   where the command was registered
@@ -223,20 +226,20 @@ Options:
   --yes               with --reclaim, confirm without asking
   --answer WORD       answer the confirmation from a script
   --banner            ask whether this launch should mention disk use at all
-  --dismiss           record that the person said "not now" (for thirty days)
+  --dismiss           remember that you said "not now" (for thirty days)
 
 Exit codes:
   0  a measurement was shown
-  1  this machine has never been measured, or the record cannot be read
+  1  this machine has never been measured, or the saved measurement cannot be read
 
 Merely looking writes nothing and deletes nothing. Only --reclaim deletes, and
 only after listing every path and asking you to confirm.
 `,
   doctor: `Usage: uniterra doctor
 
-Check the Node version, the built launcher, the home and its profiles, the
-command registration, the gateway record and the isolation test prerequisites.
-This command only reads.
+Check the Node version, the built launcher, this installation's data folder and
+the parts installed in it, the command registration, the gateway and the isolation
+test prerequisites. This command only reads.
 
 Options:
   --bin-dir DIR   check a registration outside the default directory
@@ -249,15 +252,16 @@ Exit codes:
   remote: `Usage: uniterra remote <subcommand> [options] [--json]
 
 Manage the other machines this installation can reach: list, add, edit, test,
-use (and use --local), current, connect, disconnect and remove. Which machine is
-shown is one record, read by this command and by the desktop.
+use (and use --local), current, connect, disconnect and remove. There is one
+answer to "which machine is shown", and this command and the desktop both read
+that one answer.
 
 Run \`uniterra help remote\` for the subcommands, their options and the exit codes.
 `,
   plugin: `Usage: uniterra plugin [arguments...]
 
-Manage a profile's plugins. The arguments are forwarded to the launcher's own
-plugin command; the product does not interpret them.
+Manage the plugins this installation starts with. The arguments are forwarded to
+the launcher's own plugin command; the product does not interpret them.
 
 Exit codes:
   the launcher's status

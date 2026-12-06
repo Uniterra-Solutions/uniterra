@@ -43,7 +43,7 @@ export function read(home) {
     return { invalid: `${path} is not JSON: ${error.message}` };
   }
   const reason = validate(parsed);
-  if (reason !== undefined) return { invalid: `${path} is not an environment record: ${reason}` };
+  if (reason !== undefined) return { invalid: `${path} is not a usable note about the environment: ${reason}` };
   return { record: parsed };
 }
 

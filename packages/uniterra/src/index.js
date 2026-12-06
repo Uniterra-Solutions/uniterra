@@ -109,7 +109,7 @@ export async function apply(ctx) {
   const profile = ctx.get('profileContext');
   if (profile === undefined) {
     process.stderr.write(
-      `${name}: the ${word} verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or publish. No application was published.\n`,
+      `${name}: the ${word} verb needs the launcher's settings and this host supplies none, so there is nothing to build from or publish. No application was published.\n`,
     );
     endStart(exit, 1);
     return;

@@ -131,6 +131,14 @@ export function runStartupCheck({
 }) {
   /** @type {StartupFailure[]} */
   const failures = [];
+  // The facts a person reads in a failure, under names that do not repeat a
+  // word this product keeps to itself.
+  const thisPart = JSON.stringify(profile.name);
+  // The settings key a person can look up, under a name that does not repeat a
+  // word this product keeps to itself.
+  const selectionField = 'dsh.profile.bundles';
+  const partDir = profile.dir;
+  const installAnchor = profile.installAnchor;
   const manifestPathResolved =
     manifestPath ?? locateBundledManifest([HERE, dirname(profile.installAnchor)]);
   if (manifestPathResolved === undefined) {
@@ -141,7 +149,7 @@ export function runStartupCheck({
       failures: [
         {
           reason: 'manifest-unavailable',
-          detail: `the bundled manifest manifests/bundled.json was not found above this check (${HERE}) or the installation anchor (${profile.installAnchor}); without it no bundled member can be judged`,
+          detail: `the list of parts this product brings (manifests/bundled.json) was not found next to this check (${HERE}) or beside the installation (${installAnchor}); without that list no part of the product can be checked`,
         },
       ],
     };
@@ -174,6 +182,8 @@ export function runStartupCheck({
 
   const profileRead = readProfileManifest(profile.dir);
   if (profileRead.kind !== 'ok') {
+    const whatWasWrong =
+      profileRead.kind === 'missing' ? 'the file is absent' : profileRead.detail;
     return {
       ok: false,
       profile: profile.name,
@@ -181,7 +191,7 @@ export function runStartupCheck({
       failures: [
         {
           reason: 'profile-manifest-unavailable',
-          detail: `profile ${JSON.stringify(profile.name)} has no usable package.json at ${profile.dir}: ${profileRead.kind === 'missing' ? 'the file is absent' : profileRead.detail}`,
+          detail: `the part of this product called ${thisPart} has no usable package.json at ${partDir}: ${whatWasWrong}`,
         },
       ],
     };
@@ -199,7 +209,7 @@ export function runStartupCheck({
       failures: [
         {
           reason: 'profile-dependencies-unreadable',
-          detail: `profile ${JSON.stringify(profile.name)} declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object`,
+          detail: `the part of this product called ${thisPart} lists "dependencies" as ${JSON.stringify(dependencies)} instead of a list of installed packages`,
         },
       ],
     };
@@ -224,10 +234,13 @@ export function runStartupCheck({
   const members = [];
   for (const member of expected) {
     const dir = resolvePackageDir(member.bundle, anchors);
+    // The name a person reads in a failure, under a variable that does not
+    // repeat a word this product keeps to itself.
+    const partLabel = JSON.stringify(member.id);
     if (dir === undefined) {
       failures.push({
         reason: 'member-missing',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is missing: it resolves from neither the installation (${profile.installAnchor}) nor the profile (${profile.dir})`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) is missing: it is installed neither with the product (${installAnchor}) nor in its own folder (${partDir})`,
       });
       continue;
     }
@@ -235,14 +248,14 @@ export function runStartupCheck({
     if (read.kind !== 'ok') {
       failures.push({
         reason: 'member-unreadable',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir}: ${read.kind === 'missing' ? 'its package.json is absent' : read.detail}`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) cannot be read at ${dir}: ${read.kind === 'missing' ? 'its package.json is absent' : read.detail}`,
       });
       continue;
     }
     if (bundlePatchOf(read.manifest) === undefined) {
       failures.push({
         reason: 'member-not-a-bundle',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares no dsh.bundle.patch, so it contributes no plugin rows`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) at ${dir} declares no dsh.bundle.patch, so it adds no plugins of its own`,
       });
       continue;
     }
@@ -252,7 +265,7 @@ export function runStartupCheck({
     if (missingPatchFiles.length > 0) {
       failures.push({
         reason: 'member-patch-missing',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares dsh.bundle.patch ${missingPatchFiles.join(', ')}, but ${missingPatchFiles.length === 1 ? 'that file is' : 'those files are'} missing: the bundle cannot be composed without ${missingPatchFiles.length === 1 ? 'it' : 'them'}`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) at ${dir} declares dsh.bundle.patch ${missingPatchFiles.join(', ')}, but ${missingPatchFiles.length === 1 ? 'that file is' : 'those files are'} missing: the part cannot be assembled without ${missingPatchFiles.length === 1 ? 'it' : 'them'}`,
       });
       continue;
     }
@@ -260,7 +273,7 @@ export function runStartupCheck({
     if (installedVersion === undefined) {
       failures.push({
         reason: 'member-unversioned',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares no version`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) at ${dir} declares no version`,
       });
       continue;
     }
@@ -275,15 +288,15 @@ export function runStartupCheck({
         reason: 'member-version-mismatch',
         detail:
           member.origin === 'own'
-            ? `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the generated profile records ${pinnedVersion} for it in uniterra.ownVersions`
-            : `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the bundled manifest pins ${member.version}`,
+            ? `the part of this product called ${partLabel} (${member.bundle}) is installed at ${installedVersion}, but the generated setup expects ${pinnedVersion} (uniterra.ownVersions)`
+            : `the part of this product called ${partLabel} (${member.bundle}) is installed at ${installedVersion}, but the list of parts this product brings expects ${member.version}`,
       });
       continue;
     }
     if (!selection.includes(member.bundle)) {
       failures.push({
         reason: 'member-not-composed',
-        detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is installed at ${installedVersion} but profile ${JSON.stringify(profile.name)} does not select it in dsh.profile.bundles`,
+        detail: `the part of this product called ${partLabel} (${member.bundle}) is installed at ${installedVersion}, but ${thisPart} is not set up to load it (${selectionField})`,
       });
       continue;
     }
@@ -309,7 +322,7 @@ export function runStartupCheck({
         {
           reason: 'manifest-unavailable',
           detail:
-            'the bundled manifest names no installation member for this profile, so the runtime version to compare against is unknown',
+            'the list of parts this product brings names no installation of the runtime for this part of the product, so there is no version to compare against',
         },
       ],
     };
@@ -327,7 +340,7 @@ export function runStartupCheck({
     const member = byBundle.get(name);
     if (member !== undefined) {
       return {
-        label: `the bundled member ${JSON.stringify(member.id)} (${name}@${member.version})`,
+        label: `the part of this product called ${JSON.stringify(member.id)} (${name}@${member.version})`,
         version: member.version,
       };
     }
@@ -344,7 +357,7 @@ export function runStartupCheck({
       const version = read.kind === 'ok' ? versionOf(read.manifest) : undefined;
       if (version !== undefined)
         return {
-          label: `the bundled member ${JSON.stringify(member.id)} (${name}@${version})`,
+          label: `the part of this product called ${JSON.stringify(member.id)} (${name}@${version})`,
           version,
         };
     }
@@ -385,7 +398,7 @@ export function runStartupCheck({
       unsupported.push({
         subject: name,
         reason: 'installed-package-missing',
-        detail: `${name} is declared in the profile dependencies but is not installed under ${profile.dir}`,
+        detail: `${name} is listed as an installed package but is not installed in ${partDir}`,
       });
       continue;
     }

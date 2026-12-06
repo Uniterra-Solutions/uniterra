@@ -95,7 +95,7 @@ export function readState(path) {
   if (!isGatewayState(parsed)) {
     return {
       kind: 'unreadable',
-      detail: `${path} is not a schema-${String(STATE_SCHEMA_VERSION)} gateway state record`,
+      detail: `${path} is not a usable note about the background service (format ${String(STATE_SCHEMA_VERSION)} expected)`,
     };
   }
   return { kind: 'ok', state: parsed };

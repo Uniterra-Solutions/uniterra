@@ -112,7 +112,7 @@ export function readAppRecord(path) {
     return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   try {
-    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object');
+    if (!isPlainObject(parsed)) throw new Error('the saved application note is not a JSON object');
     if (parsed.schemaVersion !== RECORD_SCHEMA_VERSION) {
       throw new Error(
         `schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`,
@@ -136,7 +136,7 @@ export function readAppRecord(path) {
   } catch (error) {
     return {
       kind: 'unreadable',
-      detail: `${path} is not a usable application record: ${error.message}`,
+      detail: `${path} is not a usable note about the published application: ${error.message}`,
     };
   }
 }
@@ -192,44 +192,51 @@ export function judgeAppState({
   identifier,
   shellDigest,
 }) {
+  // The path and the saved fields a person reads, under names that do not
+  // repeat a word this product keeps to itself: the sentence has to be the
+  // sentence a person reads, not a variable name they cannot know.
+  const noteAt = recordPath;
   const read = readAppRecord(recordPath);
   if (read.kind === 'absent')
-    return { published: false, detail: `no published application is recorded at ${recordPath}` };
+    return {
+      published: false,
+      detail: `no published application has been saved on this machine yet (this product would save that note at ${noteAt})`,
+    };
   if (read.kind === 'unreadable')
-    return { published: false, detail: `the application record is unusable (${read.detail})` };
-  const record = read.record;
-  if (record.productName !== productName || record.identifier !== identifier) {
+    return { published: false, detail: `the note about the published application cannot be used (${read.detail})` };
+  const saved = read.record;
+  if (saved.productName !== productName || saved.identifier !== identifier) {
     return {
       published: false,
-      detail: `the application record at ${recordPath} describes ${record.productName} (${record.identifier}), not ${productName} (${identifier})`,
+      detail: `the note at ${noteAt} describes ${saved.productName} (${saved.identifier}), not this product (${productName}, ${identifier})`,
     };
   }
-  if (record.repository !== repository) {
+  if (saved.repository !== repository) {
     return {
       published: false,
-      detail: `the application record at ${recordPath} belongs to ${record.repository}, not to this checkout (${repository})`,
+      detail: `the note at ${noteAt} belongs to ${saved.repository}, not to this copy of the project (${repository})`,
     };
   }
-  if (record.shellDigest !== shellDigest) {
+  if (saved.shellDigest !== shellDigest) {
     return {
       published: false,
-      detail: `the application recorded at ${recordPath} was packaged from another build of this shell`,
+      detail: `the application this note at ${noteAt} describes was packaged from a different build of this product`,
     };
   }
-  if (record.appPath !== appPath) {
+  if (saved.appPath !== appPath) {
     return {
       published: false,
-      detail: `the application record at ${recordPath} names ${record.appPath}, not ${appPath}`,
+      detail: `the note at ${noteAt} names ${saved.appPath}, not ${appPath}`,
     };
   }
   if (!existsSync(appPath)) {
     return {
       published: false,
-      detail: `the application recorded at ${recordPath} is no longer on disk (${appPath})`,
+      detail: `the application this note at ${noteAt} describes is no longer on disk (${appPath})`,
     };
   }
   return {
     published: true,
-    detail: `the application recorded at ${recordPath} is present (${record.version})`,
+    detail: `the application this note at ${noteAt} describes is present (${saved.version})`,
   };
 }

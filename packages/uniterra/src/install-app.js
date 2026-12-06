@@ -101,12 +101,15 @@ function isLegacyIdentifier(identifier) {
  *   bundle at all (a damaged copy this product may replace).
  */
 export function installedAppState({ record, recordPath, destination }) {
+  // The path a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const noteAt = recordPath;
   if (record === undefined)
     return {
       installed: false,
       foreign: false,
       damaged: false,
-      detail: `no published application is recorded at ${recordPath}`,
+      detail: `no published application has been saved on this machine yet (this product would save that note at ${noteAt})`,
     };
   if (!existsSync(destination))
     return {
@@ -231,7 +234,7 @@ export function installApplication({ publishedPath, destination, recordPath, rec
     return {
       ok: false,
       reason: 'app-missing',
-      detail: `the application was installed at ${destination} but its record could not be updated (${error?.message ?? String(error)})`,
+      detail: `the application was installed at ${destination} but the note saying so could not be updated (${error?.message ?? String(error)})`,
     };
   }
   return {

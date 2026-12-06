@@ -138,8 +138,8 @@ export function unmeasuredTextOf(reading) {
     };
   }
   return {
-    heading: 'uniterra cannot read its own disk-use record',
-    detail: `${reading.detail}. The record is damaged, so this product will not report a size it does not know. Measuring again writes a fresh record and changes nothing else on disk.`,
+    heading: 'uniterra cannot read the note it saved about how much disk it uses',
+    detail: `${reading.detail}. That note is damaged, so this product will not report a size it does not know. Measuring again saves a fresh note and changes nothing else on disk.`,
     command: 'uniterra space --refresh',
   };
 }

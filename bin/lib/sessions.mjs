@@ -124,7 +124,7 @@ export function servicesOf({ home, recorded, alive = isAlive }) {
   if (recorded !== undefined && Number.isSafeInteger(recorded.pid) && !seen.has(recorded.pid)) {
     unseen.push({
       pid: recorded.pid,
-      reason: 'the background service is running but left no start record this product can read',
+      reason: 'the background service is running but left no note of when it started that this product can read',
     });
   }
   return { services, unseen, count: services.length };

@@ -176,15 +176,16 @@ export function recordOf(manifest) {
   if (!isPlainObject(record))
     return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD} must be a JSON object` };
   if (record.schemaVersion !== RECORD_SCHEMA_VERSION) {
+    const foundVersion = JSON.stringify(record.schemaVersion);
     return {
       kind: 'invalid',
-      detail: `uniterra.${RECORD_FIELD}.schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(record.schemaVersion)}`,
+      detail: `uniterra.${RECORD_FIELD}.schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, not ${foundVersion}: these saved settings were written by a different version of this product`,
     };
   }
   if (typeof record.profile !== 'string' || record.profile === '') {
     return {
       kind: 'invalid',
-      detail: `uniterra.${RECORD_FIELD}.profile must be a non-empty string`,
+      detail: `uniterra.${RECORD_FIELD}.profile must name the part of this product these saved settings belong to`,
     };
   }
   if (!Array.isArray(record.plugins) || !record.plugins.every(isPluginRow)) {
@@ -220,7 +221,7 @@ export function bundledOf(manifest) {
     return {
       kind: 'invalid',
       detail:
-        'the profile manifest declares no non-empty uniterra.bundled list, so no plugin can be classed as brought by Uniterra',
+        'this installation carries no list of the plugins it brings (uniterra.bundled), so no plugin can be classed as brought by Uniterra',
     };
   }
   const names = [];
@@ -246,7 +247,7 @@ export function dependenciesOf(manifest) {
   if (!isPlainObject(dependencies)) {
     return {
       kind: 'invalid',
-      detail: `the profile manifest declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object`,
+      detail: `the installed package list ("dependencies") reads as ${JSON.stringify(dependencies)} instead of a list of packages`,
     };
   }
   return { kind: 'ok', dependencies };

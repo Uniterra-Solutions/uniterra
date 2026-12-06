@@ -148,7 +148,7 @@ export function apply(ctx) {
         // it is not the one the record names, so it must not serve as a second
         // backend behind an address nobody publishes: it says so and ends.
         process.stderr.write(
-          `${name}: ${home} is already held by another gateway (pid ${String(published.heldBy)}), so no state was written; exiting\n`,
+          `${name}: another uniterra background service (${String(published.heldBy)}) is already using ${home}, so this one is stopping without being recorded\n`,
         );
         process.exit(0);
       }
@@ -160,7 +160,7 @@ export function apply(ctx) {
         recordSession(home, { pid: process.pid, startedBy, origin, version });
       } catch (error) {
         process.stderr.write(
-          `${name}: could not record this start (${error?.message ?? String(error)}); \`status\` will report one fewer service than is running\n`,
+          `${name}: this start could not be noted down (${error?.message ?? String(error)}); \`status\` will report one fewer service than is running\n`,
         );
       }
     } catch (error) {
@@ -175,7 +175,7 @@ export function apply(ctx) {
   else {
     void loader.await().then(settle, (error) => {
       process.stderr.write(
-        `${name}: the profile did not settle, so no state was written: ${error?.message ?? String(error)}\n`,
+        `${name}: this installation's plugins did not finish loading, so this service cannot be recorded: ${error?.message ?? String(error)}\n`,
       );
     });
   }

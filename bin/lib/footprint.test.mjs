@@ -86,7 +86,7 @@ describe('the footprint record', () => {
     writeFileSync(footprintPathOf(productHome), '{"schemaVersion":1,"entries":[{"id":"a"');
     const reading = readFootprint(productHome);
     assert.equal(reading.kind, 'corrupt');
-    assert.match(reading.detail, /not readable JSON/u);
+    assert.match(reading.detail, /is not readable as saved data/u);
   });
 
   it('calls a record with a missing field corrupt', () => {
@@ -184,7 +184,7 @@ describe('the single writer', () => {
     const productHome = home();
     const release = acquireFootprintLock(productHome);
     try {
-      assert.throws(() => acquireFootprintLock(productHome), /already changing/u);
+      assert.throws(() => acquireFootprintLock(productHome), /already updating/u);
     } finally {
       release();
     }

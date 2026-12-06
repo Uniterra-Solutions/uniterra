@@ -20,7 +20,7 @@
  * one is not silently absorbed.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,27 +66,67 @@ export const PRD_FORBIDDEN = [
 /**
  * The files that carry messages a person reads. A failure printed by any of
  * these lands in front of a user; anything else in the tree is internal.
+ *
+ * The list is kept by hand, which is how it fell sixty-four files behind the
+ * tree: a module that printed a sentence was never added, so its words were
+ * never read. Each entry therefore carries the reason it is here — a reader
+ * deciding whether a new file belongs should be able to decide by comparison.
+ * A file is left out when everything it returns is a value a program branches
+ * on (an `ok`/`absent` verdict, a path, a pid) rather than a sentence a person
+ * prints, and `check-user-messages.test` holds the excluded ones against the
+ * directory so a file cannot drift from one class to the other unnoticed.
  */
 const SOURCES = [
+  // --- The entry and the CLI's own modules -------------------------------
   // The entry itself: it prints user-facing lines of its own, and a gate that
   // skips the file a person actually runs proves the wrong thing.
   'bin/uniterra',
   'bin/lib/refusals.mjs',
+  'bin/lib/help.mjs',
+  'bin/lib/register.mjs',
+  'bin/lib/locations.mjs',
   'bin/lib/update.mjs',
   'bin/lib/gateway.mjs',
+  // The verdict `status` prints beside "running" or "stopped": its `detail` is
+  // the sentence a person reads when the saved status and the machine disagree.
+  'bin/lib/gateway/state-of.mjs',
   'bin/lib/uninstall.mjs',
+  'bin/lib/install.mjs',
+  'bin/lib/status.mjs',
+  'bin/lib/sessions.mjs',
+  // The line a first start prints about the retired messaging bridge.
+  'bin/lib/retired-im.mjs',
+  // The first start's own report: it is the first thing a person reads.
+  'packages/uniterra/bootstrap/main.js',
+  'packages/uniterra/bootstrap/source.js',
+  'packages/uniterra/bootstrap/install-report.mjs',
+
+  // --- The space feature -------------------------------------------------
   // The space rules moved into the bundle that serves them, and they print
   // sentences a person reads there too (`uniterra space` shows them), so the
   // scan follows the words rather than the directory they used to live in.
   'packages/uniterra-space/src/errors.js',
+  'packages/uniterra-space/src/index.js',
   'packages/uniterra-space/src/space.js',
   'packages/uniterra-space/src/overview.js',
   'packages/uniterra-space/src/banner.js',
   'packages/uniterra-space/src/footprint.js',
   'packages/uniterra-space/src/reclaim-space.js',
   'packages/uniterra-space/src/launches.js',
-  'bin/lib/status.mjs',
-  'bin/lib/sessions.mjs',
+  // The CLI still carries the writers: `space --refresh` and `--reclaim` run
+  // them, and every reason one returns is printed above the list of what was
+  // kept, so each one is a sentence a person reads.
+  'bin/lib/footprint.mjs',
+  'bin/lib/footprint-write.mjs',
+  'bin/lib/overview.mjs',
+  'bin/lib/reclaim.mjs',
+  'bin/lib/reclaim-space.mjs',
+  'bin/lib/reclaim-space-write.mjs',
+  'bin/lib/launches.mjs',
+  'bin/lib/banner.mjs',
+  'bin/lib/pending-tidy.mjs',
+
+  // --- The remote feature ------------------------------------------------
   // The remote feature prints sentences a person reads on failure. Its words are
   // the product's, so they are held to the product's vocabulary like the rest.
   // The feature is a directory now; every file in it that can print is listed,
@@ -102,12 +142,104 @@ const SOURCES = [
   'bin/lib/remote/test.mjs',
   'bin/lib/remote/tunnel.mjs',
   'bin/lib/remote/transport.mjs',
+  'bin/lib/remote/probe.mjs',
   'packages/uniterra/src/remote-messages.js',
-  // The line a first start prints about the retired messaging bridge.
-  'bin/lib/retired-im.mjs',
-  'packages/uniterra/bootstrap/install-report.mjs',
-  'packages/uniterra/bootstrap/main.js',
+  'packages/uniterra/src/remote-record.js',
+  'packages/uniterra/src/remote-keys.js',
+  'packages/uniterra-remote/src/index.js',
+  'packages/uniterra-remote/src/transport.js',
+  'packages/uniterra-remote/src/commands.js',
+  'packages/uniterra-remote/src/credentials.js',
+  'packages/uniterra-remote/src/credential-store.js',
+  'packages/uniterra-remote/src/gate.js',
+  'packages/uniterra-remote/src/remote-lifecycle.js',
+  'packages/uniterra-remote/src/tunnel.js',
+
+  // --- The desktop verb and the application it publishes -----------------
+  // Every sentence here is printed by `uniterra desktop` or shown by
+  // `uniterra doctor`, and several are the reason a person was told to look.
+  'packages/uniterra/src/index.js',
+  'packages/uniterra/src/desktop.js',
+  'packages/uniterra/src/app-record.js',
+  'packages/uniterra/src/build-state.js',
+  'packages/uniterra/src/install-app.js',
+  'packages/uniterra/src/publish.js',
+  'packages/uniterra/src/delivery.js',
+  'packages/uniterra/src/repository.js',
+  'packages/uniterra/src/brand.js',
+  'packages/uniterra/src/bundle.js',
+
+  // --- The environment the product provisions ----------------------------
+  // A failed provisioning is printed to the terminal a person started the
+  // product in; the `uniterra-runtime:` lines are that start's diagnostics.
+  'packages/uniterra-runtime/src/index.js',
+  'packages/uniterra-runtime/src/provision.js',
+  'packages/uniterra-runtime/src/record.js',
+  'packages/uniterra-runtime/src/environment.js',
+  'packages/uniterra-runtime/src/pin.js',
+
+  // --- The gateway and the check that guards every start ------------------
+  'packages/uniterra-gateway/src/index.js',
+  'packages/uniterra-gateway/src/state.js',
+  'packages/uniterra-gateway/src/session-trace.js',
+  'packages/uniterra-startup-check/src/index.js',
+  'packages/uniterra-startup-check/src/startup-check.js',
+  'packages/uniterra-startup-check/src/manifest.js',
+  'packages/uniterra-startup-check/src/profile-manifest.js',
+  // The package readings the check holds a start to: their `detail` is spliced
+  // into the failure sentence a person reads.
+  'packages/uniterra-startup-check/src/packages.js',
+  'packages/uniterra-startup-check/src/compatibility.js',
+
+  // --- The plugin manager page -------------------------------------------
+  // `detail` is rendered into the page a person reads, so it is held to the
+  // same vocabulary as a sentence on stderr.
+  'packages/uniterra-plugin-manager/src/index.js',
+  'packages/uniterra-plugin-manager/src/profile.js',
+  'packages/uniterra-plugin-manager/src/view.js',
+  'packages/uniterra-plugin-manager/src/decisions.js',
+
+  // --- The small bundles whose failures still reach a person --------------
+  'packages/uniterra-app-icon/src/index.js',
 ];
+
+/**
+ * Every `.mjs` under `bin/lib` and every `.js` under a bundle's `src`, except
+ * the tests and the fixtures beside them.
+ * @param {string} root - the repository root.
+ * @returns {string[]} the paths the scan could have read, relative to the root.
+ */
+export function scannableFiles(root) {
+  const found = [];
+  /** @param {string} directory - the directory to walk. */
+  const walk = (directory) => {
+    for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
+      const relativePath = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules') continue;
+        walk(relativePath);
+        continue;
+      }
+      found.push(relativePath);
+    }
+  };
+  walk('bin/lib');
+  for (const bundle of readdirSync(join(root, 'packages'), { withFileTypes: true })) {
+    if (!bundle.isDirectory()) continue;
+    const src = join(root, 'packages', bundle.name, 'src');
+    if (!existsSync(src)) continue;
+    walk(`packages/${bundle.name}/src`);
+  }
+  return found
+    .filter((path) => /\.m?js$/u.test(path))
+    .filter((path) => !/\.test\.\.?m?js$/u.test(path))
+    .filter((path) => !/test-support/u.test(path))
+    .sort();
+}
+
+/** The files this check reads, so a test can hold the list against the tree. */
+export const SCANNED_SOURCES = Object.freeze([...SOURCES]);
+
 
 /**
  * The lines that are user-facing sentences rather than code.
@@ -140,6 +272,53 @@ function sentencesOf(source) {
 }
 
 /**
+ * The sentences this check deliberately does not hold to the vocabulary, each
+ * with the reason. An exemption is a decision, and the decision has to be
+ * readable here or the gate can be made green by widening it.
+ *
+ * The rule they share: the requirement forbids a word that "describes this
+ * product's internals" when a person would understand nothing from it. These
+ * four name a key of a settings file the person can open and find, so removing
+ * the word would remove the only way to act on the message.
+ */
+const EXEMPT = [
+  {
+    file: 'packages/uniterra-startup-check/src/manifest.js',
+    contains: '"profiles" must list at least one name',
+    reason:
+      '"profiles" is a key of manifests/bundled.json; a person repairing the file needs the key spelled the way the file spells it.',
+  },
+  {
+    file: 'packages/uniterra-startup-check/src/profile-manifest.js',
+    contains: `uniterra.\${RECORD_FIELD}.profile must name`,
+    reason:
+      'uniterra.startupCheck.profile is a key of the profile manifest; the sentence exists so a person can find the key that is wrong.',
+  },
+  {
+    file: 'packages/uniterra-plugin-manager/src/profile.js',
+    contains: `uniterra.\${RECORD_FIELD}.profile must name`,
+    reason:
+      'the same key, read by the plugin page: the key is what the person has to change.',
+  },
+  {
+    file: 'packages/uniterra-runtime/src/environment.js',
+    contains: 'a process that believes it is Electron',
+    reason:
+      'a field of the scrub table that names what a variable breaks. Nothing reads it and nothing prints it; it is never a sentence a person meets, and the word "process" is the operating system`s here.',
+  },
+];
+
+/**
+ * Whether one sentence is covered by an exemption.
+ * @param {string} file - the file the sentence was read from.
+ * @param {string} text - the sentence.
+ * @returns {boolean} whether it is exempt.
+ */
+function isExempt(file, text) {
+  return EXEMPT.some((exemption) => exemption.file === file && text.includes(exemption.contains));
+}
+
+/**
  * Whether a sentence is prose a person reads, as opposed to a shell command or
  * a path handed to a program.
  * @param {string} text - the sentence.
@@ -156,6 +335,16 @@ function isProse(text) {
   // A command is recognisable by having no sentence punctuation and no capital
   // letter after the command name.
   if (/^[a-z-]+(?:\s+[a-z-]+)*$/u.test(trimmed)) return false;
+  // A shell programme run on another machine is not a sentence either: it is
+  // handed to `sh` and its output is read by this product, not by a person. The
+  // shapes it is written in are recognizable — an `export`, a `for … do`, a
+  // `then … fi`, or a bare pipeline — and each carries `$HOME` or `state.json`
+  // because those are the paths a shell needs, not words someone chose.
+  if (/^(?:export|for|if|while|then|case|unset)\s/u.test(trimmed)) return false;
+  if (/\b(?:fi|done)\b\s*$/u.test(trimmed) && /[;$]\s*$/u.test(trimmed)) return false;
+  if (/^(?:cat|ls|test|exec|command|cd|echo)\s/u.test(trimmed) && !/\b(?:cannot|could not|is not|are not)\b/u.test(trimmed)) {
+    return false;
+  }
   return true;
 }
 
@@ -175,6 +364,7 @@ for (const relativePath of SOURCES) {
   const source = readFileSync(path, 'utf8');
   for (const sentence of sentencesOf(source)) {
     if (!isProse(sentence.text)) continue;
+    if (isExempt(relativePath, sentence.text)) continue;
     sentences += 1;
     for (const word of FORBIDDEN) {
       // An environment variable is a name the person may have to type, and

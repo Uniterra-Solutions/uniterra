@@ -132,8 +132,9 @@ export async function ensure(home, options = {}) {
   }
   if (recorded.record !== undefined && matchesPins(recorded.record)) {
     assertConfigured(home, recorded.record);
+    const saved = recorded.record;
     onLine(
-      `uniterra-runtime: environment configured: node ${recorded.record.node.version} at ${recorded.record.node.root}, pnpm ${recorded.record.packageManager.version} at ${recorded.record.packageManager.command}`,
+      `uniterra-runtime: environment configured: node ${saved.node.version} at ${saved.node.root}, pnpm ${saved.packageManager.version} at ${saved.packageManager.command}`,
     );
     return { record: recorded.record, provisioned: false };
   }
@@ -156,6 +157,11 @@ export async function ensure(home, options = {}) {
 export async function provision(home, options = {}) {
   const fetcher = options.fetcher ?? globalThis.fetch;
   const onLine = options.onLine ?? (() => {});
+  // The paths a person reads in a refusal. Kept as locals so the sentence is the
+  // sentence: a reader of the message must not have to read a variable name.
+  const settingsPath = recordPath(home);
+  const nodeFolder = nodeRoot(home);
+  const packageManagerCommand = pnpmShim(home);
   if (NODE_PLATFORMS.includes(NODE_PLATFORM) === false) {
     throw refusal(
       'provision-failed',
@@ -182,9 +188,9 @@ export async function provision(home, options = {}) {
     } catch (error) {
       throw refusal(
         'provision-failed',
-        'delete the record',
-        `cannot delete ${recordPath(home)}: ${error.message}`,
-        'check that the product home is writable and start again',
+        'delete the old environment settings',
+        `cannot delete the old environment settings at ${settingsPath}: ${error.message}`,
+        'check that the folder uniterra keeps its data in is writable and start again',
       );
     }
     emptyTmp(home, onLine);
@@ -207,13 +213,14 @@ export async function provision(home, options = {}) {
       } catch (error) {
         throw refusal(
           'provision-failed',
-          'write the record',
-          `cannot write ${recordPath(home)}: ${error.message}`,
-          'check that the product home is writable and start again',
+          'save the environment settings',
+          `cannot save the environment settings to ${settingsPath}: ${error.message}`,
+          'check that the folder uniterra keeps its data in is writable and start again',
         );
       }
       onLine(
-        `uniterra-runtime: provisioned node ${NODE_VERSION} at ${nodeRoot(home)} and pnpm ${PNPM_VERSION} at ${pnpmShim(home)} in ${home}`,
+        `uniterra-runtime: provisioned node ${NODE_VERSION} at ${nodeFolder} and pnpm ${PNPM_VERSION} at ${packageManagerCommand}` +
+          ` in the folder uniterra keeps its data in`,
       );
       onLine(
         `uniterra-runtime: this start runs on node ${process.version}; every start after it runs on the provisioned node`,
@@ -245,9 +252,11 @@ export function assertConfigured(home, record) {
       'the environment has to be provisioned again; nothing was repaired',
     );
   if (record.node.root !== nodeRoot(home)) {
+    const savedFolder = record.node.root;
+    const whereSheKeeps = nodeRoot(home);
     throw broken(
       'node',
-      `the record names node root ${record.node.root}, but this home's environment keeps it at ${nodeRoot(home)}`,
+      `the saved environment settings name the node folder ${savedFolder}, but this product keeps it at ${whereSheKeeps}`,
     );
   }
   const missing = missingBinEntries(home);
@@ -301,9 +310,9 @@ function prepare(home) {
     } catch (error) {
       throw refusal(
         'provision-failed',
-        'prepare the home',
+        'prepare this installation’s data folder',
         `cannot create ${dir}: ${error.message}`,
-        'check that the product home is writable and start again',
+        'check that the folder uniterra keeps its data in is writable and start again',
       );
     }
   }
@@ -343,7 +352,7 @@ async function takeLock(home, onLine) {
         'provision-failed',
         'wait for the provisioning lock',
         `another start has held ${path} for fifteen minutes`,
-        'start again after that start ends; the record will then say whether the environment was configured',
+        'start again after that start ends; the saved settings will then say whether the environment was configured',
       );
     }
     if (waitingAnnounced === false) {
@@ -374,7 +383,7 @@ function claimLock(home) {
       'provision-failed',
       'take the lock',
       `cannot create ${path}: ${error.message}`,
-      'check that the product home is writable and start again',
+      'check that the folder uniterra keeps its data in is writable and start again',
     );
   }
   try {
@@ -389,7 +398,7 @@ function claimLock(home) {
       'provision-failed',
       'take the lock',
       `cannot write ${path}: ${error.message}`,
-      'check that the product home is writable and start again',
+      'check that the folder uniterra keeps its data in is writable and start again',
     );
   }
   return fd;
@@ -521,7 +530,7 @@ async function download(fetcher, url, destination, piece, direction, onLine) {
       'provision-failed',
       `download ${piece}`,
       `cannot write ${destination}: ${error.message}`,
-      'check that the product home has space and start again',
+      'check that the folder uniterra keeps its data in has free space and start again',
     );
   }
   onLine(`uniterra-runtime: fetched ${piece} (${megabytes(body.length)} MB)`);
@@ -705,7 +714,7 @@ function installNode(home, archivePath, onLine) {
       'provision-failed',
       'install node',
       `cannot move the unpacked node distribution into ${root}: ${error.message}`,
-      'check that the product home and its runtime directory are writable and start again',
+      'check that the folder uniterra keeps its data in, and the runtime folder inside it, are writable, then start again',
     );
   }
   onLine(`uniterra-runtime: unpacked node ${NODE_VERSION} to ${root}`);
@@ -722,6 +731,7 @@ function installNode(home, archivePath, onLine) {
  * @param onLine - receives the diagnostic.
  */
 function installPnpm(home, tarballPath, onLine) {
+  const packageManagerFolder = pnpmPackageDir(home);
   const unpacked = unpackTar(home, tarballPath, 'pnpm', 'the package manager tarball');
   const extracted = join(unpacked, 'package');
   if (existsSync(extracted) === false) {
@@ -741,14 +751,14 @@ function installPnpm(home, tarballPath, onLine) {
     throw refusal(
       'provision-failed',
       'install pnpm',
-      `cannot move the unpacked package manager into ${pnpmPackageDir(home)}: ${error.message}`,
-      'check that the product home and its runtime directory are writable and start again',
+      `cannot move the unpacked package manager into ${packageManagerFolder}: ${error.message}`,
+      'check that the folder uniterra keeps its data in, and the runtime folder inside it, are writable, then start again',
     );
   }
   const entry = pnpmEntry(home);
   writePnpmShim(home, entry);
   onLine(
-    `uniterra-runtime: unpacked pnpm ${PNPM_VERSION} to ${pnpmPackageDir(home)} (entry ${relative(pnpmPackageDir(home), entry)})`,
+    `uniterra-runtime: unpacked pnpm ${PNPM_VERSION} to ${packageManagerFolder} (entry ${relative(packageManagerFolder, entry)})`,
   );
 }
 
@@ -797,10 +807,11 @@ function pnpmEntry(home) {
  */
 function writePnpmShim(home, entry) {
   const shim = pnpmShim(home);
+  const nodeExecutable = nodeBinary(home);
   const text = [
     '#!/bin/sh',
     '# Generated by uniterra-runtime; recreated by every provisioning. Do not edit.',
-    `exec ${shellQuote(nodeBinary(home))} ${shellQuote(entry)} "$@"`,
+    `exec ${shellQuote(nodeExecutable)} ${shellQuote(entry)} "$@"`,
     '',
   ].join('\n');
   try {
@@ -812,7 +823,7 @@ function writePnpmShim(home, entry) {
       'provision-failed',
       'write the pnpm shim',
       `cannot write ${shim}: ${error.message}`,
-      'check that the product home is writable and start again',
+      'check that the folder uniterra keeps its data in is writable and start again',
     );
   }
 }
@@ -833,7 +844,7 @@ function linkBin(home) {
         'provision-failed',
         'write the path entry',
         `cannot link ${path}: ${error.message}`,
-        'check that the product home and its runtime directory are writable and start again',
+        'check that the folder uniterra keeps its data in, and the runtime folder inside it, are writable, then start again',
       );
     }
   }
@@ -940,7 +951,7 @@ function unpackTar(home, archivePath, piece, what) {
       'provision-failed',
       `unpack ${piece}`,
       `cannot create the scratch directory ${root}: ${error.message}`,
-      'check that the product home has space and start again',
+      'check that the folder uniterra keeps its data in has free space and start again',
     );
   }
   const result = spawnSync('tar', ['-xzf', archivePath, '-C', root], {

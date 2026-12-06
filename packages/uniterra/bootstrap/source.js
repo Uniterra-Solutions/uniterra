@@ -222,7 +222,7 @@ export function writeRecord(root, record) {
 export function reusable(root, version) {
   if (!existsSync(root)) return { reusable: false, reason: 'the source tree is absent' };
   if (readRecord(root) === undefined)
-    return { reusable: false, reason: 'the source tree has no completion record' };
+    return { reusable: false, reason: 'the source tree has no note saying its build finished' };
   const verified = verifies(root, version);
   if (!verified.ok) return { reusable: false, reason: verified.reason };
   if (!existsSync(join(root, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js'))) {

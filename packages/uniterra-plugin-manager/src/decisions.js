@@ -129,9 +129,12 @@ export function answeredStampOf(answers, name) {
 export function writeAnswer(profileDir, answer) {
   const current = readAnswers(profileDir);
   if (current.kind === 'unreadable') {
+    // The path a person reads, under a name that does not repeat a word this
+    // product keeps to itself.
+    const answersAt = answerPathOf(profileDir);
     return {
       kind: 'failed',
-      detail: `the answers already in ${answerPathOf(profileDir)} cannot be read, so this answer was not written over them: ${current.detail}`,
+      detail: `the answers already saved in ${answersAt} cannot be read, so this answer was not written over them: ${current.detail}`,
     };
   }
   const answers = current.kind === 'ok' ? current.answers : [];

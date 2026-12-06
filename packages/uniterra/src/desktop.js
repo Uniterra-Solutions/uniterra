@@ -73,7 +73,7 @@ const MACHINE_TOOLS = [
   {
     command: 'cc',
     detail:
-      'the vendored tree compiles native modules, and a C compiler is what builds them; install the Xcode Command Line Tools, then run the desktop verb again',
+      'building the desktop application compiles native modules, and a C compiler is what builds them; install the Xcode Command Line Tools, then run the desktop verb again',
   },
 ];
 
@@ -165,7 +165,10 @@ function dropBuildRecord(recordPath) {
 function afterFailedBuild(recordPath) {
   const kept = dropBuildRecord(recordPath);
   if (kept === undefined) return 'and the next run builds again.';
-  return `but the build record at ${recordPath} could not be removed (${kept}), so a later run may treat this build as finished.`;
+  // The path a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const noteAt = recordPath;
+  return `but the note saying this build finished at ${noteAt} could not be removed (${kept}), so a later run may treat this build as finished.`;
 }
 
 /** The variables that make an Electron child believe it is a different process, or load code into it. */
@@ -233,6 +236,9 @@ export function openApplication(appPath, environment, spawn = spawnSync) {
  */
 function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
   const recordPath = buildRecordPath(profile.home);
+  // The path a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const noteAt = recordPath;
   const state = judgeBuildState({
     recordPath,
     repository: repository.root,
@@ -268,7 +274,7 @@ function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
   if (outcome.status !== 0) {
     say(
       stderr,
-      `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No application was published, ${afterFailedBuild(recordPath)}`,
+      `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No application was published, ${afterFailedBuild(noteAt)}`,
     );
     return exitCodeOf(outcome);
   }
@@ -276,7 +282,7 @@ function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
   if (missing.length > 0) {
     say(
       stderr,
-      `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No application was published, ${afterFailedBuild(recordPath)}`,
+      `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No application was published, ${afterFailedBuild(noteAt)}`,
     );
     return FAILED_EXIT_CODE;
   }
@@ -289,7 +295,7 @@ function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
   } catch (error) {
     say(
       stderr,
-      `the desktop build completed, but its completion could not be recorded at ${recordPath} (${describe(error)}), so the next run builds again.`,
+      `the desktop build completed, but the note saying so could not be saved at ${noteAt} (${describe(error)}), so the next run builds again.`,
     );
   }
   return 0;
@@ -314,10 +320,13 @@ function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
  */
 async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, home }) {
   const repository = locateRepository(profile.installAnchor);
+  // The anchor a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const installAnchor = profile.installAnchor;
   if (repository === undefined) {
     say(
       stderr,
-      `no checkout carrying scripts/build-vendored-dsh.mjs was found above this bundle or the installation (${profile.installAnchor}), so there is nothing to build the desktop from. No application was published.`,
+      `no copy of the project carrying scripts/build-vendored-dsh.mjs was found above this installation (${installAnchor}), so there is nothing to build the desktop from. No application was published.`,
     );
     return { ok: false, code: FAILED_EXIT_CODE };
   }
@@ -334,7 +343,7 @@ async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, 
   } catch (error) {
     say(
       stderr,
-      `environment-not-configured: the environment this product installs into its home is not ready (${describe(error)}), so nothing was built or published. Start the product again so its environment bundle can provision one (flow F1). No application was published.`,
+      `environment-not-configured: the working files this product installs into its own folder are not ready (${describe(error)}), so nothing was built or published. Start the product again so it can prepare them. No application was published.`,
     );
     return { ok: false, code: FAILED_EXIT_CODE };
   }

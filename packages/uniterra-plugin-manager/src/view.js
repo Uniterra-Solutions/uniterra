@@ -133,14 +133,14 @@ export function viewOf({ profile, record, bundled, dependencies, answers, warnin
       return {
         status: 'unreadable',
         profile,
-        detail: `the startup check's record classes ${JSON.stringify(row.name)} as "${row.source}" while uniterra.bundled ${isOurs ? 'names' : 'does not name'} it; the two disagree, so the two classes cannot be presented`,
+        detail: `the last start classed the plugin ${JSON.stringify(row.name)} as "${row.source}", but the list of plugins this product brings ${isOurs ? 'names it' : 'does not name it'}; the two disagree, so the plugin list cannot be shown`,
       };
     }
     if (isOurs && (!row.enabled || disabledByName.has(row.name))) {
       return {
         status: 'unreadable',
         profile,
-        detail: `the record reports the bundled plugin ${JSON.stringify(row.name)} as switched off; a bundled plugin has no switch, so this state cannot be presented`,
+        detail: `the last start reports the plugin ${JSON.stringify(row.name)}, which this product brings, as switched off; a plugin that comes with the product has no switch, so this state cannot be shown`,
       };
     }
     rows.push(rowOf(row, isOurs, disabledByName.get(row.name)));
@@ -154,14 +154,14 @@ export function viewOf({ profile, record, bundled, dependencies, answers, warnin
       return {
         status: 'unreadable',
         profile,
-        detail: `the record disables the bundled plugin ${JSON.stringify(entry.name)}; a bundled plugin has no switch, so this state cannot be presented`,
+        detail: `the saved settings switch off ${JSON.stringify(entry.name)}, which this product brings; a plugin that comes with the product has no switch, so this state cannot be shown`,
       };
     }
     if (!Object.hasOwn(dependencies, entry.name)) {
       return {
         status: 'unreadable',
         profile,
-        detail: `the record disables ${JSON.stringify(entry.name)}, which the profile does not declare in "dependencies"; the disablement names no installed plugin`,
+        detail: `the saved settings switch off ${JSON.stringify(entry.name)}, which is not among the packages installed here ("dependencies"), so the switch refers to no installed plugin`,
       };
     }
     rows.push(

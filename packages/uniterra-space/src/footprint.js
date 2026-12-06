@@ -121,7 +121,7 @@ export function readFootprint(home) {
     if (error?.code === 'ENOENT') return { kind: 'absent' };
     return {
       kind: 'corrupt',
-      detail: `the footprint record at ${path} cannot be read: ${error?.message ?? String(error)}`,
+      detail: `the note of how much disk this folder uses (${path}) cannot be read: ${error?.message ?? String(error)}`,
     };
   }
   let parsed;
@@ -130,7 +130,7 @@ export function readFootprint(home) {
   } catch (error) {
     return {
       kind: 'corrupt',
-      detail: `the footprint record at ${path} is not readable JSON (${error?.message ?? String(error)})`,
+      detail: `the note of how much disk this folder uses (${path}) is not readable as saved data (${error?.message ?? String(error)})`,
     };
   }
   if (
@@ -144,13 +144,13 @@ export function readFootprint(home) {
     return {
       kind: 'unknown-version',
       version: parsed.schemaVersion,
-      detail: `the footprint record at ${path} is schema ${JSON.stringify(parsed.schemaVersion)}, and this version reads schema ${String(FOOTPRINT_SCHEMA_VERSION)}`,
+      detail: `the note of how much disk this folder uses (${path}) was saved by a different version (format ${JSON.stringify(parsed.schemaVersion)}; this version reads format ${String(FOOTPRINT_SCHEMA_VERSION)})`,
     };
   }
   if (!isFootprint(parsed)) {
     return {
       kind: 'corrupt',
-      detail: `the footprint record at ${path} is not a schema-${String(FOOTPRINT_SCHEMA_VERSION)} footprint`,
+      detail: `the note of how much disk this folder uses (${path}) is not in the format this version reads (format ${String(FOOTPRINT_SCHEMA_VERSION)})`,
     };
   }
   return { kind: 'ok', record: parsed };
@@ -236,7 +236,7 @@ export function acquireFootprintLock(home) {
       }
       if (Number.isSafeInteger(holder) && isAlive(holder)) {
         const busy = new Error(
-          `process ${String(holder)} is already changing the footprint record`,
+          `another uniterra program (${String(holder)}) is already updating how much disk this folder uses`,
         );
         busy.code = 'busy';
         busy.holder = holder;
@@ -245,7 +245,7 @@ export function acquireFootprintLock(home) {
       rmSync(path, { force: true });
     }
   }
-  const busy = new Error('another process is already changing the footprint record');
+  const busy = new Error('another uniterra program is already updating how much disk this folder uses');
   busy.code = 'busy';
   throw busy;
 }

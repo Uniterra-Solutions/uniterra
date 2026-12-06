@@ -118,7 +118,7 @@ describe('what the product can see', () => {
     const services = servicesOf({ home: h, recorded: { pid: 4242 } });
     assert.equal(services.count, 0);
     assert.equal(services.unseen.length, 1);
-    assert.match(services.unseen[0].reason, /left no start record/u);
+    assert.match(services.unseen[0].reason, /left no note of when it started/u);
   });
 
   it('does not report a recorded service a second time when it also left a trace', () => {

@@ -88,7 +88,7 @@ export function readBundledManifest(path) {
       );
     }
     if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
-      throw new Error('"profiles" must be a non-empty list of profile names');
+      throw new Error('"profiles" must list at least one name of a part of this product');
     }
     const profiles = parsed.profiles.map((name, index) =>
       requireString(name, `profiles[${String(index)}]`),
@@ -118,12 +118,12 @@ export function readBundledManifest(path) {
       if (!Number.isInteger(entry.order))
         throw new Error(`${at}.order must be an integer, got ${JSON.stringify(entry.order)}`);
       if (!Array.isArray(entry.profiles) || entry.profiles.length === 0) {
-        throw new Error(`${at}.profiles must be a non-empty list of profile names`);
+        throw new Error(`${at}.profiles must list at least one name of a part of this product`);
       }
       const memberProfiles = entry.profiles.map((name, position) => {
         if (!profiles.includes(name)) {
           throw new Error(
-            `${at}.profiles[${String(position)}] ${JSON.stringify(name)} is not declared in "profiles"`,
+            `${at}.profiles[${String(position)}] ${JSON.stringify(name)} is not one of the names listed under "profiles"`,
           );
         }
         return name;

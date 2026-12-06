@@ -168,7 +168,7 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, e
         path: tree.path,
         version: tree.version,
         reason:
-          'its own record does not agree with its manifest, so it cannot be proven safe to remove',
+          'what this version says about itself does not match its package description, so it cannot be proven safe to remove',
       });
       continue;
     }
@@ -281,7 +281,7 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
       const reason =
         reading.kind === 'absent'
           ? 'nothing has been measured on this machine yet, so no version tree could be proven safe to remove'
-          : `the footprint record cannot be used (${reading.detail}), so no version tree could be proven safe to remove`;
+          : `the note of how much disk this folder uses cannot be read (${reading.detail}), so no version tree could be proven safe to remove`;
       return {
         busy: false,
         refused: true,

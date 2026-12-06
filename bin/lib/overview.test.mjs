@@ -493,7 +493,7 @@ describe('a record from another release', () => {
       stderr: () => {},
     });
     assert.equal(outcome.status, 1);
-    assert.match(lines.join(''), /cannot read its own disk-use record/u);
+    assert.match(lines.join(''), /cannot read the note it saved about how much disk it uses/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
     const measured = measureFootprint({
       home: m.home,
@@ -501,7 +501,7 @@ describe('a record from another release', () => {
       applicationPath: m.applicationPath,
     });
     assert.equal(measured.written, false);
-    assert.match(measured.reason, /schema 42/u);
+    assert.match(measured.reason, /format 42/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
   });
 });

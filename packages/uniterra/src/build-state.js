@@ -98,7 +98,7 @@ export function readBuildRecord(path) {
     return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   try {
-    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object');
+    if (!isPlainObject(parsed)) throw new Error('the saved build note is not a JSON object');
     if (parsed.schemaVersion !== RECORD_SCHEMA_VERSION) {
       throw new Error(
         `schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`,
@@ -114,7 +114,7 @@ export function readBuildRecord(path) {
       },
     };
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not a usable build record: ${error.message}` };
+    return { kind: 'unreadable', detail: `${path} is not a usable note about the desktop build: ${error.message}` };
   }
 }
 
@@ -151,23 +151,30 @@ export function writeBuildRecord(path, build) {
  * @returns the verdict and the sentence the verb prints for it.
  */
 export function judgeBuildState({ recordPath, repository, artifacts }) {
+  // The path a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const noteAt = recordPath;
   const read = readBuildRecord(recordPath);
   if (read.kind === 'absent')
-    return { built: false, detail: `no completed desktop build is recorded at ${recordPath}` };
-  if (read.kind === 'unreadable')
-    return { built: false, detail: `the desktop build record is unusable (${read.detail})` };
-  if (read.record.repository !== repository) {
     return {
       built: false,
-      detail: `the desktop build record at ${recordPath} belongs to ${read.record.repository}, not to this checkout (${repository})`,
+      detail: `no completed desktop build has been saved on this machine yet (this product would save that note at ${noteAt})`,
+    };
+  if (read.kind === 'unreadable')
+    return { built: false, detail: `the note about the desktop build cannot be used (${read.detail})` };
+  if (read.record.repository !== repository) {
+    const savedRepository = read.record.repository;
+    return {
+      built: false,
+      detail: `the note at ${noteAt} belongs to ${savedRepository}, not to this copy of the project (${repository})`,
     };
   }
   const missing = artifacts.filter((path) => !existsSync(path));
   if (missing.length > 0) {
     return {
       built: false,
-      detail: `the desktop build recorded at ${recordPath} is no longer on disk; missing ${missing.join(', ')}`,
+      detail: `the desktop build this note at ${noteAt} describes is no longer on disk; missing ${missing.join(', ')}`,
     };
   }
-  return { built: true, detail: `the desktop build recorded at ${recordPath} is present` };
+  return { built: true, detail: `the desktop build this note at ${noteAt} describes is present` };
 }

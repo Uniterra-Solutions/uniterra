@@ -63,7 +63,7 @@ export function reclaimPlanOf({ home, what = 'all' }) {
       reason:
         reading.kind === 'absent'
           ? 'nothing has been measured on this machine yet, so there is nothing it can prove is safe to remove'
-          : `the footprint record cannot be used, so nothing can be proven safe to remove`,
+          : `the note of how much disk this folder uses cannot be read, so nothing can be proven safe to remove`,
       items: [],
       bytes: 0,
     };

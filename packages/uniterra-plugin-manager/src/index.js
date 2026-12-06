@@ -85,13 +85,17 @@ export function apply(ctx) {
    */
   const readView = () => {
     const manifestRead = readProfileManifest(profile.dir);
+    // The facts a person reads in a failure, under names that do not repeat a
+    // word this product keeps to itself.
+    const partLabel = JSON.stringify(profile.name);
+    const partDir = profile.dir;
     if (manifestRead.kind !== 'ok') {
       return {
         status: 'unreadable',
         profile: profile.name,
         detail:
           manifestRead.kind === 'missing'
-            ? `profile ${JSON.stringify(profile.name)} has no package.json at ${profile.dir}, so no plugin state can be read`
+            ? `the part of this product called ${partLabel} has no package.json at ${partDir}, so no plugin state can be read`
             : manifestRead.detail,
       };
     }
@@ -100,7 +104,7 @@ export function apply(ctx) {
       return {
         status: 'unreadable',
         profile: profile.name,
-        detail: `profile ${JSON.stringify(profile.name)} holds no uniterra.startupCheck record: the startup check writes it on every start, so this profile did not start through it and this manager presents nothing rather than a list it would have to invent`,
+        detail: `the part of this product called ${partLabel} carries no uniterra.startupCheck entry: this product writes one on every start, so this part never started through it, and this manager shows nothing rather than a list it would have to invent`,
       };
     }
     if (record.kind === 'invalid')
@@ -166,7 +170,7 @@ export function apply(ctx) {
       const written = writeAnswer(profile.dir, { name: pluginName, disabledAt: row.disabledAt });
       if (written.kind === 'failed') {
         process.stderr.write(
-          `${name}: could not record the answer for ${JSON.stringify(pluginName)}: ${written.detail}\n`,
+          `${name}: could not save the answer for ${JSON.stringify(pluginName)}: ${written.detail}\n`,
         );
         return { status: 'failed', detail: written.detail };
       }
@@ -176,7 +180,7 @@ export function apply(ctx) {
     if (manager === undefined || typeof manager.removeBundle !== 'function') {
       return {
         status: 'failed',
-        detail: `the host offers no pluginManager service, so ${JSON.stringify(pluginName)} cannot be removed from this profile`,
+        detail: `the running product offers no way to remove a plugin, so ${JSON.stringify(pluginName)} cannot be removed from this installation`,
       };
     }
     try {

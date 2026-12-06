@@ -104,7 +104,7 @@ export async function main(argv) {
 async function install(options, { announce = true } = {}) {
   if (!supports(process.versions.node, MINIMUM_NODE)) {
     process.stderr.write(
-      `${LABEL}this product builds on Node >= ${MINIMUM_NODE}, but this process runs ${process.versions.node}.\n` +
+      `${LABEL}this product builds on Node >= ${MINIMUM_NODE}, but this program runs ${process.versions.node}.\n` +
         `${LABEL}switch Node (see .nvmrc) and run the same command again.\n`,
     );
     return { code: 1 };
@@ -204,7 +204,7 @@ async function install(options, { announce = true } = {}) {
     }
     if (!options.register) {
       process.stdout.write(
-        `${LABEL}source ready at ${source} (no home was prepared and no command was registered)\n`,
+        `${LABEL}source ready at ${source} (no data folder was prepared and no command was registered)\n`,
       );
       return { code: 0, source, home };
     }
@@ -219,7 +219,7 @@ async function install(options, { announce = true } = {}) {
       });
     } catch (error) {
       process.stderr.write(
-        `${LABEL}installed, but the delivery could not be recorded in ${home} (${describe(error)}); ` +
+        `${LABEL}installed, but where it came from could not be noted in ${home} (${describe(error)}); ` +
           '`uninstall --purge` will not know where the source tree is.\n',
       );
     }

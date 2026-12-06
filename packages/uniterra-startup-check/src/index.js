@@ -73,7 +73,7 @@ export function apply(ctx, config) {
   } catch (error) {
     refuseStart(
       ctx,
-      `${name}: startup check failed: the check threw before it could judge profile ${JSON.stringify(profile.name)}: ${describe(error)}`,
+      `${name}: startup check failed: the check threw before it could judge the part of this product called ${JSON.stringify(profile.name)}: ${describe(error)}`,
     );
     return;
   }
@@ -81,13 +81,13 @@ export function apply(ctx, config) {
     const failures = result.failures.map((failure) => failure.detail).join('; ');
     refuseStart(
       ctx,
-      `${name}: startup check failed: profile ${JSON.stringify(result.profile)} is not startable (bundled manifest ${result.manifestPath ?? 'not found'}): ${failures}. Nothing was repaired; rebuild the application to restore its bundled members.`,
+      `${name}: startup check failed: this product cannot start, because the part called ${JSON.stringify(result.profile)} is incomplete (list of parts: ${result.manifestPath ?? 'not found'}): ${failures}. Nothing was repaired; rebuild the application to restore the parts of the product it brings.`,
     );
     return;
   }
   if (result.skipped !== undefined) {
     process.stderr.write(
-      `${name}: profile ${JSON.stringify(result.profile)} is not one of the bundled manifest's profiles (${result.skipped}); nothing to judge\n`,
+      `${name}: the part called ${JSON.stringify(result.profile)} is not described in the list of parts this product brings (${result.skipped}); nothing to check\n`,
     );
     return;
   }

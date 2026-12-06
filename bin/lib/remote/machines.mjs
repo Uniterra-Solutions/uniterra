@@ -98,6 +98,7 @@ async function credentialAccess() {
 export function subtaskList(home, args) {
   const record = readOrReport(home, args);
   if (record === undefined) return FAILED;
+  const current = record.current;
   printResult(
     args,
     {
@@ -120,7 +121,7 @@ export function subtaskList(home, args) {
         ]
       : record.connections.map(
           (entry) =>
-            `${entry.name === record.current ? '*' : ' '} ${entry.name}  ${entry.user}@${entry.host}:${entry.port}  (${entry.auth.kind})`,
+            `${entry.name === current ? '*' : ' '} ${entry.name}  ${entry.user}@${entry.host}:${entry.port}  (${entry.auth.kind})`,
         ),
   );
   return 0;

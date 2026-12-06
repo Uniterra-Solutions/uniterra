@@ -600,8 +600,8 @@ async function commandDoctor(args) {
     false,
   );
   check('runtime', runtimeNodeOf(home) !== undefined, runtimeNodeOf(home) ?? 'not provisioned yet (first start provisions it)', false);
-  for (const profile of ['uniterra', 'desktop', 'gateway']) {
-    check('a profile of this product', existsSync(join(home, 'profiles', profile, 'package.json')), join(home, 'profiles', profile), false);
+  for (const partName of ['uniterra', 'desktop', 'gateway']) {
+    check(`an installed part of this product (${partName})`, existsSync(join(home, 'profiles', partName, 'package.json')), join(home, 'profiles', partName), false);
   }
   const registration = registrationOf(root, { binDir: optionValue(args, 'bin-dir'), dataDir: optionValue(args, 'data-dir') });
   check('command', registration.launcher, registration.command);
@@ -620,9 +620,9 @@ async function commandDoctor(args) {
       ? `${appDestination} (uniterra ${version}, application bundle ${appRecord.record.version})`
       : appState.detail,
     false);
-  check('desktop record', appRecord.kind === 'ok',
+  check('desktop note', appRecord.kind === 'ok',
     appRecord.kind === 'ok' ? appRecord.record.appPath
-      : appRecord.kind === 'absent' ? 'no published application recorded' : appRecord.detail,
+      : appRecord.kind === 'absent' ? 'no published application has been saved yet' : appRecord.detail,
     false);
   const status = await gatewayStatus(home);
   check('gateway', status.state !== 'unreadable', status.state === 'running' ? `running at ${status.origin}` : status.state, false);

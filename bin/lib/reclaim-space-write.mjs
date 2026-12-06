@@ -43,7 +43,7 @@ export function reclaimItems({ home, items, now = new Date() }) {
         kept: items,
         bytes: 0,
         refused: true,
-        reason: 'the record stopped being usable before anything was removed',
+        reason: 'the note of how much disk this folder uses stopped being readable before anything was removed',
       };
     }
     const removed = [];
@@ -58,7 +58,7 @@ export function reclaimItems({ home, items, now = new Date() }) {
           known.kind !== 'download-cache' &&
           known.kind !== 'archive')
       ) {
-        kept.push({ ...item, reason: 'the record no longer lists this as removable' });
+        kept.push({ ...item, reason: 'the note of how much disk this folder uses no longer lists this as removable' });
         continue;
       }
       try {

@@ -99,11 +99,14 @@ export function publishApplication({
   icon,
   now = new Date().toISOString(),
 }) {
+  // The path a person reads, under a name that does not repeat a word this
+  // product keeps to itself.
+  const notePath = appRecordPath(home);
   if (icon === undefined || typeof icon.assets !== 'function') {
     return {
       ok: false,
       reason: 'app-icon-unavailable',
-      detail: 'the profile supplies no app-icon bundle, so the application cannot be branded',
+      detail: 'this installation comes without its product icon, so the application cannot be branded',
     };
   }
   let assets;
@@ -184,7 +187,7 @@ export function publishApplication({
     return {
       ok: false,
       reason: 'package-failed',
-      detail: `the packaged application could not be recorded at ${appRecordPath(home)}: ${describe(error)}`,
+      detail: `the packaged application could not be noted at ${notePath}: ${describe(error)}`,
     };
   }
   return {

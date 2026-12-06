@@ -13,13 +13,60 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { SCANNED_SOURCES, scannableFiles } from './check-user-messages.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const gatePath = join(repoRoot, 'scripts', 'check-user-messages.mjs');
+
+/**
+ * The modules the scan can read that carry no sentence a person prints.
+ *
+ * A module is here when everything it returns is a value a program branches on
+ * (a path, a pid, a verdict, a fingerprint), or when its `detail` is built from
+ * another module's and never printed as a sentence of its own.
+ */
+const SILENT_MODULES = [
+  {
+    path: 'bin/lib/errors.mjs',
+    reason: 'the refusal shape only: it holds the words another module passes in',
+  },
+  {
+    path: 'bin/lib/paths.mjs',
+    reason: 'resolves paths and versions; the one fallback is a version string',
+  },
+  {
+    path: 'bin/lib/process.mjs',
+    reason: 'reports what the operating system says; the command names the refusal',
+  },
+  {
+    path: 'bin/lib/walk.mjs',
+    reason: 'adds up sizes and returns numbers',
+  },
+  {
+    path: 'bin/lib/install/prepare.mjs',
+    reason: 'creates directories and reports how far it got',
+  },
+  {
+    path: 'packages/uniterra-app-icon/src/assets.js',
+    reason: 'returns the artwork paths the packaging run reads',
+  },
+  {
+    path: 'packages/uniterra-startup-check/src/semver.js',
+    reason: 'parses and compares versions',
+  },
+  {
+    path: 'packages/uniterra/src/process.js',
+    reason: "runs one child on the terminal and returns how it ended",
+  },
+  {
+    path: 'packages/uniterra/src/remote-fingerprint.js',
+    reason: 'builds the one fingerprint string, in the form ssh-keygen prints',
+  },
+];
 
 /** The source of the gate, read the way the gate reads the tree. */
 function gateSource() {
@@ -117,5 +164,35 @@ describe('what the gate does not scan', () => {
     // verbatim by an existing flow model.
     const words = scannedWords();
     assert.equal(words.includes('foreign-application'), false);
+  });
+});
+
+describe('the gate reads the files that print', () => {
+  it('scans every module in the tree that can print a sentence', () => {
+    // The list was hand-kept and fell sixty-four files behind the tree, so the
+    // words of a module nobody had added were never read (the space feature's
+    // seven violations were the first of them seen). A file the scan can read
+    // is either scanned or listed here as one that carries no sentence, and
+    // each silence carries its reason.
+    const scannable = scannableFiles(repoRoot);
+    const scanned = new Set(SCANNED_SOURCES);
+    const unlisted = scannable.filter((path) => !scanned.has(path));
+    assert.deepEqual(
+      unlisted.sort(),
+      SILENT_MODULES.map((entry) => entry.path).sort(),
+      'a module that prints a sentence was added without being scanned, or one moved between the two lists',
+    );
+  });
+
+  it('says why each module it does not scan is silent', () => {
+    for (const entry of SILENT_MODULES) {
+      assert.ok(entry.reason.length > 20, `${entry.path} carries no reason`);
+    }
+  });
+
+  it('names no file that does not exist', () => {
+    for (const path of SCANNED_SOURCES) {
+      assert.equal(existsSync(join(repoRoot, path)), true, `${path} is scanned but absent`);
+    }
   });
 });
