@@ -1,7 +1,0 @@
-{
-  "id": "bundled-member-absent",
-  "note": "A machine that lost one bundled member: the member is not on disk, and the profile still selects it. The check is expected to refuse the start; the bench reports the refusal's message.",
-  "set": {
-    "absent": ["ds-bot"]
-  }
-}

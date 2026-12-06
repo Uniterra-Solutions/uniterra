@@ -27,8 +27,8 @@
 
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { removeStateOf, statePathOf, writeState } from './state.js';
 import { recordSession } from '../../../bin/lib/sessions.mjs';
+import { removeStateOf, statePathOf, writeState } from './state.js';
 
 /** The plugin's name, used by the loader in diagnostics. */
 export const name = 'uniterra-gateway';
@@ -50,7 +50,7 @@ async function eventually(read) {
     try {
       return read();
     } catch {
-      await new Promise(resolve => setTimeout(resolve, ORIGIN_RETRY_MS));
+      await new Promise((resolve) => setTimeout(resolve, ORIGIN_RETRY_MS));
     }
   }
   return undefined;
@@ -76,7 +76,8 @@ export function apply(ctx) {
     if (typeof launch.version === 'string') version = launch.version;
     // What asked for this start travels with the launch file, so `status` can
     // say who opened this one instead of guessing (D11, REQ-F-F9-1).
-    if (typeof launch.startedBy === 'string' && launch.startedBy !== '') startedBy = launch.startedBy;
+    if (typeof launch.startedBy === 'string' && launch.startedBy !== '')
+      startedBy = launch.startedBy;
   } catch {
     // A hand boot carries no launch file; the record still names the address.
   }
@@ -84,33 +85,50 @@ export function apply(ctx) {
   let written;
 
   ctx.inject(['webServer'], (webCtx) => {
-    webCtx.effect(() => webCtx.webServer.register({
-      kind: 'exact',
-      path: '/uniterra/gateway/health',
-      resource: async () => {
-        const body = written === undefined
-          ? { status: 'starting' }
-          : { status: 'ok', pid: written.pid, startedAt: written.startedAt, version: written.version };
-        return new Response(JSON.stringify(body), {
-          status: written === undefined ? 503 : 200,
-          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-        });
-      },
-    }), `${name}: health route`);
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: '/uniterra/gateway/health',
+          resource: async () => {
+            const body =
+              written === undefined
+                ? { status: 'starting' }
+                : {
+                    status: 'ok',
+                    pid: written.pid,
+                    startedAt: written.startedAt,
+                    version: written.version,
+                  };
+            return new Response(JSON.stringify(body), {
+              status: written === undefined ? 503 : 200,
+              headers: {
+                'content-type': 'application/json; charset=utf-8',
+                'cache-control': 'no-store',
+              },
+            });
+          },
+        }),
+      `${name}: health route`,
+    );
   });
 
   const settle = async () => {
     if (ctx.get('webServer') === undefined || ctx.get('connection') === undefined) return;
     const origin = await eventually(() => ctx.webServer.getOrigin());
     if (origin === undefined) {
-      process.stderr.write(`${name}: the Web listener did not bind a port, so no state was written\n`);
+      process.stderr.write(
+        `${name}: the Web listener did not bind a port, so no state was written\n`,
+      );
       return;
     }
     let injections;
     try {
       injections = ctx.webServer.collectIndexInjections(ctx.connection.browserPeer);
     } catch (error) {
-      process.stderr.write(`${name}: could not collect boot injections: ${error?.stack ?? String(error)}\n`);
+      process.stderr.write(
+        `${name}: could not collect boot injections: ${error?.stack ?? String(error)}\n`,
+      );
       return;
     }
     const state = {
@@ -132,10 +150,14 @@ export function apply(ctx) {
       try {
         recordSession(home, { pid: process.pid, startedBy, origin, version });
       } catch (error) {
-        process.stderr.write(`${name}: could not record this start (${error?.message ?? String(error)}); \`status\` will report one fewer service than is running\n`);
+        process.stderr.write(
+          `${name}: could not record this start (${error?.message ?? String(error)}); \`status\` will report one fewer service than is running\n`,
+        );
       }
     } catch (error) {
-      process.stderr.write(`${name}: could not publish ${target}: ${error?.message ?? String(error)}\n`);
+      process.stderr.write(
+        `${name}: could not publish ${target}: ${error?.message ?? String(error)}\n`,
+      );
     }
   };
 
@@ -143,7 +165,9 @@ export function apply(ctx) {
   if (loader === undefined) void settle();
   else {
     void loader.await().then(settle, (error) => {
-      process.stderr.write(`${name}: the profile did not settle, so no state was written: ${error?.message ?? String(error)}\n`);
+      process.stderr.write(
+        `${name}: the profile did not settle, so no state was written: ${error?.message ?? String(error)}\n`,
+      );
     });
   }
 

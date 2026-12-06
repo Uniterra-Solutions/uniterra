@@ -21,12 +21,18 @@
  * and the patch files a bundle declares are checked for existence on disk.
  */
 
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { judgePlugin } from './compatibility.js'
-import { locateBundledManifest, readBundledManifest } from './manifest.js'
-import { bundlePatchFilesOf, bundlePatchOf, readPackageManifest, resolvePackageDir, versionOf } from './packages.js'
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { judgePlugin } from './compatibility.js';
+import { locateBundledManifest, readBundledManifest } from './manifest.js';
+import {
+  bundlePatchFilesOf,
+  bundlePatchOf,
+  readPackageManifest,
+  resolvePackageDir,
+  versionOf,
+} from './packages.js';
 import {
   ownVersionsOf,
   readProfileManifest,
@@ -35,13 +41,13 @@ import {
   withRecord,
   withSelection,
   writeProfileManifest,
-} from './profile-manifest.js'
+} from './profile-manifest.js';
 
 /** The named reason for the one judgement the PRD leaves open. */
-const CONTENTS_NOT_CHECKED = 'bundled-file-contents-not-checked'
+const CONTENTS_NOT_CHECKED = 'bundled-file-contents-not-checked';
 
 /** This module's directory, the first place the bundled manifest is searched from. */
-const HERE = dirname(fileURLToPath(import.meta.url))
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
  * One refusal of the start. `reason` is the stable code; `detail` names the
@@ -91,7 +97,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
  * @returns whether they are equal.
  */
 function sameList(left, right) {
-  return left.length === right.length && left.every((value, index) => value === right[index])
+  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 /**
@@ -103,7 +109,9 @@ function sameList(left, right) {
  * @returns the sorted copy.
  */
 function sortedBy(values, field) {
-  return [...values].sort((left, right) => (left[field] < right[field] ? -1 : left[field] > right[field] ? 1 : 0))
+  return [...values].sort((left, right) =>
+    left[field] < right[field] ? -1 : left[field] > right[field] ? 1 : 0,
+  );
 }
 
 /**
@@ -115,31 +123,39 @@ function sortedBy(values, field) {
  * @param options.persist - whether to write the profile manifest; false is a dry run that returns the same outcome.
  * @returns the check's outcome.
  */
-export function runStartupCheck({ profile, manifestPath, now = new Date().toISOString(), persist = true }) {
+export function runStartupCheck({
+  profile,
+  manifestPath,
+  now = new Date().toISOString(),
+  persist = true,
+}) {
   /** @type {StartupFailure[]} */
-  const failures = []
-  const manifestPathResolved = manifestPath ?? locateBundledManifest([HERE, dirname(profile.installAnchor)])
+  const failures = [];
+  const manifestPathResolved =
+    manifestPath ?? locateBundledManifest([HERE, dirname(profile.installAnchor)]);
   if (manifestPathResolved === undefined) {
     return {
       ok: false,
       profile: profile.name,
       manifestPath: undefined,
-      failures: [{
-        reason: 'manifest-unavailable',
-        detail: `the bundled manifest manifests/bundled.json was not found above this check (${HERE}) or the installation anchor (${profile.installAnchor}); without it no bundled member can be judged`,
-      }],
-    }
+      failures: [
+        {
+          reason: 'manifest-unavailable',
+          detail: `the bundled manifest manifests/bundled.json was not found above this check (${HERE}) or the installation anchor (${profile.installAnchor}); without it no bundled member can be judged`,
+        },
+      ],
+    };
   }
-  const manifestRead = readBundledManifest(manifestPathResolved)
+  const manifestRead = readBundledManifest(manifestPathResolved);
   if (manifestRead.kind === 'unavailable') {
     return {
       ok: false,
       profile: profile.name,
       manifestPath: manifestPathResolved,
       failures: [{ reason: 'manifest-unavailable', detail: manifestRead.detail }],
-    }
+    };
   }
-  const bundled = manifestRead.manifest
+  const bundled = manifestRead.manifest;
   if (!bundled.profiles.includes(profile.name)) {
     return {
       ok: true,
@@ -153,34 +169,40 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
       recovered: [],
       unsupported: [],
       changed: false,
-    }
+    };
   }
 
-  const profileRead = readProfileManifest(profile.dir)
+  const profileRead = readProfileManifest(profile.dir);
   if (profileRead.kind !== 'ok') {
     return {
       ok: false,
       profile: profile.name,
       manifestPath: manifestPathResolved,
-      failures: [{
-        reason: 'profile-manifest-unavailable',
-        detail: `profile ${JSON.stringify(profile.name)} has no usable package.json at ${profile.dir}: ${profileRead.kind === 'missing' ? 'the file is absent' : profileRead.detail}`,
-      }],
-    }
+      failures: [
+        {
+          reason: 'profile-manifest-unavailable',
+          detail: `profile ${JSON.stringify(profile.name)} has no usable package.json at ${profile.dir}: ${profileRead.kind === 'missing' ? 'the file is absent' : profileRead.detail}`,
+        },
+      ],
+    };
   }
-  const profileManifest = profileRead.manifest
-  const selection = selectionOf(profileManifest)
-  const dependencies = Object.hasOwn(profileManifest, 'dependencies') ? profileManifest.dependencies : {}
+  const profileManifest = profileRead.manifest;
+  const selection = selectionOf(profileManifest);
+  const dependencies = Object.hasOwn(profileManifest, 'dependencies')
+    ? profileManifest.dependencies
+    : {};
   if (dependencies === null || typeof dependencies !== 'object' || Array.isArray(dependencies)) {
     return {
       ok: false,
       profile: profile.name,
       manifestPath: manifestPathResolved,
-      failures: [{
-        reason: 'profile-dependencies-unreadable',
-        detail: `profile ${JSON.stringify(profile.name)} declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object`,
-      }],
-    }
+      failures: [
+        {
+          reason: 'profile-dependencies-unreadable',
+          detail: `profile ${JSON.stringify(profile.name)} declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object`,
+        },
+      ],
+    };
   }
 
   /**
@@ -190,95 +212,110 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
    * presence check refuses: a name the record does not carry is the not-built
    * state, never a version mismatch.
    */
-  const ownVersionsRead = ownVersionsOf(profileManifest)
-  const ownVersions = ownVersionsRead.kind === 'ok' ? ownVersionsRead.versions : {}
+  const ownVersionsRead = ownVersionsOf(profileManifest);
+  const ownVersions = ownVersionsRead.kind === 'ok' ? ownVersionsRead.versions : {};
 
   /** The two anchors the host itself resolves a selected bundle through: installation first, then the profile. */
-  const anchors = [profile.installAnchor, join(profile.dir, 'package.json')]
+  const anchors = [profile.installAnchor, join(profile.dir, 'package.json')];
   const expected = bundled.members
-    .filter(member => member.profiles.includes(profile.name))
-    .sort((left, right) => left.order - right.order)
+    .filter((member) => member.profiles.includes(profile.name))
+    .sort((left, right) => left.order - right.order);
   /** @type {FoundMember[]} */
-  const members = []
+  const members = [];
   for (const member of expected) {
-    const dir = resolvePackageDir(member.bundle, anchors)
+    const dir = resolvePackageDir(member.bundle, anchors);
     if (dir === undefined) {
       failures.push({
         reason: 'member-missing',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is missing: it resolves from neither the installation (${profile.installAnchor}) nor the profile (${profile.dir})`,
-      })
-      continue
+      });
+      continue;
     }
-    const read = readPackageManifest(dir)
+    const read = readPackageManifest(dir);
     if (read.kind !== 'ok') {
       failures.push({
         reason: 'member-unreadable',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir}: ${read.kind === 'missing' ? 'its package.json is absent' : read.detail}`,
-      })
-      continue
+      });
+      continue;
     }
     if (bundlePatchOf(read.manifest) === undefined) {
       failures.push({
         reason: 'member-not-a-bundle',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares no dsh.bundle.patch, so it contributes no plugin rows`,
-      })
-      continue
+      });
+      continue;
     }
-    const missingPatchFiles = bundlePatchFilesOf(read.manifest).filter(file => !existsSync(join(dir, file)))
+    const missingPatchFiles = bundlePatchFilesOf(read.manifest).filter(
+      (file) => !existsSync(join(dir, file)),
+    );
     if (missingPatchFiles.length > 0) {
       failures.push({
         reason: 'member-patch-missing',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares dsh.bundle.patch ${missingPatchFiles.join(', ')}, but ${missingPatchFiles.length === 1 ? 'that file is' : 'those files are'} missing: the bundle cannot be composed without ${missingPatchFiles.length === 1 ? 'it' : 'them'}`,
-      })
-      continue
+      });
+      continue;
     }
-    const installedVersion = versionOf(read.manifest)
+    const installedVersion = versionOf(read.manifest);
     if (installedVersion === undefined) {
       failures.push({
         reason: 'member-unversioned',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) at ${dir} declares no version`,
-      })
-      continue
+      });
+      continue;
     }
-    const pinnedVersion = member.origin === 'own'
-      ? (Object.hasOwn(ownVersions, member.bundle) ? ownVersions[member.bundle] : undefined)
-      : member.version
+    const pinnedVersion =
+      member.origin === 'own'
+        ? Object.hasOwn(ownVersions, member.bundle)
+          ? ownVersions[member.bundle]
+          : undefined
+        : member.version;
     if (pinnedVersion !== undefined && installedVersion !== pinnedVersion) {
       failures.push({
         reason: 'member-version-mismatch',
-        detail: member.origin === 'own'
-          ? `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the generated profile records ${pinnedVersion} for it in uniterra.ownVersions`
-          : `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the bundled manifest pins ${member.version}`,
-      })
-      continue
+        detail:
+          member.origin === 'own'
+            ? `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the generated profile records ${pinnedVersion} for it in uniterra.ownVersions`
+            : `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is at ${installedVersion} but the bundled manifest pins ${member.version}`,
+      });
+      continue;
     }
     if (!selection.includes(member.bundle)) {
       failures.push({
         reason: 'member-not-composed',
         detail: `bundled member ${JSON.stringify(member.id)} (${member.bundle}) is installed at ${installedVersion} but profile ${JSON.stringify(profile.name)} does not select it in dsh.profile.bundles`,
-      })
-      continue
+      });
+      continue;
     }
-    members.push({ id: member.id, bundle: member.bundle, origin: member.origin, version: installedVersion, dir })
+    members.push({
+      id: member.id,
+      bundle: member.bundle,
+      origin: member.origin,
+      version: installedVersion,
+      dir,
+    });
   }
   if (failures.length > 0) {
-    return { ok: false, profile: profile.name, manifestPath: manifestPathResolved, failures }
+    return { ok: false, profile: profile.name, manifestPath: manifestPathResolved, failures };
   }
 
-  const installationMember = members.find(member => member.origin === 'installation')
+  const installationMember = members.find((member) => member.origin === 'installation');
   if (installationMember === undefined) {
     return {
       ok: false,
       profile: profile.name,
       manifestPath: manifestPathResolved,
-      failures: [{
-        reason: 'manifest-unavailable',
-        detail: 'the bundled manifest names no installation member for this profile, so the runtime version to compare against is unknown',
-      }],
-    }
+      failures: [
+        {
+          reason: 'manifest-unavailable',
+          detail:
+            'the bundled manifest names no installation member for this profile, so the runtime version to compare against is unknown',
+        },
+      ],
+    };
   }
-  const runtimeVersion = installationMember.version
-  const byBundle = new Map(members.map(member => [member.bundle, member]))
+  const runtimeVersion = installationMember.version;
+  const byBundle = new Map(members.map((member) => [member.bundle, member]));
 
   /**
    * The version a declared requirement is compared with, or undefined when
@@ -286,164 +323,225 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
    * @param name - the declared package name.
    * @returns the provider, or undefined.
    */
-  const providerOf = name => {
-    const member = byBundle.get(name)
+  const providerOf = (name) => {
+    const member = byBundle.get(name);
     if (member !== undefined) {
-      return { label: `the bundled member ${JSON.stringify(member.id)} (${name}@${member.version})`, version: member.version }
+      return {
+        label: `the bundled member ${JSON.stringify(member.id)} (${name}@${member.version})`,
+        version: member.version,
+      };
     }
-    const fromInstallation = resolvePackageDir(name, [profile.installAnchor])
+    const fromInstallation = resolvePackageDir(name, [profile.installAnchor]);
     if (fromInstallation !== undefined) {
-      const read = readPackageManifest(fromInstallation)
-      const version = read.kind === 'ok' ? versionOf(read.manifest) : undefined
-      if (version !== undefined) return { label: `the installation (${name}@${version})`, version }
+      const read = readPackageManifest(fromInstallation);
+      const version = read.kind === 'ok' ? versionOf(read.manifest) : undefined;
+      if (version !== undefined) return { label: `the installation (${name}@${version})`, version };
     }
     for (const member of members) {
-      const fromBundle = resolvePackageDir(name, [join(member.dir, 'package.json')])
-      if (fromBundle === undefined) continue
-      const read = readPackageManifest(fromBundle)
-      const version = read.kind === 'ok' ? versionOf(read.manifest) : undefined
-      if (version !== undefined) return { label: `the bundled member ${JSON.stringify(member.id)} (${name}@${version})`, version }
+      const fromBundle = resolvePackageDir(name, [join(member.dir, 'package.json')]);
+      if (fromBundle === undefined) continue;
+      const read = readPackageManifest(fromBundle);
+      const version = read.kind === 'ok' ? versionOf(read.manifest) : undefined;
+      if (version !== undefined)
+        return {
+          label: `the bundled member ${JSON.stringify(member.id)} (${name}@${version})`,
+          version,
+        };
     }
-    return undefined
-  }
+    return undefined;
+  };
 
   /** @type {import('./profile-manifest.js').UnsupportedEntry[]} */
-  const unsupported = [{
-    subject: 'bundled-file-contents',
-    reason: CONTENTS_NOT_CHECKED,
-    detail: 'a bundled file whose content changed is not judged: the PRD leaves that decision open, so presence, the presence of the patch files the package declares, and the pinned version are compared, never a byte',
-  }]
+  const unsupported = [
+    {
+      subject: 'bundled-file-contents',
+      reason: CONTENTS_NOT_CHECKED,
+      detail:
+        'a bundled file whose content changed is not judged: the PRD leaves that decision open, so presence, the presence of the patch files the package declares, and the pinned version are compared, never a byte',
+    },
+  ];
   if (ownVersionsRead.kind === 'invalid') {
     unsupported.push({
       subject: 'uniterra.ownVersions',
       reason: 'own-versions-unreadable',
       detail: ownVersionsRead.detail,
-    })
+    });
   }
   /** @type {import('./profile-manifest.js').PluginRow[]} */
-  const plugins = members.map(member => ({
+  const plugins = members.map((member) => ({
     name: member.bundle,
     version: member.version,
     source: 'bundled',
     enabled: true,
-  }))
-  const bundledNames = new Set(expected.map(member => member.bundle))
+  }));
+  const bundledNames = new Set(expected.map((member) => member.bundle));
 
   /** @type {{ name: string, version: string, manifest: Record<string, unknown> }[]} */
-  const userPlugins = []
+  const userPlugins = [];
   for (const name of Object.keys(dependencies)) {
-    if (bundledNames.has(name)) continue
-    const dir = resolvePackageDir(name, anchors)
+    if (bundledNames.has(name)) continue;
+    const dir = resolvePackageDir(name, anchors);
     if (dir === undefined) {
       unsupported.push({
         subject: name,
         reason: 'installed-package-missing',
         detail: `${name} is declared in the profile dependencies but is not installed under ${profile.dir}`,
-      })
-      continue
+      });
+      continue;
     }
-    const read = readPackageManifest(dir)
+    const read = readPackageManifest(dir);
     if (read.kind !== 'ok') {
       unsupported.push({
         subject: name,
         reason: 'installed-package-unreadable',
         detail: `${name} at ${dir}: ${read.kind === 'missing' ? 'its package.json is absent' : read.detail}`,
-      })
-      continue
+      });
+      continue;
     }
     if (bundlePatchOf(read.manifest) === undefined) {
       unsupported.push({
         subject: name,
         reason: 'not-a-bundle',
         detail: `${name} at ${dir} declares no dsh.bundle.patch, so it contributes no plugins to judge`,
-      })
-      continue
+      });
+      continue;
     }
-    const version = versionOf(read.manifest)
+    const version = versionOf(read.manifest);
     if (version === undefined) {
       unsupported.push({
         subject: name,
         reason: 'installed-package-unversioned',
         detail: `${name} at ${dir} declares no version`,
-      })
-      continue
+      });
+      continue;
     }
-    userPlugins.push({ name, version, manifest: read.manifest })
+    userPlugins.push({ name, version, manifest: read.manifest });
   }
 
-  const stored = recordOf(profileManifest)
+  const stored = recordOf(profileManifest);
   if (stored.kind === 'invalid') {
-    unsupported.push({ subject: 'uniterra.startupCheck', reason: 'state-record-invalid', detail: stored.detail })
+    unsupported.push({
+      subject: 'uniterra.startupCheck',
+      reason: 'state-record-invalid',
+      detail: stored.detail,
+    });
   }
-  const storedDisabled = stored.kind === 'ok' ? stored.record.disabled : []
-  const disabledByName = new Map(storedDisabled.map(entry => [entry.name, entry]))
-  const nextSelection = [...selection]
+  const storedDisabled = stored.kind === 'ok' ? stored.record.disabled : [];
+  const disabledByName = new Map(storedDisabled.map((entry) => [entry.name, entry]));
+  const nextSelection = [...selection];
   /** @type {import('./profile-manifest.js').DisabledEntry[]} */
-  const disabled = []
+  const disabled = [];
   /** @type {import('./profile-manifest.js').DisabledEntry[]} */
-  const recovered = []
+  const recovered = [];
   /** @type {string[]} */
-  const newlyDisabled = []
+  const newlyDisabled = [];
 
   for (const plugin of userPlugins) {
-    const judgement = judgePlugin(plugin.manifest, { runtimeVersion, providerOf })
-    const recorded = disabledByName.get(plugin.name)
-    const enabled = nextSelection.includes(plugin.name)
-    const reason = judgement.conflicts.map(conflict => conflict.reason).join('; ')
+    const judgement = judgePlugin(plugin.manifest, { runtimeVersion, providerOf });
+    const recorded = disabledByName.get(plugin.name);
+    const enabled = nextSelection.includes(plugin.name);
+    const reason = judgement.conflicts.map((conflict) => conflict.reason).join('; ');
     if (judgement.conflicts.length > 0) {
       if (enabled) {
-        nextSelection.splice(nextSelection.indexOf(plugin.name), 1)
-        disabled.push({ name: plugin.name, version: plugin.version, reason, disabledAt: recorded?.disabledAt ?? now })
-        if (recorded === undefined) newlyDisabled.push(plugin.name)
-        plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: false, reason })
+        nextSelection.splice(nextSelection.indexOf(plugin.name), 1);
+        disabled.push({
+          name: plugin.name,
+          version: plugin.version,
+          reason,
+          disabledAt: recorded?.disabledAt ?? now,
+        });
+        if (recorded === undefined) newlyDisabled.push(plugin.name);
+        plugins.push({
+          name: plugin.name,
+          version: plugin.version,
+          source: 'user',
+          enabled: false,
+          reason,
+        });
       } else if (recorded !== undefined) {
-        disabled.push({ name: plugin.name, version: plugin.version, reason, disabledAt: recorded.disabledAt })
-        plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: false, reason })
+        disabled.push({
+          name: plugin.name,
+          version: plugin.version,
+          reason,
+          disabledAt: recorded.disabledAt,
+        });
+        plugins.push({
+          name: plugin.name,
+          version: plugin.version,
+          source: 'user',
+          enabled: false,
+          reason,
+        });
       } else {
         // Disabled by the user, not by the check: the check does not adopt it and will not re-enable it.
-        plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: false, reason })
+        plugins.push({
+          name: plugin.name,
+          version: plugin.version,
+          source: 'user',
+          enabled: false,
+          reason,
+        });
       }
     } else if (recorded !== undefined && judgement.unsupported.length === 0) {
       if (!enabled) {
-        nextSelection.push(plugin.name)
-        recovered.push({ ...recorded })
+        nextSelection.push(plugin.name);
+        recovered.push({ ...recorded });
       }
-      plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: true })
+      plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: true });
     } else if (recorded !== undefined) {
       // A requirement the check cannot decide must not silently re-enable the plugin.
-      disabled.push({ ...recorded })
-      plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled: false, reason: recorded.reason })
+      disabled.push({ ...recorded });
+      plugins.push({
+        name: plugin.name,
+        version: plugin.version,
+        source: 'user',
+        enabled: false,
+        reason: recorded.reason,
+      });
     } else {
-      plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled })
+      plugins.push({ name: plugin.name, version: plugin.version, source: 'user', enabled });
     }
     for (const entry of judgement.unsupported) {
-      unsupported.push({ subject: `${plugin.name}: ${entry.subject}`, reason: entry.reason, detail: entry.detail })
+      unsupported.push({
+        subject: `${plugin.name}: ${entry.subject}`,
+        reason: entry.reason,
+        detail: entry.detail,
+      });
     }
   }
 
   // A recorded plugin the user removed is dropped; one still declared but not
   // readable keeps its record, because the check cannot judge it.
   for (const entry of storedDisabled) {
-    if (disabled.some(candidate => candidate.name === entry.name)) continue
-    if (userPlugins.some(plugin => plugin.name === entry.name)) continue
-    if (Object.hasOwn(dependencies, entry.name)) disabled.push({ ...entry })
+    if (disabled.some((candidate) => candidate.name === entry.name)) continue;
+    if (userPlugins.some((plugin) => plugin.name === entry.name)) continue;
+    if (Object.hasOwn(dependencies, entry.name)) disabled.push({ ...entry });
   }
 
   const record = {
     schemaVersion: 1,
     profile: profile.name,
     plugins: [
-      ...plugins.filter(row => row.source === 'bundled'),
-      ...sortedBy(plugins.filter(row => row.source === 'user'), 'name'),
+      ...plugins.filter((row) => row.source === 'bundled'),
+      ...sortedBy(
+        plugins.filter((row) => row.source === 'user'),
+        'name',
+      ),
     ],
     disabled: sortedBy(disabled, 'name'),
-    unsupported: [...unsupported].sort((left, right) => (`${left.subject}\u0000${left.reason}` < `${right.subject}\u0000${right.reason}` ? -1 : 1)),
-  }
-  const selectionChanged = !sameList(selection, nextSelection)
-  const recordChanged = stored.kind !== 'ok' || JSON.stringify(stored.record) !== JSON.stringify(record)
-  const changed = selectionChanged || recordChanged
+    unsupported: [...unsupported].sort((left, right) =>
+      `${left.subject}\u0000${left.reason}` < `${right.subject}\u0000${right.reason}` ? -1 : 1,
+    ),
+  };
+  const selectionChanged = !sameList(selection, nextSelection);
+  const recordChanged =
+    stored.kind !== 'ok' || JSON.stringify(stored.record) !== JSON.stringify(record);
+  const changed = selectionChanged || recordChanged;
   if (persist && changed) {
-    writeProfileManifest(profile.dir, withRecord(withSelection(profileManifest, nextSelection), record))
+    writeProfileManifest(
+      profile.dir,
+      withRecord(withSelection(profileManifest, nextSelection), record),
+    );
   }
   return {
     ok: true,
@@ -456,5 +554,5 @@ export function runStartupCheck({ profile, manifestPath, now = new Date().toISOS
     recovered: sortedBy(recovered, 'name'),
     unsupported: record.unsupported,
     changed,
-  }
+  };
 }

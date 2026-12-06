@@ -6,9 +6,23 @@
 
 /** Every command, in the order the product presents them. */
 export const COMMANDS = [
-  'start', 'stop', 'restart', 'status', 'logs', 'gateway',
-  'desktop', 'tui', 'install', 'update', 'uninstall', 'doctor',
-  'space', 'remote', 'plugin', 'help', 'version',
+  'start',
+  'stop',
+  'restart',
+  'status',
+  'logs',
+  'gateway',
+  'desktop',
+  'tui',
+  'install',
+  'update',
+  'uninstall',
+  'doctor',
+  'space',
+  'remote',
+  'plugin',
+  'help',
+  'version',
 ];
 
 const TOP_LEVEL = `uniterra — run the product from the terminal
@@ -282,10 +296,13 @@ export function commandHelp(command) {
  * @returns {string[]} nearest names, possibly empty.
  */
 export function suggestCommands(word, limit = 3) {
-  const scored = COMMANDS.map(command => ({ command, distance: distanceOf(word.toLowerCase(), command) }))
+  const scored = COMMANDS.map((command) => ({
+    command,
+    distance: distanceOf(word.toLowerCase(), command),
+  }))
     .sort((a, b) => a.distance - b.distance || a.command.localeCompare(b.command))
-    .filter(entry => entry.distance <= Math.max(2, Math.floor(word.length / 2)));
-  return scored.slice(0, limit).map(entry => entry.command);
+    .filter((entry) => entry.distance <= Math.max(2, Math.floor(word.length / 2)));
+  return scored.slice(0, limit).map((entry) => entry.command);
 }
 
 function distanceOf(a, b) {

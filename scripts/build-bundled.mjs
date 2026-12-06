@@ -70,7 +70,15 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -149,12 +157,26 @@ function requireString(value, where, field) {
  */
 function requireBundleList(value, where, field) {
   if (!Array.isArray(value)) {
-    fail(where + ': "' + field + '" must be a list of bundle package names, got ' + JSON.stringify(value));
+    fail(
+      where +
+        ': "' +
+        field +
+        '" must be a list of bundle package names, got ' +
+        JSON.stringify(value),
+    );
   }
   const names = [];
   for (const [index, name] of value.entries()) {
     if (typeof name !== 'string' || name.trim() === '') {
-      fail(where + ': "' + field + '[' + String(index) + ']" must be a non-empty string, got ' + JSON.stringify(name));
+      fail(
+        where +
+          ': "' +
+          field +
+          '[' +
+          String(index) +
+          ']" must be a non-empty string, got ' +
+          JSON.stringify(name),
+      );
     }
     if (names.includes(name)) {
       fail(where + ': "' + field + '" names ' + JSON.stringify(name) + ' twice');
@@ -176,8 +198,8 @@ function treePackages() {
     return packages;
   }
   const names = readdirSync(packagesRoot, { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .map(entry => entry.name)
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
     .sort();
   for (const name of names) {
     const dir = join(packagesRoot, name);
@@ -194,7 +216,10 @@ function treePackages() {
     if (packages.has(manifest.name)) continue;
     packages.set(manifest.name, {
       dir,
-      version: typeof manifest.version === 'string' && manifest.version !== '' ? manifest.version : undefined,
+      version:
+        typeof manifest.version === 'string' && manifest.version !== ''
+          ? manifest.version
+          : undefined,
     });
   }
   return packages;
@@ -232,18 +257,39 @@ function resolveOwnVersions(members) {
     }
     const declaredAt = join(carried.dir, profileManifestFilename);
     if (carried.version === undefined) {
-      fail(where + ': ' + declaredAt + ' declares no "version", so the version of ' + member.bundle + ' cannot be resolved');
+      fail(
+        where +
+          ': ' +
+          declaredAt +
+          ' declares no "version", so the version of ' +
+          member.bundle +
+          ' cannot be resolved',
+      );
     }
     if (member.version === notBuiltVersion) {
       fail(
-        where + ': the manifest says ' + JSON.stringify(notBuiltVersion) + ' (not built yet), but this tree carries ' +
-          member.bundle + ' at ' + carried.version + ' (' + declaredAt + ') — an own entry carries the version its package declares',
+        where +
+          ': the manifest says ' +
+          JSON.stringify(notBuiltVersion) +
+          ' (not built yet), but this tree carries ' +
+          member.bundle +
+          ' at ' +
+          carried.version +
+          ' (' +
+          declaredAt +
+          ') — an own entry carries the version its package declares',
       );
     }
     if (member.version !== carried.version) {
       fail(
-        where + ': the manifest pins ' + JSON.stringify(member.version) + ' but ' + declaredAt + ' declares ' +
-          JSON.stringify(carried.version) + ' — the manifest and the package disagree',
+        where +
+          ': the manifest pins ' +
+          JSON.stringify(member.version) +
+          ' but ' +
+          declaredAt +
+          ' declares ' +
+          JSON.stringify(carried.version) +
+          ' — the manifest and the package disagree',
       );
     }
     member.ownState = 'pinned';
@@ -260,7 +306,7 @@ function resolveOwnVersions(members) {
  */
 function membersOf(members, profileName) {
   return members
-    .filter(member => member.profiles.includes(profileName))
+    .filter((member) => member.profiles.includes(profileName))
     .sort((left, right) => left.order - right.order);
 }
 
@@ -286,8 +332,10 @@ function readManifest() {
   }
   if (parsed.schemaVersion !== schemaVersion) {
     fail(
-      'manifest "schemaVersion" must be ' + String(schemaVersion) +
-        ', got ' + JSON.stringify(parsed.schemaVersion) +
+      'manifest "schemaVersion" must be ' +
+        String(schemaVersion) +
+        ', got ' +
+        JSON.stringify(parsed.schemaVersion) +
         ' — this generator reads the bundle-list format only',
     );
   }
@@ -325,8 +373,12 @@ function readManifest() {
     for (const field of Object.keys(entry)) {
       if (!memberFields.includes(field)) {
         fail(
-          where + ': unknown field ' + JSON.stringify(field) +
-            ' (accepted: ' + memberFields.join(', ') + ')',
+          where +
+            ': unknown field ' +
+            JSON.stringify(field) +
+            ' (accepted: ' +
+            memberFields.join(', ') +
+            ')',
         );
       }
     }
@@ -338,7 +390,11 @@ function readManifest() {
 
     const bundle = requireString(entry.bundle, where, 'bundle');
     if (bundle !== bundle.trim()) {
-      fail(where + ': "bundle" is a package name; leading or trailing whitespace cannot resolve, got ' + JSON.stringify(bundle));
+      fail(
+        where +
+          ': "bundle" is a package name; leading or trailing whitespace cannot resolve, got ' +
+          JSON.stringify(bundle),
+      );
     }
     const version = requireString(entry.version, where, 'version');
     const origin = requireString(entry.origin, where, 'origin');
@@ -349,36 +405,49 @@ function readManifest() {
       // sentinel is never accepted as a version.
       if (version !== notBuiltVersion && !pinnedVersion.test(version)) {
         fail(
-          where + ': an own member carries the version packages/<bundle>/package.json declares, or "' +
-            notBuiltVersion + '" while this tree has not built that package, got ' + JSON.stringify(version),
+          where +
+            ': an own member carries the version packages/<bundle>/package.json declares, or "' +
+            notBuiltVersion +
+            '" while this tree has not built that package, got ' +
+            JSON.stringify(version),
         );
       }
     } else if (origin === 'third-party' || origin === 'installation') {
       if (version === notBuiltVersion) {
         fail(
-          where + ': a ' + origin + ' member pins the published version it is installed at, not "' +
-            notBuiltVersion + '"',
+          where +
+            ': a ' +
+            origin +
+            ' member pins the published version it is installed at, not "' +
+            notBuiltVersion +
+            '"',
         );
       }
       if (!pinnedVersion.test(version)) {
-        fail(
-          where + ': "version" must be one pinned version, got ' + JSON.stringify(version),
-        );
+        fail(where + ': "version" must be one pinned version, got ' + JSON.stringify(version));
       }
     } else {
       fail(
-        where + ': "origin" must be "own", "third-party" or "installation", got ' + JSON.stringify(origin),
+        where +
+          ': "origin" must be "own", "third-party" or "installation", got ' +
+          JSON.stringify(origin),
       );
     }
 
     if (origin === 'third-party') {
       const source = requireString(entry.source, where, 'source');
       if (!/^https:\/\/\S+$/.test(source)) {
-        fail(where + ': "source" must be the https URL the pinned version is published from, got ' + JSON.stringify(source));
+        fail(
+          where +
+            ': "source" must be the https URL the pinned version is published from, got ' +
+            JSON.stringify(source),
+        );
       }
     } else if ('source' in entry) {
       fail(
-        where + ': "source" belongs to a third-party member; a member of origin "' + origin +
+        where +
+          ': "source" belongs to a third-party member; a member of origin "' +
+          origin +
           '" is carried by the installation, not fetched',
       );
     }
@@ -386,15 +455,19 @@ function readManifest() {
     if ('spec' in entry) {
       if (origin !== 'third-party') {
         fail(
-          where + ': "spec" is how a third-party member is installed; a member of origin "' + origin +
+          where +
+            ': "spec" is how a third-party member is installed; a member of origin "' +
+            origin +
             '" is carried by this tree or the installation and is not fetched',
         );
       }
       const spec = requireString(entry.spec, where, 'spec');
       if (!pinnedGitSpec.test(spec)) {
         fail(
-          where + ': "spec" must be a public git install pinned to one full commit, ' +
-            '"github:<owner>/<repo>#<40-hex sha>", got ' + JSON.stringify(spec),
+          where +
+            ': "spec" must be a public git install pinned to one full commit, ' +
+            '"github:<owner>/<repo>#<40-hex sha>", got ' +
+            JSON.stringify(spec),
         );
       }
     }
@@ -410,8 +483,12 @@ function readManifest() {
     for (const profileName of entry.profiles) {
       if (typeof profileName !== 'string' || !profiles.includes(profileName)) {
         fail(
-          where + ': profile ' + JSON.stringify(profileName) +
-            ' is not declared in "profiles" (' + profiles.join(', ') + ')',
+          where +
+            ': profile ' +
+            JSON.stringify(profileName) +
+            ' is not declared in "profiles" (' +
+            profiles.join(', ') +
+            ')',
         );
       }
       if (memberProfiles.includes(profileName)) {
@@ -425,44 +502,69 @@ function readManifest() {
     }
     if (seenBundles.has(bundle)) {
       fail(
-        'manifest: duplicate bundle ' + JSON.stringify(bundle) +
-          ' (members ' + JSON.stringify(seenBundles.get(bundle)) + ' and ' + JSON.stringify(id) + ')',
+        'manifest: duplicate bundle ' +
+          JSON.stringify(bundle) +
+          ' (members ' +
+          JSON.stringify(seenBundles.get(bundle)) +
+          ' and ' +
+          JSON.stringify(id) +
+          ')',
       );
     }
     if (seenOrders.has(entry.order)) {
       fail(
-        'manifest: duplicate load order ' + String(entry.order) +
-          ' (members ' + JSON.stringify(seenOrders.get(entry.order)) + ' and ' + JSON.stringify(id) + ')',
+        'manifest: duplicate load order ' +
+          String(entry.order) +
+          ' (members ' +
+          JSON.stringify(seenOrders.get(entry.order)) +
+          ' and ' +
+          JSON.stringify(id) +
+          ')',
       );
     }
     seenIds.add(id);
     seenBundles.set(bundle, id);
     seenOrders.set(entry.order, id);
 
-    members.push({ id, bundle, version, origin, spec: entry.spec, order: entry.order, profiles: memberProfiles });
+    members.push({
+      id,
+      bundle,
+      version,
+      origin,
+      spec: entry.spec,
+      order: entry.order,
+      profiles: memberProfiles,
+    });
   }
 
   // The installation carries more than the base layer — the web surface is one
   // of its bundles too — so the base layer is identified by its package, not by
   // being the only installation member, and then checked for its carrier.
-  const baseMembers = members.filter(member => member.bundle === baseBundle);
+  const baseMembers = members.filter((member) => member.bundle === baseBundle);
   if (baseMembers.length !== 1) {
     fail(
-      'manifest: exactly one member must be ' + JSON.stringify(baseBundle) +
-        ' (the installation base layer), got ' + String(baseMembers.length) +
-        (baseMembers.length === 0 ? '' : ' (' + baseMembers.map(member => member.id).join(', ') + ')'),
+      'manifest: exactly one member must be ' +
+        JSON.stringify(baseBundle) +
+        ' (the installation base layer), got ' +
+        String(baseMembers.length) +
+        (baseMembers.length === 0
+          ? ''
+          : ' (' + baseMembers.map((member) => member.id).join(', ') + ')'),
     );
   }
   const base = baseMembers[0];
   if (base.origin !== 'installation') {
     fail(
-      'manifest member ' + JSON.stringify(base.id) + ': ' + JSON.stringify(baseBundle) +
+      'manifest member ' +
+        JSON.stringify(base.id) +
+        ': ' +
+        JSON.stringify(baseBundle) +
         ' is carried by the dsh installation, so its origin must be "installation", got ' +
         JSON.stringify(base.origin),
     );
   }
 
-  const startup = members.find(member => member.id === startupCheck);
+  const startup = members.find((member) => member.id === startupCheck);
   if (startup === undefined) {
     fail('manifest: startupCheck ' + JSON.stringify(startupCheck) + ' names no member');
   }
@@ -474,24 +576,39 @@ function readManifest() {
       fail(where + ' has no bundled member — every declared profile needs at least one');
     }
     if (!base.profiles.includes(profileName)) {
-      fail(where + ' does not list the base layer ' + JSON.stringify(base.id) + '; every profile starts from it');
+      fail(
+        where +
+          ' does not list the base layer ' +
+          JSON.stringify(base.id) +
+          '; every profile starts from it',
+      );
     }
     if (ordered[0].id !== base.id) {
       fail(
-        where + ': the base layer ' + JSON.stringify(base.id) + ' must be the first bundle, but ' +
-          JSON.stringify(ordered[0].id) + ' is',
+        where +
+          ': the base layer ' +
+          JSON.stringify(base.id) +
+          ' must be the first bundle, but ' +
+          JSON.stringify(ordered[0].id) +
+          ' is',
       );
     }
     if (!startup.profiles.includes(profileName)) {
       fail(
-        where + ' does not list the startup check ' + JSON.stringify(startupCheck) +
+        where +
+          ' does not list the startup check ' +
+          JSON.stringify(startupCheck) +
           '; the check has to load before the bundles it judges',
       );
     }
     if (ordered[1].id !== startup.id) {
       fail(
-        where + ': the startup check ' + JSON.stringify(startupCheck) +
-          ' must be the first bundle after the base layer, but ' + JSON.stringify(ordered[1].id) + ' is',
+        where +
+          ': the startup check ' +
+          JSON.stringify(startupCheck) +
+          ' must be the first bundle after the base layer, but ' +
+          JSON.stringify(ordered[1].id) +
+          ' is',
       );
     }
   }
@@ -524,13 +641,13 @@ function planProfile(profileName, members) {
   }
   return {
     name: profileName,
-    bundles: ordered.map(member => member.bundle),
+    bundles: ordered.map((member) => member.bundle),
     dependencies: ordered
-      .filter(member => member.origin === 'third-party')
-      .map(member => ({ bundle: member.bundle, version: member.version, spec: member.spec })),
+      .filter((member) => member.origin === 'third-party')
+      .map((member) => ({ bundle: member.bundle, version: member.version, spec: member.spec })),
     notDependencies: ordered
-      .filter(member => member.origin !== 'third-party')
-      .map(member => member.bundle),
+      .filter((member) => member.origin !== 'third-party')
+      .map((member) => member.bundle),
     ownVersions,
   };
 }
@@ -604,31 +721,35 @@ function planInstalled(plan, installedPath) {
   try {
     installed = JSON.parse(text);
   } catch (error) {
-    fail('installed profile manifest is not valid JSON: ' + installedPath + ' (' + error.message + ')');
+    fail(
+      'installed profile manifest is not valid JSON: ' + installedPath + ' (' + error.message + ')',
+    );
   }
   if (!isPlainObject(installed)) {
     fail('installed profile manifest must be a JSON object: ' + installedPath);
   }
 
-  const previous = installed.dsh?.profile?.bundles === undefined
-    ? []
-    : requireBundleList(installed.dsh.profile.bundles, installedPath, 'dsh.profile.bundles');
-  const recorded = installed[recordField]?.bundled === undefined
-    ? []
-    : requireBundleList(installed[recordField].bundled, installedPath, recordField + '.bundled');
+  const previous =
+    installed.dsh?.profile?.bundles === undefined
+      ? []
+      : requireBundleList(installed.dsh.profile.bundles, installedPath, 'dsh.profile.bundles');
+  const recorded =
+    installed[recordField]?.bundled === undefined
+      ? []
+      : requireBundleList(installed[recordField].bundled, installedPath, recordField + '.bundled');
   if (installed.dependencies !== undefined && !isPlainObject(installed.dependencies)) {
     fail('installed profile manifest "dependencies" must be an object: ' + installedPath);
   }
 
   const current = plan.bundles;
-  const added = current.filter(name => !previous.includes(name));
-  const removed = recorded.filter(name => !current.includes(name));
-  const keptUser = previous.filter(name => !recorded.includes(name) && !current.includes(name));
+  const added = current.filter((name) => !previous.includes(name));
+  const removed = recorded.filter((name) => !current.includes(name));
+  const keptUser = previous.filter((name) => !recorded.includes(name) && !current.includes(name));
   const dependencies = { ...installed.dependencies };
   // A member the installation carries or this tree carries must hold no entry:
   // an earlier release wrote own members as `file:` links, and that entry is
   // exactly what made our bundles removable from the plugin market.
-  const pruned = plan.notDependencies.filter(name => dependencies[name] !== undefined);
+  const pruned = plan.notDependencies.filter((name) => dependencies[name] !== undefined);
   for (const name of removed) {
     delete dependencies[name];
   }
@@ -641,7 +762,10 @@ function planInstalled(plan, installedPath) {
   const next = {
     ...installed,
     dependencies,
-    dsh: { ...installed.dsh, profile: { ...installed.dsh?.profile, bundles: [...current, ...keptUser] } },
+    dsh: {
+      ...installed.dsh,
+      profile: { ...installed.dsh?.profile, bundles: [...current, ...keptUser] },
+    },
     [recordField]: {
       ...installed[recordField],
       generatedBy: generatorEntry,
@@ -678,8 +802,13 @@ function packagePathIn(profileDir, bundle) {
     return path;
   }
   fail(
-    'installed profile ' + profileDir + ': ' + JSON.stringify(bundle) +
-      ' does not name a package path inside ' + modulesDir + ', so it cannot be removed',
+    'installed profile ' +
+      profileDir +
+      ': ' +
+      JSON.stringify(bundle) +
+      ' does not name a package path inside ' +
+      modulesDir +
+      ', so it cannot be removed',
   );
 }
 
@@ -708,7 +837,10 @@ function removeDroppedPackages(profileDir, names) {
       rmSync(path, { recursive: true, force: true });
     } catch (error) {
       fail(
-        'cannot remove the dropped package ' + path + ': ' + error.message +
+        'cannot remove the dropped package ' +
+          path +
+          ': ' +
+          error.message +
           ' — the profile manifest was left as it was, so the next run retries',
       );
     }
@@ -718,8 +850,8 @@ function removeDroppedPackages(profileDir, names) {
 }
 
 const argv = process.argv.slice(2);
-const flags = new Set(argv.filter(argument => argument.startsWith('--')));
-const values = argv.filter(argument => !argument.startsWith('--'));
+const flags = new Set(argv.filter((argument) => argument.startsWith('--')));
+const values = argv.filter((argument) => !argument.startsWith('--'));
 
 for (const flag of flags) {
   if (flag !== '--sync' && flag !== '--home') {
@@ -744,28 +876,42 @@ if (installedHome !== null && !existsSync(installedHome)) {
 
 const { profiles, members } = readManifest();
 const { pinned, notBuilt } = resolveOwnVersions(members);
-const plans = profiles.map(profileName => planProfile(profileName, members));
-const installs = installedHome === null
-  ? []
-  : plans.map(plan => planInstalled(plan, join(installedHome, 'profiles', plan.name, profileManifestFilename)));
+const plans = profiles.map((profileName) => planProfile(profileName, members));
+const installs =
+  installedHome === null
+    ? []
+    : plans.map((plan) =>
+        planInstalled(plan, join(installedHome, 'profiles', plan.name, profileManifestFilename)),
+      );
 
 console.log(
   '[bundled] manifests/bundled.json: ' +
     String(members.length) +
     ' members, ' +
     String(profiles.length) +
-    ' profiles (' + profiles.join(', ') + ')',
+    ' profiles (' +
+    profiles.join(', ') +
+    ')',
 );
-const ownMembers = members.filter(member => member.origin === 'own');
+const ownMembers = members.filter((member) => member.origin === 'own');
 console.log(
-  '[bundled] own members: ' + String(pinned) + ' of ' + String(ownMembers.length) +
+  '[bundled] own members: ' +
+    String(pinned) +
+    ' of ' +
+    String(ownMembers.length) +
     ' pinned from packages/<bundle>/package.json' +
     (notBuilt.length === 0 ? '' : ', ' + String(notBuilt.length) + ' not built yet'),
 );
 for (const state of notBuilt) {
   console.log(
-    '[bundled] not built yet: ' + JSON.stringify(state.id) + ' (' + state.bundle + ') — ' + state.reason +
-      '; the manifest declares ' + JSON.stringify(state.declared) +
+    '[bundled] not built yet: ' +
+      JSON.stringify(state.id) +
+      ' (' +
+      state.bundle +
+      ') — ' +
+      state.reason +
+      '; the manifest declares ' +
+      JSON.stringify(state.declared) +
       ', so no profile records a version for it and the startup check refuses it at boot',
   );
 }
@@ -780,9 +926,13 @@ for (const plan of plans) {
     writeAtomic(path, text);
   }
   console.log(
-    '[bundled] ' + path.slice(repoRoot.length + 1) + ': ' +
-      (changed ? 'wrote' : 'unchanged,') + ' ' +
-      String(plan.bundles.length) + ' bundles' +
+    '[bundled] ' +
+      path.slice(repoRoot.length + 1) +
+      ': ' +
+      (changed ? 'wrote' : 'unchanged,') +
+      ' ' +
+      String(plan.bundles.length) +
+      ' bundles' +
       (plan.dependencies.length === 0
         ? ''
         : ', ' + String(plan.dependencies.length) + ' dependencies'),
@@ -796,8 +946,13 @@ for (const install of installs) {
   }
   if (!install.changed) {
     console.log(
-      '[bundled] installed ' + install.path + ': unchanged (' +
-        String(install.bundled) + ' bundled, ' + String(install.keptUser) + ' user-installed kept)',
+      '[bundled] installed ' +
+        install.path +
+        ': unchanged (' +
+        String(install.bundled) +
+        ' bundled, ' +
+        String(install.keptUser) +
+        ' user-installed kept)',
     );
     continue;
   }
@@ -807,12 +962,17 @@ for (const install of installs) {
   const dropped = removeDroppedPackages(dirname(install.path), install.removed);
   writeAtomic(install.path, install.text);
   console.log(
-    '[bundled] installed ' + install.path + ': ' +
-      String(install.bundled) + ' bundled' +
+    '[bundled] installed ' +
+      install.path +
+      ': ' +
+      String(install.bundled) +
+      ' bundled' +
       (install.added.length === 0 ? '' : ', added [' + install.added.join(', ') + ']') +
       (install.removed.length === 0 ? '' : ', removed [' + install.removed.join(', ') + ']') +
       (install.pruned.length === 0 ? '' : ', pruned [' + install.pruned.join(', ') + ']') +
-      ', ' + String(install.keptUser) + ' user-installed kept',
+      ', ' +
+      String(install.keptUser) +
+      ' user-installed kept',
   );
   for (const path of dropped) {
     console.log('[bundled] dropped package: ' + path);

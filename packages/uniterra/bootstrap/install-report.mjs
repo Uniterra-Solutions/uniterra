@@ -87,8 +87,10 @@ function runs(tool, run) {
  * @param {(command: string, args: string[]) => {status: number | null, error?: Error}} [run] - how to run a probe.
  * @returns {{missing: object[]}} the tools that are not there.
  */
-export function missingToolsOf(run = (command, args) => spawnSync(command, args, { encoding: 'utf8' })) {
-  return { missing: requiredTools().filter(tool => !runs(tool, run)) };
+export function missingToolsOf(
+  run = (command, args) => spawnSync(command, args, { encoding: 'utf8' }),
+) {
+  return { missing: requiredTools().filter((tool) => !runs(tool, run)) };
 }
 
 /**
@@ -98,7 +100,7 @@ export function missingToolsOf(run = (command, args) => spawnSync(command, args,
  * @returns {string[]} the lines.
  */
 export function missingToolLinesOf(missing) {
-  const names = missing.map(tool => tool.label).join(' and ');
+  const names = missing.map((tool) => tool.label).join(' and ');
   const install = missing[0].install;
   return [
     `This machine needs ${names} to build uniterra.`,
@@ -118,7 +120,8 @@ export function missingToolLinesOf(missing) {
 export function stageLineOf(index, stage, total, detail) {
   const counter = `[${String(index + 1)}/${String(total)}]`;
   const title = `${stage.title}`.padEnd(23);
-  const tail = detail ?? (stage.estimate === undefined ? 'no estimate for this step' : stage.estimate);
+  const tail =
+    detail ?? (stage.estimate === undefined ? 'no estimate for this step' : stage.estimate);
   return `${counter} ${title} ${tail}`;
 }
 
@@ -142,7 +145,10 @@ export function stageDoneLineOf(index, stage, total) {
  * @param {{interactive?: boolean, write?: (text: string) => void}} [io] - the destination.
  * @returns {{stage: (index: number, detail?: string) => void, done: (index: number) => void, note: (text: string) => void}} the reporter.
  */
-export function stageReporter({ interactive = process.stderr.isTTY === true, write = text => process.stderr.write(text) } = {}) {
+export function stageReporter({
+  interactive = process.stderr.isTTY === true,
+  write = (text) => process.stderr.write(text),
+} = {}) {
   let current;
   return {
     stage(index, detail) {
@@ -224,7 +230,7 @@ export function parkArchive(archive, sourceRoot) {
     const target = join(cache, archive.slice(archive.lastIndexOf('/') + 1));
     renameSync(archive, target);
     const kept = readdirSync(cache)
-      .map(name => {
+      .map((name) => {
         const path = join(cache, name);
         try {
           const stats = statSync(path);

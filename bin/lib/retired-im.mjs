@@ -16,14 +16,14 @@
  * first start after the change, recorded so it is not repeated forever.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The bundle that is no longer part of the product. */
-const RETIRED_BUNDLE = 'dsh-im'
+const RETIRED_BUNDLE = 'dsh-im';
 
 /** The record that says a user has already been told. */
-const NOTICE_RECORD = 'retired-im-notice.json'
+const NOTICE_RECORD = 'retired-im-notice.json';
 
 /**
  * Where the retired bridge kept the user's connections.
@@ -31,7 +31,7 @@ const NOTICE_RECORD = 'retired-im-notice.json'
  * @returns the directory's path.
  */
 export function retiredImConfigOf(home) {
-  return join(home, 'integrations', RETIRED_BUNDLE)
+  return join(home, 'integrations', RETIRED_BUNDLE);
 }
 
 /**
@@ -41,10 +41,10 @@ export function retiredImConfigOf(home) {
  */
 function alreadyTold(home) {
   try {
-    const record = JSON.parse(readFileSync(join(home, NOTICE_RECORD), 'utf8'))
-    return record?.schemaVersion === 1 && record?.bundle === RETIRED_BUNDLE
+    const record = JSON.parse(readFileSync(join(home, NOTICE_RECORD), 'utf8'));
+    return record?.schemaVersion === 1 && record?.bundle === RETIRED_BUNDLE;
   } catch {
-    return false
+    return false;
   }
 }
 
@@ -59,11 +59,13 @@ function alreadyTold(home) {
  * @returns the line to print, or undefined when there is nothing to say.
  */
 export function retiredImNoticeOf(home) {
-  if (alreadyTold(home)) return undefined
-  const directory = retiredImConfigOf(home)
-  if (!existsSync(directory)) return undefined
-  return `uniterra: the old messaging bridge is no longer part of this product, so messages now go through the bot's own surfaces only. `
-    + `Your previous connections were left untouched in ${directory}.`
+  if (alreadyTold(home)) return undefined;
+  const directory = retiredImConfigOf(home);
+  if (!existsSync(directory)) return undefined;
+  return (
+    `uniterra: the old messaging bridge is no longer part of this product, so messages now go through the bot's own surfaces only. ` +
+    `Your previous connections were left untouched in ${directory}.`
+  );
 }
 
 /**
@@ -76,7 +78,11 @@ export function retiredImNoticeOf(home) {
  */
 export function markRetiredImNoticed(home) {
   try {
-    writeFileSync(join(home, NOTICE_RECORD), `${JSON.stringify({ schemaVersion: 1, bundle: RETIRED_BUNDLE, noticedAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 })
+    writeFileSync(
+      join(home, NOTICE_RECORD),
+      `${JSON.stringify({ schemaVersion: 1, bundle: RETIRED_BUNDLE, noticedAt: new Date().toISOString() }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
   } catch {
     // The start already succeeded; a repeated line is the only consequence.
   }

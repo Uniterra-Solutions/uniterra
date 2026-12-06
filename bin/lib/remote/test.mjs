@@ -8,13 +8,7 @@
  * a program asked for JSON.
  */
 
-import {
-  FAILED,
-  fail,
-  positionalsOf,
-  printResult,
-  readOrReport,
-} from './arguments.mjs';
+import { FAILED, fail, positionalsOf, printResult, readOrReport } from './arguments.mjs';
 import { pinHostKey } from './machines.mjs';
 import { reachFor } from './seek.mjs';
 import { transport } from './transport.mjs';
@@ -24,9 +18,12 @@ export async function subtaskTest(home, args, input) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = positionalsOf(args, [])[0];
-  const existing = read.connections.find(entry => entry.name === name);
+  const existing = read.connections.find((entry) => entry.name === name);
   if (existing === undefined) {
-    fail(args, 'not-found', { name: name ?? '', available: read.connections.map(one => one.name).join(', ') });
+    fail(args, 'not-found', {
+      name: name ?? '',
+      available: read.connections.map((one) => one.name).join(', '),
+    });
     return FAILED;
   }
   const component = await transport();
@@ -37,20 +34,29 @@ export async function subtaskTest(home, args, input) {
     entry: existing,
     home,
     agentSocket: process.env.SSH_AUTH_SOCK,
-    ...await reachFor(args, existing, input),
+    ...(await reachFor(args, existing, input)),
   });
   if (outcome.ok) {
     // The key was accepted, so it is the key this machine will be held to. It
     // is written before "answered" is said, and a write that failed is reported
     // rather than left to make the next contact another first contact.
-    const pinned = pinHostKey({ home, name: existing.name, fingerprint: outcome.facts.fingerprint });
+    const pinned = pinHostKey({
+      home,
+      name: existing.name,
+      fingerprint: outcome.facts.fingerprint,
+    });
     if (!pinned.pinned) {
-      return fail(args, 'host-key-not-recorded', { name: existing.name }, { detail: pinned.detail });
+      return fail(
+        args,
+        'host-key-not-recorded',
+        { name: existing.name },
+        { detail: pinned.detail },
+      );
     }
-    printResult(args, { ok: true, name: existing.name, ...outcome.facts },
-      [`uniterra: ${existing.name} answered`]);
+    printResult(args, { ok: true, name: existing.name, ...outcome.facts }, [
+      `uniterra: ${existing.name} answered`,
+    ]);
     return 0;
   }
   return fail(args, outcome.reason, { ...existing, ...outcome.facts });
 }
-

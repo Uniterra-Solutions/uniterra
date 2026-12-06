@@ -13,13 +13,13 @@
  * launcher's facts) and `appExit` (the launcher's bounded exit).
  */
 
-import { runStartupCheck } from './startup-check.js'
+import { runStartupCheck } from './startup-check.js';
 
 /** The plugin's name, used by the loader in diagnostics. */
-export const name = 'uniterra-startup-check'
+export const name = 'uniterra-startup-check';
 
 /** The launcher facts the check needs before it can judge anything. */
-export const inject = ['profileContext']
+export const inject = ['profileContext'];
 
 /**
  * Describe a thrown value without losing its stack.
@@ -27,8 +27,8 @@ export const inject = ['profileContext']
  * @returns the message plus the stack when there is one.
  */
 function describe(error) {
-  if (error instanceof Error) return error.stack ?? error.message
-  return String(error)
+  if (error instanceof Error) return error.stack ?? error.message;
+  return String(error);
 }
 
 /**
@@ -40,13 +40,13 @@ function describe(error) {
  * @param message - the complete refusal message.
  */
 function refuseStart(ctx, message) {
-  process.stderr.write(`${message}\n`)
-  const exit = ctx.get('appExit')
+  process.stderr.write(`${message}\n`);
+  const exit = ctx.get('appExit');
   if (typeof exit === 'function') {
-    exit(1)
-    return
+    exit(1);
+    return;
   }
-  throw new Error(message)
+  throw new Error(message);
 }
 
 /**
@@ -55,36 +55,53 @@ function refuseStart(ctx, message) {
  * @param config - the bundle row's config; `manifestPath` overrides where the bundled manifest is read from.
  */
 export function apply(ctx, config) {
-  const profile = ctx.profileContext
-  const manifestPath = config?.manifestPath
-  if (manifestPath !== undefined && (typeof manifestPath !== 'string' || manifestPath.trim() === '')) {
-    refuseStart(ctx, `${name}: startup check failed: config.manifestPath must be the absolute path of manifests/bundled.json, got ${JSON.stringify(manifestPath)}`)
-    return
+  const profile = ctx.profileContext;
+  const manifestPath = config?.manifestPath;
+  if (
+    manifestPath !== undefined &&
+    (typeof manifestPath !== 'string' || manifestPath.trim() === '')
+  ) {
+    refuseStart(
+      ctx,
+      `${name}: startup check failed: config.manifestPath must be the absolute path of manifests/bundled.json, got ${JSON.stringify(manifestPath)}`,
+    );
+    return;
   }
-  let result
+  let result;
   try {
-    result = runStartupCheck({ profile, manifestPath })
+    result = runStartupCheck({ profile, manifestPath });
   } catch (error) {
-    refuseStart(ctx, `${name}: startup check failed: the check threw before it could judge profile ${JSON.stringify(profile.name)}: ${describe(error)}`)
-    return
+    refuseStart(
+      ctx,
+      `${name}: startup check failed: the check threw before it could judge profile ${JSON.stringify(profile.name)}: ${describe(error)}`,
+    );
+    return;
   }
   if (!result.ok) {
-    const failures = result.failures.map(failure => failure.detail).join('; ')
+    const failures = result.failures.map((failure) => failure.detail).join('; ');
     refuseStart(
       ctx,
       `${name}: startup check failed: profile ${JSON.stringify(result.profile)} is not startable (bundled manifest ${result.manifestPath ?? 'not found'}): ${failures}. Nothing was repaired; rebuild the application to restore its bundled members.`,
-    )
-    return
+    );
+    return;
   }
   if (result.skipped !== undefined) {
-    process.stderr.write(`${name}: profile ${JSON.stringify(result.profile)} is not one of the bundled manifest's profiles (${result.skipped}); nothing to judge\n`)
-    return
+    process.stderr.write(
+      `${name}: profile ${JSON.stringify(result.profile)} is not one of the bundled manifest's profiles (${result.skipped}); nothing to judge\n`,
+    );
+    return;
   }
   for (const entry of result.disabled) {
-    const verb = result.newlyDisabled.includes(entry.name) ? 'temporarily disabled' : 'still disabled'
-    process.stderr.write(`${name}: ${verb} ${JSON.stringify(`${entry.name}@${entry.version}`)}: ${entry.reason}\n`)
+    const verb = result.newlyDisabled.includes(entry.name)
+      ? 'temporarily disabled'
+      : 'still disabled';
+    process.stderr.write(
+      `${name}: ${verb} ${JSON.stringify(`${entry.name}@${entry.version}`)}: ${entry.reason}\n`,
+    );
   }
   for (const entry of result.recovered) {
-    process.stderr.write(`${name}: re-enabled ${JSON.stringify(`${entry.name}@${entry.version}`)}: its declared requirements are met again\n`)
+    process.stderr.write(
+      `${name}: re-enabled ${JSON.stringify(`${entry.name}@${entry.version}`)}: its declared requirements are met again\n`,
+    );
   }
 }

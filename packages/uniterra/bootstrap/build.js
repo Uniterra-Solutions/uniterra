@@ -11,8 +11,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The build entry every checkout carries, relative to its root. */
@@ -27,11 +26,15 @@ export function packageManagerOf(source) {
   const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'));
   const declared = manifest.packageManager;
   if (typeof declared !== 'string' || !declared.startsWith('pnpm@')) {
-    throw new Error(`the checkout at ${source} declares packageManager ${JSON.stringify(declared)}, not a pnpm pin`);
+    throw new Error(
+      `the checkout at ${source} declares packageManager ${JSON.stringify(declared)}, not a pnpm pin`,
+    );
   }
   const version = declared.slice('pnpm@'.length);
   if (!/^\d+\.\d+\.\d+$/u.test(version)) {
-    throw new Error(`the checkout at ${source} declares packageManager ${declared}; this installer needs an exact pnpm version`);
+    throw new Error(
+      `the checkout at ${source} declares packageManager ${declared}; this installer needs an exact pnpm version`,
+    );
   }
   return { name: 'pnpm', version };
 }
@@ -52,7 +55,9 @@ export function pnpmExecutableOf(cache) {
  */
 export function pathWith(directory) {
   const current = process.env.PATH ?? '';
-  return current === '' ? directory : `${directory}${process.platform === 'win32' ? ';' : ':'}${current}`;
+  return current === ''
+    ? directory
+    : `${directory}${process.platform === 'win32' ? ';' : ':'}${current}`;
 }
 
 /**
@@ -70,15 +75,21 @@ export function ensurePnpm(options) {
   if (existsSync(executable)) return executable;
   mkdirSync(options.cache, { recursive: true });
   options.report?.(`provisioning pnpm ${options.version} for the build (once per source root)`);
-  const result = spawnSync('npm', ['install', '--prefix', options.cache, '--no-save', `pnpm@${options.version}`], {
-    stdio: 'inherit',
-    env: { ...process.env, npm_config_update_notifier: 'false' },
-  });
+  const result = spawnSync(
+    'npm',
+    ['install', '--prefix', options.cache, '--no-save', `pnpm@${options.version}`],
+    {
+      stdio: 'inherit',
+      env: { ...process.env, npm_config_update_notifier: 'false' },
+    },
+  );
   if (result.error !== undefined) {
     throw new Error(`cannot run npm to provision pnpm (${result.error.message})`);
   }
   if (result.status !== 0 || !existsSync(executable)) {
-    throw new Error(`npm could not provision pnpm ${options.version} (exit ${String(result.status)})`);
+    throw new Error(
+      `npm could not provision pnpm ${options.version} (exit ${String(result.status)})`,
+    );
   }
   return executable;
 }

@@ -13,7 +13,7 @@
  * real home, a real gateway or a real application.
  */
 
-import { CliError } from './errors.mjs'
+import { CliError } from './errors.mjs';
 
 /**
  * Whether this installation replaces an older delivery on the home.
@@ -31,10 +31,10 @@ import { CliError } from './errors.mjs'
  * @returns {boolean} true when the home belongs to another delivery.
  */
 export function deliveryChanged({ recorded, root, version, appRepository, gateway }) {
-  if (recorded?.version !== undefined && recorded.version !== version) return true
-  if (recorded?.source !== undefined && recorded.source !== root) return true
-  if (appRepository !== undefined && appRepository !== root) return true
-  return gateway?.kind === 'running' && gateway.state?.version !== version
+  if (recorded?.version !== undefined && recorded.version !== version) return true;
+  if (recorded?.source !== undefined && recorded.source !== root) return true;
+  if (appRepository !== undefined && appRepository !== root) return true;
+  return gateway?.kind === 'running' && gateway.state?.version !== version;
 }
 
 /**
@@ -57,25 +57,35 @@ export function deliveryChanged({ recorded, root, version, appRepository, gatewa
  * @returns {Promise<{closed: boolean}>} whether anything was closed.
  */
 export async function closeOldProcesses({
-  home, root, version, recorded, appRepository,
-  readGateway, stopGateway,
-  runningApplication, installedAppPath, quitApplication,
+  home,
+  root,
+  version,
+  recorded,
+  appRepository,
+  readGateway,
+  stopGateway,
+  runningApplication,
+  installedAppPath,
+  quitApplication,
   stdout,
 }) {
-  const gateway = await readGateway(home)
-  if (gateway.kind === 'unverified') throw new CliError('gateway-unverified', gateway.detail)
-  if (!deliveryChanged({ recorded, root, version, appRepository, gateway })) return { closed: false }
-  let closed = false
+  const gateway = await readGateway(home);
+  if (gateway.kind === 'unverified') throw new CliError('gateway-unverified', gateway.detail);
+  if (!deliveryChanged({ recorded, root, version, appRepository, gateway }))
+    return { closed: false };
+  let closed = false;
   if (gateway.kind === 'running') {
-    await stopGateway({ home })
-    stdout(`uniterra: stopped the running gateway (${String(gateway.state?.version ?? 'unknown version')}) before installing ${version}`)
-    closed = true
+    await stopGateway({ home });
+    stdout(
+      `uniterra: stopped the running gateway (${String(gateway.state?.version ?? 'unknown version')}) before installing ${version}`,
+    );
+    closed = true;
   }
-  const destination = installedAppPath()
+  const destination = installedAppPath();
   if (runningApplication(destination)) {
-    await quitApplication(destination)
-    stdout(`uniterra: closed the running desktop application before installing ${version}`)
-    closed = true
+    await quitApplication(destination);
+    stdout(`uniterra: closed the running desktop application before installing ${version}`);
+    closed = true;
   }
-  return { closed }
+  return { closed };
 }

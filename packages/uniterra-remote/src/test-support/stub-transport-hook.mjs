@@ -7,13 +7,13 @@
  * the test is proving.
  */
 
-import { register } from 'node:module'
+import { register } from 'node:module';
 
 /** The real module a test must never reach: it would open an SSH connection. */
-const REAL = /\/packages\/uniterra-remote\/src\/transport\.js$/u
+const REAL = /\/packages\/uniterra-remote\/src\/transport\.js$/u;
 
 /** The stand-in that answers instead. */
-const STAND_IN = new URL('./stub-transport.mjs', import.meta.url).href
+const STAND_IN = new URL('./stub-transport.mjs', import.meta.url).href;
 
 const hookSource = `
 const standIn = ${JSON.stringify(STAND_IN)}
@@ -23,6 +23,6 @@ export async function resolve(specifier, context, next) {
   if (real.test(resolved.url)) return { url: standIn, shortCircuit: true, format: 'module' }
   return resolved
 }
-`
+`;
 
-register(`data:text/javascript,${encodeURIComponent(hookSource)}`, import.meta.url)
+register(`data:text/javascript,${encodeURIComponent(hookSource)}`, import.meta.url);

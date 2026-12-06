@@ -1,7 +1,7 @@
 # The product workspace. A package added here is a member of the pnpm workspace
 # (and of the root `pnpm install`).
 packages:
-  - 'packages/*'
+  - "packages/*"
 
 # vendor/dsh-harness is deliberately NOT a member: it is an untouched upstream
 # monorepo with its own pnpm-workspace.yaml, its own pnpm-lock.yaml, and its own

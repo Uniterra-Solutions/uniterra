@@ -9,9 +9,9 @@
  * installation carries.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 /**
  * One read package manifest: a readable manifest (`ok`), no manifest at that
@@ -29,18 +29,18 @@ import { join } from 'node:path'
  * @returns the package directory, or undefined when this anchor cannot see it.
  */
 function packageDirFromAnchor(anchor, packageName) {
-  let searchPaths
+  let searchPaths;
   try {
-    searchPaths = createRequire(anchor).resolve.paths(packageName)
+    searchPaths = createRequire(anchor).resolve.paths(packageName);
   } catch {
-    return undefined
+    return undefined;
   }
-  if (searchPaths === null) return undefined
+  if (searchPaths === null) return undefined;
   for (const searchPath of searchPaths) {
-    const candidate = join(searchPath, packageName)
-    if (existsSync(join(candidate, 'package.json'))) return candidate
+    const candidate = join(searchPath, packageName);
+    if (existsSync(join(candidate, 'package.json'))) return candidate;
   }
-  return undefined
+  return undefined;
 }
 
 /**
@@ -51,11 +51,11 @@ function packageDirFromAnchor(anchor, packageName) {
  */
 export function resolvePackageDir(packageName, anchors) {
   for (const anchor of anchors) {
-    if (anchor === undefined || !existsSync(anchor)) continue
-    const dir = packageDirFromAnchor(anchor, packageName)
-    if (dir !== undefined) return dir
+    if (anchor === undefined || !existsSync(anchor)) continue;
+    const dir = packageDirFromAnchor(anchor, packageName);
+    if (dir !== undefined) return dir;
   }
-  return undefined
+  return undefined;
 }
 
 /**
@@ -64,24 +64,24 @@ export function resolvePackageDir(packageName, anchors) {
  * @returns the read result; the manifest is validated only as a JSON object.
  */
 export function readPackageManifest(packageDir) {
-  const path = join(packageDir, 'package.json')
-  let raw
+  const path = join(packageDir, 'package.json');
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'missing' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'missing' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let manifest
+  let manifest;
   try {
-    manifest = JSON.parse(raw)
+    manifest = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
-    return { kind: 'unreadable', detail: `${path} must hold a JSON object` }
+    return { kind: 'unreadable', detail: `${path} must hold a JSON object` };
   }
-  return { kind: 'ok', dir: packageDir, path, manifest }
+  return { kind: 'ok', dir: packageDir, path, manifest };
 }
 
 /**
@@ -90,11 +90,12 @@ export function readPackageManifest(packageDir) {
  * @returns the patch declaration, or undefined when the package declares no bundle.
  */
 export function bundlePatchOf(manifest) {
-  const bundle = manifest.dsh
-  if (bundle === null || typeof bundle !== 'object' || Array.isArray(bundle)) return undefined
-  const declaration = bundle.bundle
-  if (declaration === null || typeof declaration !== 'object' || Array.isArray(declaration)) return undefined
-  return declaration.patch
+  const bundle = manifest.dsh;
+  if (bundle === null || typeof bundle !== 'object' || Array.isArray(bundle)) return undefined;
+  const declaration = bundle.bundle;
+  if (declaration === null || typeof declaration !== 'object' || Array.isArray(declaration))
+    return undefined;
+  return declaration.patch;
 }
 
 /**
@@ -112,11 +113,11 @@ export function bundlePatchOf(manifest) {
  * @returns the package-relative patch paths, or undefined when the package declares no bundle.
  */
 export function bundlePatchFilesOf(manifest) {
-  const patch = bundlePatchOf(manifest)
-  if (patch === undefined) return undefined
-  if (typeof patch === 'string') return [patch]
-  if (Array.isArray(patch) && patch.every(file => typeof file === 'string')) return [...patch]
-  return []
+  const patch = bundlePatchOf(manifest);
+  if (patch === undefined) return undefined;
+  if (typeof patch === 'string') return [patch];
+  if (Array.isArray(patch) && patch.every((file) => typeof file === 'string')) return [...patch];
+  return [];
 }
 
 /**
@@ -125,5 +126,7 @@ export function bundlePatchFilesOf(manifest) {
  * @returns the version, or undefined when it is absent or not a string.
  */
 export function versionOf(manifest) {
-  return typeof manifest.version === 'string' && manifest.version.trim() !== '' ? manifest.version : undefined
+  return typeof manifest.version === 'string' && manifest.version.trim() !== ''
+    ? manifest.version
+    : undefined;
 }

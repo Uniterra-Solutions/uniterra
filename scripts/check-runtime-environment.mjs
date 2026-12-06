@@ -7,8 +7,8 @@
  * (`packages/uniterra-runtime/src/`) is the only code allowed to read
  * `process.env` or `process.execPath`; every other bundle must ask it for a
  * child's environment. The rule is about code that runs, so this check masks
- * comments and string literals the way `scripts/check-bench-monopoly.mjs:141`
- * (`maskSource`) does: a comment or a message that mentions `process.env` is
+ * comments and string literals with its own `maskSource` below: a comment or a
+ * message that mentions `process.env` is
  * prose, not a read. A hit outside the environment bundle is reported with its
  * file, line and expression.
  *
@@ -46,7 +46,7 @@
  * See `docs/history/eras/10-the-environment-is-ours.md` (the plan is archived there; D035, D036).
  */
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -252,8 +252,9 @@ function maskComments(source) {
  * matching prose or a message that talks about the code. Template literals are
  * blanked too, except their `${…}` expressions, which are code.
  *
- * The technique is `maskSource` from `scripts/check-bench-monopoly.mjs:141`;
- * this check carries its own copy because a gate imports no other gate.
+ * The technique is the one the retired bench-monopoly gate used at its
+ * `maskSource`; this check carries its own copy because a gate imports no
+ * other gate.
  * @param source - the file's text.
  * @returns {string} the text with non-code characters replaced by spaces.
  */
@@ -481,7 +482,9 @@ function checkAmbientReads() {
       relPath(read.path),
       read.line,
       'ambient-environment',
-      'reads `' + read.expression + '` from the ambient process; only the environment bundle ' +
+      'reads `' +
+        read.expression +
+        '` from the ambient process; only the environment bundle ' +
         '(packages/uniterra-runtime/src/) assembles a child environment, so ask its `uniterraRuntime` service instead',
     );
   }
@@ -495,7 +498,12 @@ function checkAmbientReads() {
  */
 function checkServiceSeam() {
   if (!existsSync(consumerPath)) {
-    violation(relPath(consumerPath), 0, 'runtime-consume', 'the desktop bundle carries no `src/index.js`, so nothing consumes the `uniterraRuntime` service');
+    violation(
+      relPath(consumerPath),
+      0,
+      'runtime-consume',
+      'the desktop bundle carries no `src/index.js`, so nothing consumes the `uniterraRuntime` service',
+    );
     return undefined;
   }
   const providers = [];
@@ -513,7 +521,12 @@ function checkServiceSeam() {
     );
   }
   for (const extra of providers.slice(1)) {
-    violation(relPath(extra.path), extra.line, 'runtime-provide', 'is a second `ctx.provide(\'uniterraRuntime\'`; the seam is provided once');
+    violation(
+      relPath(extra.path),
+      extra.line,
+      'runtime-provide',
+      "is a second `ctx.provide('uniterraRuntime'`; the seam is provided once",
+    );
   }
   if (consumer === undefined) {
     violation(
@@ -534,7 +547,12 @@ function checkServiceSeam() {
  */
 function checkCliLayout() {
   if (!existsSync(cliPath)) {
-    violation(relPath(cliPath), 0, 'layout-cli', 'the CLI path module is missing, so it cannot name the environment\'s Node');
+    violation(
+      relPath(cliPath),
+      0,
+      'layout-cli',
+      "the CLI path module is missing, so it cannot name the environment's Node",
+    );
     return { construction: undefined, guarded: false, derived: false };
   }
   const source = maskComments(readSource(cliPath));
@@ -550,19 +568,33 @@ function checkCliLayout() {
       relPath(cliPath),
       constructions[1]?.line ?? 0,
       'layout-cli',
-      'builds `<home>/runtime/bin/node` ' + constructions.length + ' time' + (constructions.length === 1 ? '' : 's') +
-        '; the environment\'s Node is resolved once and every PATH entry derives from it',
+      'builds `<home>/runtime/bin/node` ' +
+        constructions.length +
+        ' time' +
+        (constructions.length === 1 ? '' : 's') +
+        "; the environment's Node is resolved once and every PATH entry derives from it",
     );
   }
   const nodeFunction = /function\s+runtimeNodeOf[\s\S]*?\n\}/u.exec(source);
   const guarded = nodeFunction !== null && /existsSync\(\s*candidate\s*\)/u.test(nodeFunction[0]);
   if (!guarded) {
-    violation(relPath(cliPath), constructions[0]?.line ?? 0, 'layout-cli', 'the resolved Node is not guarded by an existence check, so a first start would name a binary it does not have');
+    violation(
+      relPath(cliPath),
+      constructions[0]?.line ?? 0,
+      'layout-cli',
+      'the resolved Node is not guarded by an existence check, so a first start would name a binary it does not have',
+    );
   }
-  const derived = /function\s+runtimeBinOf[\s\S]*?runtimeNodeOf\(\s*home\s*\)/u.test(source)
-    && /function\s+childEnvironment[\s\S]*?runtimeBinOf\(\s*home\s*\)/u.test(source);
+  const derived =
+    /function\s+runtimeBinOf[\s\S]*?runtimeNodeOf\(\s*home\s*\)/u.test(source) &&
+    /function\s+childEnvironment[\s\S]*?runtimeBinOf\(\s*home\s*\)/u.test(source);
   if (!derived) {
-    violation(relPath(cliPath), 0, 'layout-cli', 'the PATH entry does not derive from the one Node resolution; the CLI assembled a second environment path');
+    violation(
+      relPath(cliPath),
+      0,
+      'layout-cli',
+      'the PATH entry does not derive from the one Node resolution; the CLI assembled a second environment path',
+    );
   }
   return { construction: constructions[0], guarded, derived };
 }
@@ -577,17 +609,37 @@ function checkCliLayout() {
  */
 function checkInstallerLayout() {
   if (!existsSync(installerPath)) {
-    violation(relPath(installerPath), 0, 'layout-install', 'the install step is missing, so it cannot judge the home\'s record');
+    violation(
+      relPath(installerPath),
+      0,
+      'layout-install',
+      "the install step is missing, so it cannot judge the home's record",
+    );
     return [];
   }
   const source = maskComments(readSource(installerPath));
   const lines = source.split('\n');
   const declarations = [
-    { kind: 'runtime', pattern: new RegExp('\\bconst\\s+runtimeDirName\\s*=\\s*([\'"])' + runtimeDirLiteral + '\\1') },
-    { kind: 'record', pattern: new RegExp('\\bconst\\s+environmentRecordFilename\\s*=\\s*([\'"])' + recordFileLiteral.replace('.', '\\.') + '\\1') },
-    { kind: 'entry', pattern: new RegExp('\\bconst\\s+environmentBinDirName\\s*=\\s*([\'"])' + binDirLiteral + '\\1') },
+    {
+      kind: 'runtime',
+      pattern: new RegExp('\\bconst\\s+runtimeDirName\\s*=\\s*([\'"])' + runtimeDirLiteral + '\\1'),
+    },
+    {
+      kind: 'record',
+      pattern: new RegExp(
+        '\\bconst\\s+environmentRecordFilename\\s*=\\s*([\'"])' +
+          recordFileLiteral.replace('.', '\\.') +
+          '\\1',
+      ),
+    },
+    {
+      kind: 'entry',
+      pattern: new RegExp(
+        '\\bconst\\s+environmentBinDirName\\s*=\\s*([\'"])' + binDirLiteral + '\\1',
+      ),
+    },
   ];
-  const found = new Map(declarations.map(declaration => [declaration.kind, []]));
+  const found = new Map(declarations.map((declaration) => [declaration.kind, []]));
   for (let index = 0; index < lines.length; index += 1) {
     for (const declaration of declarations) {
       if (!declaration.pattern.test(lines[index])) continue;
@@ -596,21 +648,48 @@ function checkInstallerLayout() {
   }
   for (const declaration of declarations) {
     const sites = found.get(declaration.kind);
-    const name = declaration.kind === 'runtime' ? runtimeDirLiteral : declaration.kind === 'record' ? recordFileLiteral : binDirLiteral;
+    const name =
+      declaration.kind === 'runtime'
+        ? runtimeDirLiteral
+        : declaration.kind === 'record'
+          ? recordFileLiteral
+          : binDirLiteral;
     if (sites.length === 0) {
-      violation(relPath(installerPath), 0, 'layout-install', 'declares no `' + name + '` layout literal; the install step must name the home layout once');
+      violation(
+        relPath(installerPath),
+        0,
+        'layout-install',
+        'declares no `' +
+          name +
+          '` layout literal; the install step must name the home layout once',
+      );
       continue;
     }
     for (const extra of sites.slice(1)) {
-      violation(relPath(installerPath), extra.line, 'layout-install', '`' + extra.text + '` is a second `' + name + '` layout literal; the install step names it once');
+      violation(
+        relPath(installerPath),
+        extra.line,
+        'layout-install',
+        '`' +
+          extra.text +
+          '` is a second `' +
+          name +
+          '` layout literal; the install step names it once',
+      );
     }
   }
 
   const constructions = [
-    { kind: 'record', pattern: /\bjoin\(\s*home\s*,\s*runtimeDirName\s*,\s*environmentRecordFilename\s*\)/ },
-    { kind: 'entry', pattern: /\bjoin\(\s*home\s*,\s*runtimeDirName\s*,\s*environmentBinDirName\b/ },
+    {
+      kind: 'record',
+      pattern: /\bjoin\(\s*home\s*,\s*runtimeDirName\s*,\s*environmentRecordFilename\s*\)/,
+    },
+    {
+      kind: 'entry',
+      pattern: /\bjoin\(\s*home\s*,\s*runtimeDirName\s*,\s*environmentBinDirName\b/,
+    },
   ];
-  const built = new Map(constructions.map(construction => [construction.kind, []]));
+  const built = new Map(constructions.map((construction) => [construction.kind, []]));
   for (let index = 0; index < lines.length; index += 1) {
     for (const construction of constructions) {
       if (!construction.pattern.test(lines[index])) continue;
@@ -624,12 +703,23 @@ function checkInstallerLayout() {
         relPath(installerPath),
         0,
         'layout-install',
-        'builds no `join(home, runtimeDirName, …)` ' + construction.kind + ' path; the install step must derive the layout from the home once',
+        'builds no `join(home, runtimeDirName, …)` ' +
+          construction.kind +
+          ' path; the install step must derive the layout from the home once',
       );
       continue;
     }
     for (const extra of sites.slice(1)) {
-      violation(relPath(installerPath), extra.line, 'layout-install', '`' + extra.text + '` is a second ' + construction.kind + ' path built from the home layout; the install step derives it once');
+      violation(
+        relPath(installerPath),
+        extra.line,
+        'layout-install',
+        '`' +
+          extra.text +
+          '` is a second ' +
+          construction.kind +
+          ' path built from the home layout; the install step derives it once',
+      );
     }
   }
   return { declarations, found, constructions, built };
@@ -647,38 +737,103 @@ function main() {
       console.error(label + ' ' + where + ': ' + entry.message);
     }
     console.error(
-      label + ' FAIL ' + violations.length + ' violation' + (violations.length === 1 ? '' : 's') + ' in ' +
+      label +
+        ' FAIL ' +
+        violations.length +
+        ' violation' +
+        (violations.length === 1 ? '' : 's') +
+        ' in ' +
         (relPath(repoRoot) || '.'),
     );
     process.exit(1);
   }
 
-  console.log(label + ' read ' + ambient.files.length + ' files under packages/*/src/ and packages/*/client/ (comments and string literals masked)');
   console.log(
-    label + '   ' + ambient.reads.length + ' ambient read' + (ambient.reads.length === 1 ? '' : 's') + ' (`process.env`, `process.execPath`), all in ' + relPath(runtimeSourceDir) + '/',
+    label +
+      ' read ' +
+      ambient.files.length +
+      ' files under packages/*/src/ and packages/*/client/ (comments and string literals masked)',
+  );
+  console.log(
+    label +
+      '   ' +
+      ambient.reads.length +
+      ' ambient read' +
+      (ambient.reads.length === 1 ? '' : 's') +
+      ' (`process.env`, `process.execPath`), all in ' +
+      relPath(runtimeSourceDir) +
+      '/',
   );
   if (seam.provider !== undefined) {
-    console.log(label + '   ' + relPath(seam.provider.path) + ':' + seam.provider.line + '  provides  ctx.provide(\'uniterraRuntime\', …)');
+    console.log(
+      label +
+        '   ' +
+        relPath(seam.provider.path) +
+        ':' +
+        seam.provider.line +
+        "  provides  ctx.provide('uniterraRuntime', …)",
+    );
   }
   if (seam.consumer !== undefined) {
-    console.log(label + '   ' + relPath(consumerPath) + ':' + seam.consumer.line + '  consumes  ctx.get(\'uniterraRuntime\')');
+    console.log(
+      label +
+        '   ' +
+        relPath(consumerPath) +
+        ':' +
+        seam.consumer.line +
+        "  consumes  ctx.get('uniterraRuntime')",
+    );
   }
   if (cli.construction !== undefined) {
-    console.log(label + '   ' + relPath(cliPath) + ':' + cli.construction.line + '  env-node ' + cli.construction.text);
+    console.log(
+      label +
+        '   ' +
+        relPath(cliPath) +
+        ':' +
+        cli.construction.line +
+        '  env-node ' +
+        cli.construction.text,
+    );
   }
   for (const declaration of installer.declarations) {
     for (const site of installer.found.get(declaration.kind)) {
-      const name = declaration.kind === 'runtime' ? runtimeDirLiteral : declaration.kind === 'record' ? recordFileLiteral : binDirLiteral;
-      console.log(label + '   ' + relPath(installerPath) + ':' + site.line + '  layout   `' + name + '` declared once');
+      const name =
+        declaration.kind === 'runtime'
+          ? runtimeDirLiteral
+          : declaration.kind === 'record'
+            ? recordFileLiteral
+            : binDirLiteral;
+      console.log(
+        label +
+          '   ' +
+          relPath(installerPath) +
+          ':' +
+          site.line +
+          '  layout   `' +
+          name +
+          '` declared once',
+      );
     }
   }
   for (const construction of installer.constructions) {
     for (const site of installer.built.get(construction.kind)) {
-      console.log(label + '   ' + relPath(installerPath) + ':' + site.line + '  layout   `' + construction.kind + '` path derived once');
+      console.log(
+        label +
+          '   ' +
+          relPath(installerPath) +
+          ':' +
+          site.line +
+          '  layout   `' +
+          construction.kind +
+          '` path derived once',
+      );
     }
   }
   console.log(
-    label + ' ok — the environment is owned once: ' + ambient.files.length + ' bundle files read, ' +
+    label +
+      ' ok — the environment is owned once: ' +
+      ambient.files.length +
+      ' bundle files read, ' +
       'ambient reads only in the environment bundle, one provider, one consumer, one CLI layout, one install layout',
   );
 }

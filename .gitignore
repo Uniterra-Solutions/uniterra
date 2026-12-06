@@ -5,12 +5,9 @@ node_modules/
 # build output (the vendored dsh tree emits lib/, dist/ and .dsh-build/)
 lib/
 dist/
-# ...except the bench's and the CLI's own source, which happen to live under lib/
-!testing/bench/lib/
+# ...except the CLI's own source, which happens to live under lib/
 !bin/lib/
 
-# flow models generate their arrays on every run; they are never committed
-testing/generated/
 .dsh-build/
 *.tsbuildinfo
 

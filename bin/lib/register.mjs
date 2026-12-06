@@ -9,11 +9,20 @@
  * not foreign: that is the registration an upgrade is meant to replace.
  */
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { runInherit } from './process.mjs';
 import { childEnvironment, logPathOf } from './paths.mjs';
+import { runInherit } from './process.mjs';
 
 /** The launch agent's label. */
 export const SERVICE_LABEL = 'com.uniterra.gateway';
@@ -153,7 +162,10 @@ _uniterra "\$@"
  */
 function pointsAt(path, launcher) {
   try {
-    return lstatSync(path).isSymbolicLink() && resolve(dirname(path), readlinkSync(path)) === resolve(launcher);
+    return (
+      lstatSync(path).isSymbolicLink() &&
+      resolve(dirname(path), readlinkSync(path)) === resolve(launcher)
+    );
   } catch {
     return false;
   }
@@ -172,7 +184,9 @@ function deliveryTreeOf(target) {
   const tree = resolve(dirname(target), '..');
   if (!existsSync(join(tree, 'bin', 'uniterra'))) return undefined;
   try {
-    const manifest = JSON.parse(readFileSync(join(tree, 'packages', 'uniterra', 'package.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(tree, 'packages', 'uniterra', 'package.json'), 'utf8'),
+    );
     return manifest?.name === '@uniterra-solutions/uniterra' ? tree : undefined;
   } catch {
     return undefined;

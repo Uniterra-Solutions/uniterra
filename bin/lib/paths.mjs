@@ -23,8 +23,12 @@ export function installationRootOf(entry) {
  */
 export function productVersionOf(root) {
   try {
-    const manifest = JSON.parse(readFileSync(join(root, 'packages', 'uniterra', 'package.json'), 'utf8'));
-    return typeof manifest.version === 'string' && manifest.version !== '' ? manifest.version : '0.0.0';
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'packages', 'uniterra', 'package.json'), 'utf8'),
+    );
+    return typeof manifest.version === 'string' && manifest.version !== ''
+      ? manifest.version
+      : '0.0.0';
   } catch {
     return '0.0.0';
   }
@@ -56,7 +60,8 @@ export function sourceRootOf(env = process.env) {
   const explicit = env.UNITERRA_SOURCE_DIR;
   if (typeof explicit === 'string' && explicit !== '') return resolve(explicit);
   const data = env.XDG_DATA_HOME;
-  const base = typeof data === 'string' && data !== '' ? resolve(data) : join(homedir(), '.local', 'share');
+  const base =
+    typeof data === 'string' && data !== '' ? resolve(data) : join(homedir(), '.local', 'share');
   return join(base, 'uniterra', 'source');
 }
 
@@ -86,7 +91,9 @@ export function runtimeBinOf(home) {
  * @returns {string | undefined} the absolute path, or undefined.
  */
 function onPath(command) {
-  for (const directory of (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':')) {
+  for (const directory of (process.env.PATH ?? '').split(
+    process.platform === 'win32' ? ';' : ':',
+  )) {
     if (directory === '') continue;
     const candidate = join(directory, command);
     try {
@@ -124,7 +131,8 @@ export function launcherOf(root, home) {
   const explicit = process.env.UNITERRA_DSH;
   if (typeof explicit === 'string' && explicit !== '') return { command: explicit, args: [] };
   const vendored = join(root, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js');
-  if (existsSync(vendored)) return { command: runtimeNodeOf(home) ?? process.execPath, args: [vendored] };
+  if (existsSync(vendored))
+    return { command: runtimeNodeOf(home) ?? process.execPath, args: [vendored] };
   const installed = onPath('dsh');
   if (installed !== undefined) return { command: installed, args: [] };
   return { command: 'dsh', args: [] };
@@ -143,7 +151,9 @@ export function childEnvironment(home, extra = {}) {
   return {
     ...process.env,
     DSH_HOME: home,
-    ...(bin === undefined ? {} : { PATH: `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH ?? ''}` }),
+    ...(bin === undefined
+      ? {}
+      : { PATH: `${bin}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH ?? ''}` }),
     ...extra,
   };
 }
@@ -171,8 +181,10 @@ export function deliveryOf(home) {
   try {
     const record = JSON.parse(readFileSync(join(home, 'source.json'), 'utf8'));
     return {
-      version: typeof record?.version === 'string' && record.version !== '' ? record.version : undefined,
-      source: typeof record?.source === 'string' && record.source !== '' ? record.source : undefined,
+      version:
+        typeof record?.version === 'string' && record.version !== '' ? record.version : undefined,
+      source:
+        typeof record?.source === 'string' && record.source !== '' ? record.source : undefined,
     };
   } catch {
     return {};

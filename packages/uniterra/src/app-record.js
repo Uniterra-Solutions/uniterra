@@ -12,14 +12,14 @@
  * build artefact, and the home is the one place the product owns.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** The record format this reader understands; another number is another format. */
-const RECORD_SCHEMA_VERSION = 1
+const RECORD_SCHEMA_VERSION = 1;
 
 /** The directory a home keeps this product's own records in. */
-const RECORD_DIRECTORY = 'uniterra'
+const RECORD_DIRECTORY = 'uniterra';
 
 /**
  * The record of one published application.
@@ -50,7 +50,7 @@ const RECORD_DIRECTORY = 'uniterra'
  * @returns whether it is a non-null, non-array object.
  */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -61,10 +61,11 @@ function isPlainObject(value) {
  * @throws when the field is present and is not a string.
  */
 function optionalString(record, field) {
-  const value = record[field]
-  if (value === undefined) return ''
-  if (typeof value !== 'string') throw new Error(`"${field}" must be a string, got ${JSON.stringify(value)}`)
-  return value
+  const value = record[field];
+  if (value === undefined) return '';
+  if (typeof value !== 'string')
+    throw new Error(`"${field}" must be a string, got ${JSON.stringify(value)}`);
+  return value;
 }
 
 /**
@@ -75,11 +76,11 @@ function optionalString(record, field) {
  * @throws when the field is not a non-empty string.
  */
 function requireString(record, field) {
-  const value = record[field]
+  const value = record[field];
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`)
+    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`);
   }
-  return value
+  return value;
 }
 
 /**
@@ -88,7 +89,7 @@ function requireString(record, field) {
  * @returns the record's absolute path.
  */
 export function appRecordPath(home) {
-  return join(home, RECORD_DIRECTORY, 'desktop-app.json')
+  return join(home, RECORD_DIRECTORY, 'desktop-app.json');
 }
 
 /**
@@ -97,23 +98,25 @@ export function appRecordPath(home) {
  * @returns the read result; a torn or foreign file is unreadable, never trusted.
  */
 export function readAppRecord(path) {
-  let raw
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'absent' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'absent' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   try {
-    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object')
+    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object');
     if (parsed.schemaVersion !== RECORD_SCHEMA_VERSION) {
-      throw new Error(`schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`)
+      throw new Error(
+        `schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`,
+      );
     }
     return {
       kind: 'ok',
@@ -129,9 +132,12 @@ export function readAppRecord(path) {
         installedPath: optionalString(parsed, 'installedPath'),
         installedFrom: optionalString(parsed, 'installedFrom'),
       },
-    }
+    };
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not a usable application record: ${error.message}` }
+    return {
+      kind: 'unreadable',
+      detail: `${path} is not a usable application record: ${error.message}`,
+    };
   }
 }
 
@@ -145,14 +151,17 @@ export function readAppRecord(path) {
  *   is removed first.
  */
 export function writeAppRecord(path, record) {
-  mkdirSync(dirname(path), { recursive: true })
-  const temporary = `${path}.${String(process.pid)}.tmp`
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${String(process.pid)}.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, ...record }, null, 2)}\n`)
-    renameSync(temporary, path)
+    writeFileSync(
+      temporary,
+      `${JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, ...record }, null, 2)}\n`,
+    );
+    renameSync(temporary, path);
   } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }
 
@@ -162,7 +171,7 @@ export function writeAppRecord(path, record) {
  * @param path - the record's absolute path.
  */
 export function removeAppRecord(path) {
-  rmSync(path, { force: true })
+  rmSync(path, { force: true });
 }
 
 /**
@@ -175,25 +184,52 @@ export function removeAppRecord(path) {
  * @param options.shellDigest - the digest of the shell this checkout would package.
  * @returns the verdict and the sentence the verb prints for it.
  */
-export function judgeAppState({ recordPath, repository, appPath, productName, identifier, shellDigest }) {
-  const read = readAppRecord(recordPath)
-  if (read.kind === 'absent') return { published: false, detail: `no published application is recorded at ${recordPath}` }
-  if (read.kind === 'unreadable') return { published: false, detail: `the application record is unusable (${read.detail})` }
-  const record = read.record
+export function judgeAppState({
+  recordPath,
+  repository,
+  appPath,
+  productName,
+  identifier,
+  shellDigest,
+}) {
+  const read = readAppRecord(recordPath);
+  if (read.kind === 'absent')
+    return { published: false, detail: `no published application is recorded at ${recordPath}` };
+  if (read.kind === 'unreadable')
+    return { published: false, detail: `the application record is unusable (${read.detail})` };
+  const record = read.record;
   if (record.productName !== productName || record.identifier !== identifier) {
-    return { published: false, detail: `the application record at ${recordPath} describes ${record.productName} (${record.identifier}), not ${productName} (${identifier})` }
+    return {
+      published: false,
+      detail: `the application record at ${recordPath} describes ${record.productName} (${record.identifier}), not ${productName} (${identifier})`,
+    };
   }
   if (record.repository !== repository) {
-    return { published: false, detail: `the application record at ${recordPath} belongs to ${record.repository}, not to this checkout (${repository})` }
+    return {
+      published: false,
+      detail: `the application record at ${recordPath} belongs to ${record.repository}, not to this checkout (${repository})`,
+    };
   }
   if (record.shellDigest !== shellDigest) {
-    return { published: false, detail: `the application recorded at ${recordPath} was packaged from another build of this shell` }
+    return {
+      published: false,
+      detail: `the application recorded at ${recordPath} was packaged from another build of this shell`,
+    };
   }
   if (record.appPath !== appPath) {
-    return { published: false, detail: `the application record at ${recordPath} names ${record.appPath}, not ${appPath}` }
+    return {
+      published: false,
+      detail: `the application record at ${recordPath} names ${record.appPath}, not ${appPath}`,
+    };
   }
   if (!existsSync(appPath)) {
-    return { published: false, detail: `the application recorded at ${recordPath} is no longer on disk (${appPath})` }
+    return {
+      published: false,
+      detail: `the application recorded at ${recordPath} is no longer on disk (${appPath})`,
+    };
   }
-  return { published: true, detail: `the application recorded at ${recordPath} is present (${record.version})` }
+  return {
+    published: true,
+    detail: `the application recorded at ${recordPath} is present (${record.version})`,
+  };
 }

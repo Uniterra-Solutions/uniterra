@@ -10,7 +10,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  costLinesOf, missingToolLinesOf, missingToolsOf, requiredTools, STAGES, stageDoneLineOf, stageLineOf, stageReporter,
+  costLinesOf,
+  missingToolLinesOf,
+  missingToolsOf,
+  requiredTools,
+  STAGES,
+  stageDoneLineOf,
+  stageLineOf,
+  stageReporter,
 } from './install-report.mjs';
 
 describe('the cost before anything is downloaded', () => {
@@ -37,7 +44,10 @@ describe('the cost before anything is downloaded', () => {
 
 describe('the tools a build needs', () => {
   it('checks git and a C compiler', () => {
-    assert.deepEqual(requiredTools().map(tool => tool.command), ['git', 'cc']);
+    assert.deepEqual(
+      requiredTools().map((tool) => tool.command),
+      ['git', 'cc'],
+    );
   });
 
   it('reports nothing missing on a machine that has both', () => {
@@ -46,9 +56,9 @@ describe('the tools a build needs', () => {
   });
 
   it('names the missing tool, how to install it, and that nothing was downloaded', () => {
-    const { missing } = missingToolsOf(command => (command === 'cc'
-      ? { status: null, error: new Error('ENOENT') }
-      : { status: 0 }));
+    const { missing } = missingToolsOf((command) =>
+      command === 'cc' ? { status: null, error: new Error('ENOENT') } : { status: 0 },
+    );
     assert.equal(missing.length, 1);
     assert.equal(missing[0].command, 'cc');
     const text = missingToolLinesOf(missing).join('\n');
@@ -66,13 +76,22 @@ describe('the tools a build needs', () => {
 describe('the stages a person watches', () => {
   it('has a fixed, small number of named stages', () => {
     assert.equal(STAGES.length, 4);
-    assert.deepEqual(STAGES.map(stage => stage.id), ['download', 'unpack', 'dependencies', 'build']);
+    assert.deepEqual(
+      STAGES.map((stage) => stage.id),
+      ['download', 'unpack', 'dependencies', 'build'],
+    );
   });
 
   it('puts n of N on every stage', () => {
     for (let index = 0; index < STAGES.length; index += 1) {
-      assert.match(stageLineOf(index, STAGES[index], STAGES.length), new RegExp(`^\\[${String(index + 1)}/4\\]`));
-      assert.match(stageDoneLineOf(index, STAGES[index], STAGES.length), new RegExp(`^\\[${String(index + 1)}/4\\]`));
+      assert.match(
+        stageLineOf(index, STAGES[index], STAGES.length),
+        new RegExp(`^\\[${String(index + 1)}/4\\]`),
+      );
+      assert.match(
+        stageDoneLineOf(index, STAGES[index], STAGES.length),
+        new RegExp(`^\\[${String(index + 1)}/4\\]`),
+      );
     }
   });
 
@@ -93,23 +112,32 @@ describe('the stages a person watches', () => {
 
   it('leaves one line per finished stage in the scrollback', () => {
     const written = [];
-    const reporter = stageReporter({ interactive: true, write: text => written.push(text) });
+    const reporter = stageReporter({ interactive: true, write: (text) => written.push(text) });
     reporter.stage(0);
     reporter.done(0);
     reporter.stage(1);
     reporter.done(1);
-    assert.equal(written.filter(line => line.trimEnd().endsWith('done')).length, 2);
-    assert.equal(written.every(line => line.endsWith('\n')), true);
-    assert.equal(written.some(line => line.includes('\r')), false);
+    assert.equal(written.filter((line) => line.trimEnd().endsWith('done')).length, 2);
+    assert.equal(
+      written.every((line) => line.endsWith('\n')),
+      true,
+    );
+    assert.equal(
+      written.some((line) => line.includes('\r')),
+      false,
+    );
   });
 
   it('writes one plain line per stage to a pipe, with no cursor rewriting', () => {
     const written = [];
-    const reporter = stageReporter({ interactive: false, write: text => written.push(text) });
+    const reporter = stageReporter({ interactive: false, write: (text) => written.push(text) });
     reporter.stage(0);
     reporter.stage(3);
     assert.equal(written.length, 2);
-    assert.equal(written.some(line => line.includes('\r')), false);
+    assert.equal(
+      written.some((line) => line.includes('\r')),
+      false,
+    );
   });
 });
 
@@ -118,7 +146,8 @@ describe('the stages a person watches', () => {
 describe('stopping an install cleans what it wrote and nothing else', () => {
   it('removes a staging directory and a half-written download', async () => {
     const { cleanPartialInstall } = await import('./install-report.mjs');
-    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = process.getBuiltinModule('node:fs');
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } =
+      process.getBuiltinModule('node:fs');
     const { tmpdir } = process.getBuiltinModule('node:os');
     const { join } = process.getBuiltinModule('node:path');
     const root = mkdtempSync(join(tmpdir(), 'uniterra-partial-'));
@@ -137,7 +166,8 @@ describe('stopping an install cleans what it wrote and nothing else', () => {
 
   it('leaves a completed tree, a completed archive and the cache alone', async () => {
     const { cleanPartialInstall } = await import('./install-report.mjs');
-    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = process.getBuiltinModule('node:fs');
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } =
+      process.getBuiltinModule('node:fs');
     const { tmpdir } = process.getBuiltinModule('node:os');
     const { join } = process.getBuiltinModule('node:path');
     const root = mkdtempSync(join(tmpdir(), 'uniterra-partial-'));
@@ -189,8 +219,11 @@ describe('an unpacked archive goes into one bounded cache', () => {
   });
 
   it('drops the oldest entries once the cache is over its limit', async () => {
-    const { parkArchive, archiveCacheOf, ARCHIVE_CACHE_LIMIT } = await import('./install-report.mjs');
-    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } = process.getBuiltinModule('node:fs');
+    const { parkArchive, archiveCacheOf, ARCHIVE_CACHE_LIMIT } = await import(
+      './install-report.mjs'
+    );
+    const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } =
+      process.getBuiltinModule('node:fs');
     const { tmpdir } = process.getBuiltinModule('node:os');
     const { join } = process.getBuiltinModule('node:path');
     const root = mkdtempSync(join(tmpdir(), 'uniterra-park-'));
@@ -207,9 +240,19 @@ describe('an unpacked archive goes into one bounded cache', () => {
       assert.equal(outcome.parked, true);
       assert.ok(outcome.dropped.length > 0, 'the cache must drop entries to stay bounded');
       const { readdirSync, statSync } = process.getBuiltinModule('node:fs');
-      const total = readdirSync(cache).reduce((sum, name) => sum + statSync(join(cache, name)).size, 0);
-      assert.ok(total <= ARCHIVE_CACHE_LIMIT, `cache holds ${String(total)}, over ${String(ARCHIVE_CACHE_LIMIT)}`);
-      assert.equal(existsSync(join(cache, 'uniterra-9.9.9.tar.gz')), true, 'the newest entry stays');
+      const total = readdirSync(cache).reduce(
+        (sum, name) => sum + statSync(join(cache, name)).size,
+        0,
+      );
+      assert.ok(
+        total <= ARCHIVE_CACHE_LIMIT,
+        `cache holds ${String(total)}, over ${String(ARCHIVE_CACHE_LIMIT)}`,
+      );
+      assert.equal(
+        existsSync(join(cache, 'uniterra-9.9.9.tar.gz')),
+        true,
+        'the newest entry stays',
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -227,7 +270,7 @@ describe('an unpacked archive goes into one bounded cache', () => {
         writeFileSync(archive, 'x'.repeat(100));
         parkArchive(archive, root);
       }
-      const beside = readdirSync(root).filter(name => name.endsWith('.tar.gz'));
+      const beside = readdirSync(root).filter((name) => name.endsWith('.tar.gz'));
       assert.deepEqual(beside, [], 'no archive may sit beside the version trees');
       assert.equal(readdirSync(archiveCacheOf(root)).length, 3);
     } finally {

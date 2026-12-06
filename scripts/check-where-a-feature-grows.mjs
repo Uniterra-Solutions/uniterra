@@ -47,8 +47,8 @@ function probeFile(source) {
   const name = 'zz-experiment.mjs';
   writeFileSync(join(remote, name), source);
   try {
-    const stray = probe.strayComponentImports().filter(one => one.file === name);
-    const door = probe.remoteModuleNames().filter(one => one === name).length;
+    const stray = probe.strayComponentImports().filter((one) => one.file === name);
+    const door = probe.remoteModuleNames().filter((one) => one === name).length;
     return { stray, listed: door === 1 };
   } finally {
     rmSync(join(remote, name));
@@ -63,13 +63,15 @@ const widened = door.replace(
   "  tunnel: ['open', 'close'],",
   "  tunnel: ['open', 'close'],\n  jump: ['through'],",
 );
-const a1 = probeFile('// joins the door as a new domain\nexport const jump = async () => (await import("./transport.mjs")).transport;');
+const a1 = probeFile(
+  '// joins the door as a new domain\nexport const jump = async () => (await import("./transport.mjs")).transport;',
+);
 const a1Interface = /jump: \['through'\]/u.test(widened);
 record(
   'A1 a new domain added to the door is a visible interface decision',
   a1Interface && a1.stray.length === 0 ? 'PASS' : 'FAIL',
   `the door's interface can carry \`jump: ['through']\` (${a1Interface}); ` +
-  `a core module beside it has no stray import (${a1.stray.length}) — this is the narrow door holding`,
+    `a core module beside it has no stray import (${a1.stray.length}) — this is the narrow door holding`,
 );
 
 // A2 — the old way: reach into the bundle from a command file.
@@ -101,17 +103,26 @@ let b = 'FAIL';
 let bDetail = '';
 try {
   copyFileSync(bundleTransport, `${bundleTransport}.bak`);
-  writeFileSync(bundleTransport, backup.replace(
-    '  backend: Object.freeze({',
-    '  jump: Object.freeze({\n    through: () => {},\n  }),\n  backend: Object.freeze({',
-  ));
+  writeFileSync(
+    bundleTransport,
+    backup.replace(
+      '  backend: Object.freeze({',
+      '  jump: Object.freeze({\n    through: () => {},\n  }),\n  backend: Object.freeze({',
+    ),
+  );
   try {
-    execSync(`"${process.execPath}" --test ${join(repo, 'bin', 'lib', 'remote.test.mjs')}`, { stdio: 'pipe' });
+    execSync(`"${process.execPath}" --test ${join(repo, 'bin', 'lib', 'remote.test.mjs')}`, {
+      stdio: 'pipe',
+    });
     b = 'FAIL';
     bDetail = 'a fifth domain grew in the bundle and every test stayed green';
   } catch (error) {
     const out = String(error.stdout ?? '');
-    const named = out.split('\n').filter(line => line.includes('✖')).slice(0, 2).join(' | ');
+    const named = out
+      .split('\n')
+      .filter((line) => line.includes('✖'))
+      .slice(0, 2)
+      .join(' | ');
     b = 'PASS';
     bDetail = `refused by: ${named.trim()}`;
   }
@@ -123,9 +134,10 @@ record('B1 a fifth domain offered by the bundle is refused at the boundary', b, 
 
 console.log('\n=== C. ORPHAN: a domain in the interface no command ever calls ===\n');
 
-const coreSource = probe.remoteModuleNames()
-  .filter(name => name !== 'transport.mjs' && name !== 'probe.mjs')
-  .map(name => probe.readRemoteModule(name))
+const coreSource = probe
+  .remoteModuleNames()
+  .filter((name) => name !== 'transport.mjs' && name !== 'probe.mjs')
+  .map((name) => probe.readRemoteModule(name))
   .join('\n');
 // A domain is asked when a core module reads it off the transport: `.domain.`
 // or the optional-chain form `?.domain`, which is how the credential decision
@@ -147,7 +159,7 @@ record(
 const dirty = execSync('git status --short', { cwd: repo, encoding: 'utf8' }).trim();
 console.log(`\n=== the tree after the experiments: ${dirty === '' ? 'clean' : dirty} ===`);
 
-const failed = results.filter(one => one.outcome !== 'PASS');
+const failed = results.filter((one) => one.outcome !== 'PASS');
 console.log(`\n=== VERDICT: ${results.length - failed.length}/${results.length} hold ===`);
 for (const one of failed) console.log(`  NOT HELD — ${one.experiment}`);
 process.exit(failed.length === 0 ? 0 : 1);

@@ -36,7 +36,7 @@
  * line. The check is read-only.
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -53,7 +53,15 @@ const gatewayProfilePath = join(repoRoot, 'profiles', 'gateway', 'package.json')
 const statePath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'state.js');
 const gatewayIndexPath = join(repoRoot, 'packages', 'uniterra-gateway', 'src', 'index.js');
 const vendorMainPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'src', 'main.ts');
-const vendorBrandPath = join(repoRoot, 'vendor', 'dsh-harness', 'apps', 'desktop', 'scripts', 'desktop-brand.mjs');
+const vendorBrandPath = join(
+  repoRoot,
+  'vendor',
+  'dsh-harness',
+  'apps',
+  'desktop',
+  'scripts',
+  'desktop-brand.mjs',
+);
 const brandPath = join(repoRoot, 'packages', 'uniterra', 'src', 'brand.js');
 
 /**
@@ -71,13 +79,20 @@ async function commandsOfHelp() {
   try {
     const module = await import(pathToFileURL(helpPath).href);
     if (!Array.isArray(module.COMMANDS) || module.COMMANDS.length === 0) {
-      violations.push({ file: rel(helpPath), line: 0, rule: 'command-list', message: 'the help module exports no command list' });
+      violations.push({
+        file: rel(helpPath),
+        line: 0,
+        rule: 'command-list',
+        message: 'the help module exports no command list',
+      });
       return [];
     }
     return module.COMMANDS;
   } catch (error) {
     violations.push({
-      file: rel(helpPath), line: 0, rule: 'command-list',
+      file: rel(helpPath),
+      line: 0,
+      rule: 'command-list',
       message: `the help module cannot be imported (${String(error?.message ?? error)})`,
     });
     return [];
@@ -107,7 +122,13 @@ function rel(path) {
 
 function read(path, { required = true } = {}) {
   if (!existsSync(path)) {
-    if (required) violations.push({ file: rel(path), line: 0, rule: 'missing', message: 'the file this rule reads does not exist' });
+    if (required)
+      violations.push({
+        file: rel(path),
+        line: 0,
+        rule: 'missing',
+        message: 'the file this rule reads does not exist',
+      });
     return '';
   }
   return readFileSync(path, 'utf8');
@@ -118,10 +139,24 @@ function lineOf(source, needle) {
   return index < 0 ? 0 : source.slice(0, index).split('\n').length;
 }
 
+/**
+ * The same source with every whitespace run collapsed to one space.
+ * @param source - the file's text.
+ * @returns {string} the text with its whitespace runs collapsed.
+ */
+function spaced(source) {
+  return source.replace(/\s+/gu, ' ');
+}
+
 function require(source, needle, file, rule, message) {
   if (!source.includes(needle)) {
-    violations.push({ file: rel(file), line: 0, rule, message });
-    return false;
+    // A run formatted across lines is still the same run of arguments:
+    // `'--no-open',` on its own line names the flag exactly as before.
+    const tooWide = needle.startsWith("'--") && spaced(source).includes(spaced(needle));
+    if (!tooWide) {
+      violations.push({ file: rel(file), line: 0, rule, message });
+      return false;
+    }
   }
   return true;
 }
@@ -135,18 +170,40 @@ function checkEntry() {
   const source = read(entryPath);
   if (source === '') return;
   if (!source.startsWith('#!/usr/bin/env node\n')) {
-    violations.push({ file: rel(entryPath), line: 1, rule: 'entry-shebang', message: 'the entry is not a Node program' });
+    violations.push({
+      file: rel(entryPath),
+      line: 1,
+      rule: 'entry-shebang',
+      message: 'the entry is not a Node program',
+    });
   }
   try {
     const mode = statSync(entryPath).mode;
-    if ((mode & 0o111) === 0) violations.push({ file: rel(entryPath), line: 1, rule: 'entry-executable', message: 'the entry is not executable' });
+    if ((mode & 0o111) === 0)
+      violations.push({
+        file: rel(entryPath),
+        line: 1,
+        rule: 'entry-executable',
+        message: 'the entry is not executable',
+      });
   } catch {
-    violations.push({ file: rel(entryPath), line: 0, rule: 'entry-executable', message: 'the entry mode cannot be read' });
+    violations.push({
+      file: rel(entryPath),
+      line: 0,
+      rule: 'entry-executable',
+      message: 'the entry mode cannot be read',
+    });
   }
   require(source, "from './lib/", entryPath, 'entry-delegation', 'the entry does not delegate to bin/lib');
   require(source, 'assertProductHome', entryPath, 'home-guard', 'the entry does not call the home guard');
   require(source, 'unknown-command', entryPath, 'unknown-command', 'an unknown command is not refused by name');
-  forbid(source, 'exec dsh', entryPath, 'second-launcher', 'the entry hands over to a second launcher with exec');
+  forbid(
+    source,
+    'exec dsh',
+    entryPath,
+    'second-launcher',
+    'the entry hands over to a second launcher with exec',
+  );
 }
 
 /**
@@ -176,29 +233,38 @@ async function checkCommands() {
   // Direction one: every command the help offers is really dispatched.
   for (const command of commands) {
     if (!helpSource.includes(`'${command}'`)) {
-      violations.push({ file: rel(helpPath), line: 0, rule: 'command-help', message: `the help list names ${command} but does not mention it in its text` });
+      violations.push({
+        file: rel(helpPath),
+        line: 0,
+        rule: 'command-help',
+        message: `the help list names ${command} but does not mention it in its text`,
+      });
       continue;
     }
     if (command === 'help' || command === 'version') continue;
     const line = lineOf(source, `case '${command}':`);
     if (line === 0) {
       violations.push({
-        file: rel(entryPath), line: 0, rule: 'command-dispatch',
+        file: rel(entryPath),
+        line: 0,
+        rule: 'command-dispatch',
         message: `the help offers ${JSON.stringify(command)}, which the entry does not dispatch`,
       });
     }
   }
 
   // Direction two: every command the entry can dispatch is offered.
-  const dispatched = new Set()
-  for (const match of source.matchAll(/case '([a-z][a-z-]*)':/gu)) dispatched.add(match[1])
-  for (const word of DISPATCH_NON_COMMANDS) dispatched.delete(word)
+  const dispatched = new Set();
+  for (const match of source.matchAll(/case '([a-z][a-z-]*)':/gu)) dispatched.add(match[1]);
+  for (const word of DISPATCH_NON_COMMANDS) dispatched.delete(word);
   for (const word of dispatched) {
     if (!commands.includes(word)) {
       violations.push({
-        file: rel(entryPath), line: lineOf(source, `case '${word}':`), rule: 'command-undocumented',
+        file: rel(entryPath),
+        line: lineOf(source, `case '${word}':`),
+        rule: 'command-undocumented',
         message: `the entry dispatches ${JSON.stringify(word)}, which the command list does not name`,
-      })
+      });
     }
   }
 
@@ -208,9 +274,11 @@ async function checkCommands() {
   for (const word of DISPATCH_NON_COMMANDS) {
     if (!source.includes(`'${word}'`)) {
       violations.push({
-        file: rel(entryPath), line: 0, rule: 'command-undocumented',
+        file: rel(entryPath),
+        line: 0,
+        rule: 'command-undocumented',
         message: `the dispatch exempts ${JSON.stringify(word)}, which the entry does not handle`,
-      })
+      });
     }
   }
 
@@ -235,9 +303,9 @@ function remoteCommandFiles() {
     return read(single, { required: false }) === '' ? [] : [single];
   }
   return readdirSync(directory)
-    .filter(name => name.endsWith('.mjs'))
+    .filter((name) => name.endsWith('.mjs'))
     .sort()
-    .map(name => join(directory, name));
+    .map((name) => join(directory, name));
 }
 
 /**
@@ -247,23 +315,25 @@ function remoteCommandFiles() {
  */
 async function checkCommandOwners() {
   const remoteFiles = remoteCommandFiles();
-  const remoteSource = remoteFiles.map(path => read(path)).join('\n');
+  const remoteSource = remoteFiles.map((path) => read(path)).join('\n');
   if (remoteSource !== '') {
     // The subject is the feature, not one file of it: a rule broken in the
     // second module is still this feature's, and `require` names the path it is
     // told. This used to pass an object here (`{ file, line }`), which the
     // reporting path cannot turn into a relative name — so the first tree that
     // broke either rule crashed the gate instead of failing it.
-    const named = remoteFiles.find(path => !read(path).includes('../../../packages/uniterra/src/remote-record.js'))
-      ?? remoteFiles[0]
-      ?? join(repoRoot, 'bin', 'lib', 'remote');
-    require(remoteSource, "../../../packages/uniterra/src/remote-record.js'", named,
-      'remote-owner', 'the remote command does not read the one module that owns the record');
-    require(remoteSource, "from '../../../packages/uniterra/src/remote-messages.js'", named,
-      'remote-sentences', 'the remote command writes its own sentences instead of using the shared table');
+    const named =
+      remoteFiles.find(
+        (path) => !read(path).includes('../../../packages/uniterra/src/remote-record.js'),
+      ) ??
+      remoteFiles[0] ??
+      join(repoRoot, 'bin', 'lib', 'remote');
+    require(remoteSource, "../../../packages/uniterra/src/remote-record.js'", named, 'remote-owner', 'the remote command does not read the one module that owns the record');
+    require(remoteSource, "from '../../../packages/uniterra/src/remote-messages.js'", named, 'remote-sentences', 'the remote command writes its own sentences instead of using the shared table');
   }
-  require(read(remoteMessagesPath), 'REMOTE_FAILURES', remoteMessagesPath,
-    'remote-sentences', 'the shared sentence table is gone');
+  require(read(
+    remoteMessagesPath,
+  ), 'REMOTE_FAILURES', remoteMessagesPath, 'remote-sentences', 'the shared sentence table is gone');
   checkRemoteFields();
 }
 
@@ -280,28 +350,50 @@ function checkRemoteFields() {
   if (source === '') return;
   const block = /export const MUTABLE_FIELDS = \[([\s\S]*?)\n\]/u.exec(source);
   if (block === null) {
-    violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: 'the mutable-field table is gone' });
+    violations.push({
+      file: rel(remoteRecordPath),
+      line: 0,
+      rule: 'remote-fields',
+      message: 'the mutable-field table is gone',
+    });
     return;
   }
-  const fields = [...block[1].matchAll(/field: '([^']+)', changedBy: \[([^\]]*)\]/gu)]
+  const fields = [...block[1].matchAll(/field: '([^']+)', changedBy: \[([^\]]*)\]/gu)];
   if (fields.length === 0) {
-    violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: 'the mutable-field table names no field' });
+    violations.push({
+      file: rel(remoteRecordPath),
+      line: 0,
+      rule: 'remote-fields',
+      message: 'the mutable-field table names no field',
+    });
     return;
   }
-  const remoteSource = remoteCommandFiles().map(path => read(path)).join('\n')
+  const remoteSource = remoteCommandFiles()
+    .map((path) => read(path))
+    .join('\n');
   for (const [, field, changedBy] of fields) {
-    const owners = [...changedBy.matchAll(/'([^']+)'/gu)].map(match => match[1])
+    const owners = [...changedBy.matchAll(/'([^']+)'/gu)].map((match) => match[1]);
     if (owners.length === 0) {
-      violations.push({ file: rel(remoteRecordPath), line: 0, rule: 'remote-fields', message: `no subcommand changes ${JSON.stringify(field)}` });
-      continue
+      violations.push({
+        file: rel(remoteRecordPath),
+        line: 0,
+        rule: 'remote-fields',
+        message: `no subcommand changes ${JSON.stringify(field)}`,
+      });
+      continue;
     }
     // Each named subcommand must actually exist in the command module.
     for (const owner of owners) {
-      if (remoteSource !== '' && !remoteSource.includes(`function subtask${owner[0].toUpperCase()}${owner.slice(1)}(`)) {
+      if (
+        remoteSource !== '' &&
+        !remoteSource.includes(`function subtask${owner[0].toUpperCase()}${owner.slice(1)}(`)
+      ) {
         violations.push({
-          file: rel(remoteRecordPath), line: 0, rule: 'remote-fields',
+          file: rel(remoteRecordPath),
+          line: 0,
+          rule: 'remote-fields',
           message: `${JSON.stringify(field)} is said to be changed by ${JSON.stringify(owner)}, which the command module does not implement`,
-        })
+        });
       }
     }
   }
@@ -313,17 +405,35 @@ function checkInstaller() {
   if (source === '' || entry === '') return;
   require(source, 'install-uniterra.mjs', gatewayPath, 'installer-owner', 'prepareHome no longer runs the installer');
   require(entry, 'prepareHome', entryPath, 'installer-owner', 'the entry does not prepare the home through prepareHome');
-  forbid(entry, 'install-uniterra.mjs', entryPath, 'installer-owner', 'a command spells the installer path instead of calling prepareHome');
+  forbid(
+    entry,
+    'install-uniterra.mjs',
+    entryPath,
+    'installer-owner',
+    'a command spells the installer path instead of calling prepareHome',
+  );
 }
 
 function checkGateway() {
   const manifest = JSON.parse(read(manifestPath) || '{}');
   if (!Array.isArray(manifest.profiles) || !manifest.profiles.includes('gateway')) {
-    violations.push({ file: rel(manifestPath), line: 0, rule: 'gateway-profile', message: 'the manifest does not declare the gateway profile' });
+    violations.push({
+      file: rel(manifestPath),
+      line: 0,
+      rule: 'gateway-profile',
+      message: 'the manifest does not declare the gateway profile',
+    });
   }
-  const member = Array.isArray(manifest.members) ? manifest.members.find(entry => entry.id === 'gateway') : undefined;
+  const member = Array.isArray(manifest.members)
+    ? manifest.members.find((entry) => entry.id === 'gateway')
+    : undefined;
   if (member === undefined || member.bundle !== 'uniterra-gateway') {
-    violations.push({ file: rel(manifestPath), line: 0, rule: 'gateway-member', message: 'the manifest does not declare uniterra-gateway as the gateway member' });
+    violations.push({
+      file: rel(manifestPath),
+      line: 0,
+      rule: 'gateway-member',
+      message: 'the manifest does not declare uniterra-gateway as the gateway member',
+    });
   }
   const profile = read(gatewayProfilePath);
   require(profile, 'uniterra-gateway', gatewayProfilePath, 'gateway-profile', 'the generated gateway profile does not mount the gateway bundle');
@@ -386,9 +496,17 @@ function checkBrand() {
   }
   const packagingBrand = read(vendorBrandPath, { required: false });
   if (packagingBrand === '') return;
-  const names = [...new Set([...brand.matchAll(/DSH_DESKTOP_BRAND_[A-Z_]+/g)].map((match) => match[0]))];
+  const names = [
+    ...new Set([...brand.matchAll(/DSH_DESKTOP_BRAND_[A-Z_]+/g)].map((match) => match[0])),
+  ];
   if (names.length === 0) {
-    violations.push({ file: rel(brandPath), line: 0, rule: 'brand-packaging', message: 'the product declares no packaging variable, so its identity never reaches the bundle' });
+    violations.push({
+      file: rel(brandPath),
+      line: 0,
+      rule: 'brand-packaging',
+      message:
+        'the product declares no packaging variable, so its identity never reaches the bundle',
+    });
   }
   for (const name of names) {
     require(packagingBrand, `'${name}'`, vendorBrandPath, 'brand-packaging', `the packaging path does not read ${name}`);
@@ -410,11 +528,19 @@ checkBrand();
 
 if (violations.length > 0) {
   for (const violation of violations) {
-    console.error(`${label} ${violation.file}:${String(violation.line)}: ${violation.rule}: ${violation.message}`);
+    console.error(
+      `${label} ${violation.file}:${String(violation.line)}: ${violation.rule}: ${violation.message}`,
+    );
   }
-  console.error(`${label} FAIL (${String(violations.length)} violation${violations.length === 1 ? '' : 's'})`);
+  console.error(
+    `${label} FAIL (${String(violations.length)} violation${violations.length === 1 ? '' : 's'})`,
+  );
   process.exit(1);
 }
 
-console.log(`${label} read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle, the product brand and the Electron seam`);
-console.log(`${label} ok — one CLI entry, ${String(commands.length)} commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam, one brand`);
+console.log(
+  `${label} read bin/uniterra, bin/lib/*, the manifest, the gateway profile, the gateway bundle, the product brand and the Electron seam`,
+);
+console.log(
+  `${label} ok — one CLI entry, ${String(commands.length)} commands, one installer path, the gateway profile on loopback, one state writer, one owned registration, the product home, the external-gateway seam, one brand`,
+);

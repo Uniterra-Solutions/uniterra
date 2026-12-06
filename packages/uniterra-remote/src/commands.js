@@ -24,8 +24,9 @@
  * "connected" would be reported for a tunnel that carries nothing.
  */
 
-import { fingerprintOf } from '../../uniterra/src/remote-fingerprint.js'
-
+import { fingerprintOf } from '../../uniterra/src/remote-fingerprint.js';
+import { resolveCredential } from './credentials.js';
+import { readRemoteState, requestRemoteStart, verifyPortAgreement } from './remote-lifecycle.js';
 import {
   closeClientTunnel,
   listenOn,
@@ -33,13 +34,7 @@ import {
   openTunnelNames,
   probeThroughTunnel,
   rememberTunnel,
-} from './tunnel.js'
-import {
-  readRemoteState,
-  requestRemoteStart,
-  verifyPortAgreement,
-} from './remote-lifecycle.js'
-import { resolveCredential } from './credentials.js'
+} from './tunnel.js';
 
 /**
  * The fingerprint of a host's key, in the form `ssh-keygen -lf` prints.
@@ -51,7 +46,7 @@ import { resolveCredential } from './credentials.js'
  * @param keyBuffer - the host key's raw bytes.
  * @returns the fingerprint.
  */
-export { fingerprintOf }
+export { fingerprintOf };
 
 /**
  * The host-key decision for a machine.
@@ -65,13 +60,13 @@ export { fingerprintOf }
  * @returns the verifier and a way to read the key it saw.
  */
 export function hostVerifierFor({ pinned }) {
-  const seen = { fingerprint: null, matched: pinned === null }
+  const seen = { fingerprint: null, matched: pinned === null };
   const verifier = (key) => {
-    seen.fingerprint = fingerprintOf(key)
-    if (pinned === null) return true
-    return seen.fingerprint === pinned
-  }
-  return { verifier, seen }
+    seen.fingerprint = fingerprintOf(key);
+    if (pinned === null) return true;
+    return seen.fingerprint === pinned;
+  };
+  return { verifier, seen };
 }
 
 /**
@@ -84,13 +79,13 @@ export function hostVerifierFor({ pinned }) {
 export async function testConnection({ entry, password: supplied, agentSocket, steps }) {
   const overrides = Object.fromEntries(
     Object.entries(steps ?? {}).filter(([, step]) => typeof step === 'function'),
-  )
-  const run = { ...DEFAULT_STEPS, ...overrides }
-  const password = await run.resolveCredential({ entry, supplied })
-  const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint })
-  let client
+  );
+  const run = { ...DEFAULT_STEPS, ...overrides };
+  const password = await run.resolveCredential({ entry, supplied });
+  const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint });
+  let client;
   try {
-    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket })
+    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket });
   } catch (error) {
     return {
       ok: false,
@@ -99,17 +94,17 @@ export async function testConnection({ entry, password: supplied, agentSocket, s
       reason: error.reason ?? 'host-unreachable',
       ambiguous: error.ambiguous === true,
       facts: { fingerprint: seen.fingerprint ?? undefined },
-    }
+    };
   }
   try {
-    const read = await readRemoteState({ client, remoteHome: entry.remoteHome })
+    const read = await readRemoteState({ client, remoteHome: entry.remoteHome });
     return {
       ok: read.kind === 'running',
       reason: read.kind === 'running' ? undefined : 'remote-backend-down',
       facts: { fingerprint: seen.fingerprint, authenticated: true },
-    }
+    };
   } finally {
-    client.end()
+    client.end();
   }
 }
 
@@ -130,7 +125,7 @@ const DEFAULT_STEPS = {
   listenOn,
   probeThroughTunnel,
   rememberTunnel,
-}
+};
 
 /**
  * Open a tunnel to one machine, proving it carries something before reporting
@@ -140,76 +135,89 @@ const DEFAULT_STEPS = {
  * @param options.steps - the steps to run, for a test that replaces one; the real ones by default.
  * @returns the outcome, with the URL to open.
  */
-export async function connectTunnel({ entry, approveRemoteStart, agentSocket, password: supplied, steps }) {
+export async function connectTunnel({
+  entry,
+  approveRemoteStart,
+  agentSocket,
+  password: supplied,
+  steps,
+}) {
   // A step left out keeps its real implementation. Spreading alone would let an
   // explicit `undefined` replace a step with nothing, turning "not replaced"
   // into "silently skipped" — the exact shape of failure this seam exists to
   // make impossible.
   const overrides = Object.fromEntries(
     Object.entries(steps ?? {}).filter(([, step]) => typeof step === 'function'),
-  )
-  const run = { ...DEFAULT_STEPS, ...overrides }
-  const password = await run.resolveCredential({ entry, supplied })
-  const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint })
+  );
+  const run = { ...DEFAULT_STEPS, ...overrides };
+  const password = await run.resolveCredential({ entry, supplied });
+  const { verifier, seen } = hostVerifierFor({ pinned: entry.hostKeyFingerprint });
 
-  let client
+  let client;
   try {
-    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket })
+    client = await run.openClient({ entry, password, hostVerifier: verifier, agentSocket });
   } catch (error) {
     return {
       ok: false,
       reason: error.reason ?? 'host-unreachable',
       ambiguous: error.ambiguous === true,
       facts: {},
-    }
+    };
   }
 
-  const started = await run.requestRemoteStart({ client, entry, approveRemoteStart })
+  const started = await run.requestRemoteStart({ client, entry, approveRemoteStart });
   if (!started.ok) {
-    client.end()
-    return started
+    client.end();
+    return started;
   }
 
   // The port the far gateway says it bound must be the one we asked for.
-  const agreement = run.verifyPortAgreement({ origin: started.state.origin, remotePort: entry.remotePort })
+  const agreement = run.verifyPortAgreement({
+    origin: started.state.origin,
+    remotePort: entry.remotePort,
+  });
   if (!agreement.agree) {
-    client.end()
-    return { ok: false, reason: 'remote-port-mismatch', facts: agreement }
+    client.end();
+    return { ok: false, reason: 'remote-port-mismatch', facts: agreement };
   }
 
-  let server
+  let server;
   try {
-    server = await run.listenOn({ client, localPort: entry.localPort, remotePort: entry.remotePort })
+    server = await run.listenOn({
+      client,
+      localPort: entry.localPort,
+      remotePort: entry.remotePort,
+    });
   } catch (error) {
-    client.end()
+    client.end();
     return {
       ok: false,
       reason: error?.code === 'EADDRINUSE' ? 'local-port-in-use' : 'host-unreachable',
       facts: { port: entry.localPort },
-    }
+    };
   }
 
   // Step 6: a real request through the tunnel. Without this, a refused forward
   // would be reported as a working connection: the local port listens and then
   // carries nothing, so "the port is open" is not evidence of anything.
-  let health
+  let health;
   try {
-    health = await run.probeThroughTunnel({ localPort: entry.localPort })
+    health = await run.probeThroughTunnel({ localPort: entry.localPort });
   } catch {
     // The tunnel carried nothing, so it must not be left holding a port or a
     // session. Both are closed before the failure is reported.
-    await new Promise(resolve => server.close(resolve))
-    client.end()
-    return { ok: false, reason: 'remote-backend-down', facts: { probed: false } }
+    await new Promise((resolve) => server.close(resolve));
+    client.end();
+    return { ok: false, reason: 'remote-backend-down', facts: { probed: false } };
   }
 
-  run.rememberTunnel(entry.name, { server, client, entry })
+  run.rememberTunnel(entry.name, { server, client, entry });
   return {
     ok: true,
     url: `http://127.0.0.1:${String(entry.localPort)}/`,
     health,
     fingerprint: seen.fingerprint,
-  }
+  };
 }
 
 /**
@@ -218,9 +226,9 @@ export async function connectTunnel({ entry, approveRemoteStart, agentSocket, pa
  * @returns whether anything was closed.
  */
 export async function closeTunnel() {
-  let closed = false
+  let closed = false;
   for (const name of openTunnelNames()) {
-    if (await closeClientTunnel(name)) closed = true
+    if (await closeClientTunnel(name)) closed = true;
   }
-  return { closed }
+  return { closed };
 }

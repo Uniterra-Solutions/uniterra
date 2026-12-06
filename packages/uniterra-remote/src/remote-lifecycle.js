@@ -25,7 +25,7 @@
  */
 
 /** How long the far machine's start may take before it is given up on, in ms. */
-const REMOTE_START_TIMEOUT_MS = 120_000
+const REMOTE_START_TIMEOUT_MS = 120_000;
 
 /**
  * Run one command on the far machine and collect what it said.
@@ -43,30 +43,38 @@ export function execRemote({ client, command, timeoutMs = REMOTE_START_TIMEOUT_M
   return new Promise((resolve, reject) => {
     client.exec(command, { env: {} }, (error, stream) => {
       if (error) {
-        const failure = new Error(error.message ?? String(error))
-        failure.reason = 'remote-cli-failed'
-        reject(failure)
-        return
+        const failure = new Error(error.message ?? String(error));
+        failure.reason = 'remote-cli-failed';
+        reject(failure);
+        return;
       }
-      let stdout = ''
-      let stderr = ''
-      let settled = false
+      let stdout = '';
+      let stderr = '';
+      let settled = false;
       const timer = setTimeout(() => {
-        if (settled) return
-        settled = true
-        stream.close()
-        reject(Object.assign(new Error('the far command did not finish in time'), { reason: 'remote-cli-failed' }))
-      }, timeoutMs)
-      stream.on('data', (chunk) => { stdout += chunk.toString() })
-      stream.stderr.on('data', (chunk) => { stderr += chunk.toString() })
+        if (settled) return;
+        settled = true;
+        stream.close();
+        reject(
+          Object.assign(new Error('the far command did not finish in time'), {
+            reason: 'remote-cli-failed',
+          }),
+        );
+      }, timeoutMs);
+      stream.on('data', (chunk) => {
+        stdout += chunk.toString();
+      });
+      stream.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
       stream.on('close', (code) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        resolve({ status: code ?? 0, stdout, stderr })
-      })
-    })
-  })
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ status: code ?? 0, stdout, stderr });
+      });
+    });
+  });
 }
 
 /**
@@ -90,9 +98,9 @@ export function execRemote({ client, command, timeoutMs = REMOTE_START_TIMEOUT_M
  * @returns the shell command.
  */
 export function remoteStartCommand({ remoteHome, remotePort }) {
-  const home = typeof remoteHome === 'string' && remoteHome !== '' ? remoteHome : '~/.uniterra'
-  const quotedHome = shellQuote(home)
-  const quotedPort = String(remotePort)
+  const home = typeof remoteHome === 'string' && remoteHome !== '' ? remoteHome : '~/.uniterra';
+  const quotedHome = shellQuote(home);
+  const quotedPort = String(remotePort);
   // The candidate list is ordered and each is tried once, so the same machine
   // always resolves to the same CLI.
   // One line, with each shell statement separated by `;`: a `for … do … done`
@@ -113,7 +121,7 @@ export function remoteStartCommand({ remoteHome, remotePort }) {
     'done;',
     'echo "uniterra: no uniterra command is available on that machine" >&2;',
     'exit 127',
-  ].join(' ')
+  ].join(' ');
 }
 
 /**
@@ -122,7 +130,7 @@ export function remoteStartCommand({ remoteHome, remotePort }) {
  * @returns the quoted text.
  */
 function shellQuote(value) {
-  return `'${String(value).replaceAll("'", `'\\''`)}'`
+  return `'${String(value).replaceAll("'", `'\\''`)}'`;
 }
 
 /**
@@ -131,8 +139,8 @@ function shellQuote(value) {
  * @returns the shell command.
  */
 export function remoteStateCommand({ remoteHome }) {
-  const home = typeof remoteHome === 'string' && remoteHome !== '' ? remoteHome : '~/.uniterra'
-  return `cat ${shellQuote(home)}/gateway/state.json 2>/dev/null`
+  const home = typeof remoteHome === 'string' && remoteHome !== '' ? remoteHome : '~/.uniterra';
+  return `cat ${shellQuote(home)}/gateway/state.json 2>/dev/null`;
 }
 
 /**
@@ -143,18 +151,22 @@ export function remoteStateCommand({ remoteHome }) {
  * @returns what the far machine reported.
  */
 export async function readRemoteState({ client, remoteHome }) {
-  const result = await execRemote({ client, command: remoteStateCommand({ remoteHome }), timeoutMs: 20_000 })
+  const result = await execRemote({
+    client,
+    command: remoteStateCommand({ remoteHome }),
+    timeoutMs: 20_000,
+  });
   if (result.status !== 0 || result.stdout.trim() === '') {
-    return { kind: 'absent' }
+    return { kind: 'absent' };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(result.stdout)
+    parsed = JSON.parse(result.stdout);
   } catch {
-    return { kind: 'unreadable' }
+    return { kind: 'unreadable' };
   }
-  if (typeof parsed?.origin !== 'string') return { kind: 'unreadable' }
-  return { kind: 'running', state: parsed }
+  if (typeof parsed?.origin !== 'string') return { kind: 'unreadable' };
+  return { kind: 'running', state: parsed };
 }
 
 /**
@@ -168,13 +180,17 @@ export async function readRemoteState({ client, remoteHome }) {
  * @returns whether they agree, and both numbers.
  */
 export function verifyPortAgreement({ origin, remotePort }) {
-  let actual
+  let actual;
   try {
-    actual = new URL(origin).port
+    actual = new URL(origin).port;
   } catch {
-    return { agree: false, actual: null, expected: remotePort }
+    return { agree: false, actual: null, expected: remotePort };
   }
-  return { agree: String(actual) === String(remotePort), actual: Number(actual), expected: remotePort }
+  return {
+    agree: String(actual) === String(remotePort),
+    actual: Number(actual),
+    expected: remotePort,
+  };
 }
 
 /**
@@ -193,28 +209,34 @@ export function verifyPortAgreement({ origin, remotePort }) {
 export async function requestRemoteStart({ client, entry, approveRemoteStart }) {
   if (!approveRemoteStart) {
     // Nothing has run on the far machine at this point, and nothing will.
-    return { ok: false, kind: 'needs-approval', reason: 'remote-backend-down' }
+    return { ok: false, kind: 'needs-approval', reason: 'remote-backend-down' };
   }
-  const command = remoteStartCommand({ remoteHome: entry.remoteHome, remotePort: entry.remotePort })
-  const result = await execRemote({ client, command })
+  const command = remoteStartCommand({
+    remoteHome: entry.remoteHome,
+    remotePort: entry.remotePort,
+  });
+  const result = await execRemote({ client, command });
   if (result.status !== 0) {
     // 127 is this command's own "there is no uniterra here", which is a
     // different problem from a CLI that is present and fails to start: the first
     // needs installing on that machine, the second needs that machine looked at.
-    const notInstalled = result.status === 127
+    const notInstalled = result.status === 127;
     return {
       ok: false,
       kind: notInstalled ? 'not-installed' : 'cli-failed',
       reason: notInstalled ? 'remote-not-installed' : 'remote-cli-failed',
       facts: { detail: result.stderr.trim().split('\n').slice(-3).join(' ') },
-    }
+    };
   }
   // What was asked for and what was bound must be the same number.
-  const read = await readRemoteState({ client, remoteHome: entry.remoteHome })
-  if (read.kind !== 'running') return { ok: false, kind: 'not-ready', reason: 'remote-cli-failed' }
-  const agreement = verifyPortAgreement({ origin: read.state.origin, remotePort: entry.remotePort })
+  const read = await readRemoteState({ client, remoteHome: entry.remoteHome });
+  if (read.kind !== 'running') return { ok: false, kind: 'not-ready', reason: 'remote-cli-failed' };
+  const agreement = verifyPortAgreement({
+    origin: read.state.origin,
+    remotePort: entry.remotePort,
+  });
   if (!agreement.agree) {
-    return { ok: false, kind: 'port-mismatch', reason: 'remote-port-mismatch', facts: agreement }
+    return { ok: false, kind: 'port-mismatch', reason: 'remote-port-mismatch', facts: agreement };
   }
-  return { ok: true, state: read.state }
+  return { ok: true, state: read.state };
 }

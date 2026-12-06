@@ -35,37 +35,36 @@
  * plan's VERIFICATION.md.
  */
 
-import { Client } from 'ssh2'
-import ssh2 from 'ssh2'
-import { createServer } from 'node:net'
-import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import ssh2, { Client } from 'ssh2';
 
 // `utils` is only on ssh2's CommonJS surface; the ESM wrapper does not re-export
 // it, so it is taken from the default export rather than named.
-const { utils } = ssh2
+const { utils } = ssh2;
 
-import { inspectKey } from './gate.js'
+import { inspectKey } from './gate.js';
 
 /** How long a connection may take to authenticate, in ms. */
-const READY_TIMEOUT_MS = 15_000
+const READY_TIMEOUT_MS = 15_000;
 
 /** How often a live tunnel proves the far end still answers, in ms. */
-const KEEPALIVE_INTERVAL_MS = 15_000
+const KEEPALIVE_INTERVAL_MS = 15_000;
 
 /** How many unanswered keepalives end a tunnel. */
-const KEEPALIVE_COUNT_MAX = 3
+const KEEPALIVE_COUNT_MAX = 3;
 
 /** How long a request through a fresh tunnel may take, in ms. */
-const PROBE_TIMEOUT_MS = 10_000
+const PROBE_TIMEOUT_MS = 10_000;
 
 /**
  * The tunnels this process owns, by connection name.
  * The CLI owns every tunnel; the desktop never builds one (issue #75).
  * @type {Map<string, { server: import('node:net').Server, client: Client, entry: object }>}
  */
-const tunnels = new Map()
+const tunnels = new Map();
 
 /**
  * Expand a leading `~` in a recorded path against the user's own directory.
@@ -73,10 +72,10 @@ const tunnels = new Map()
  * @returns the usable path.
  */
 export function expandTilde(path) {
-  if (typeof path !== 'string' || path === '') return path
-  if (path === '~') return homedir()
-  if (path.startsWith('~/')) return join(homedir(), path.slice(2))
-  return path
+  if (typeof path !== 'string' || path === '') return path;
+  if (path === '~') return homedir();
+  if (path.startsWith('~/')) return join(homedir(), path.slice(2));
+  return path;
 }
 
 /**
@@ -90,8 +89,8 @@ export function expandTilde(path) {
  * @returns the parsed key, or an `Error` describing what was wrong with it.
  */
 async function openKey({ path, passphrase }) {
-  const text = readFileSync(path)
-  return await utils.parseKey(text, passphrase)
+  const text = readFileSync(path);
+  return await utils.parseKey(text, passphrase);
 }
 
 /**
@@ -114,18 +113,19 @@ export function connectSettings({ entry, password, hostVerifier, agentSocket }) 
     readyTimeout: READY_TIMEOUT_MS,
     keepaliveInterval: KEEPALIVE_INTERVAL_MS,
     keepaliveCountMax: KEEPALIVE_COUNT_MAX,
-  }
+  };
   if (entry.auth.kind === 'key') {
-    if (entry.auth.keyPath !== null) settings.privateKey = readFileSync(expandTilde(entry.auth.keyPath))
-    if (password !== undefined) settings.passphrase = password
+    if (entry.auth.keyPath !== null)
+      settings.privateKey = readFileSync(expandTilde(entry.auth.keyPath));
+    if (password !== undefined) settings.passphrase = password;
   }
-  if (entry.auth.kind === 'password' && password !== undefined) settings.password = password
+  if (entry.auth.kind === 'password' && password !== undefined) settings.password = password;
   // The socket is passed in rather than read from the ambient environment: the
   // environment bundle is the only code that reads it (REQ-A-C-1), and a bundle
   // that assembled its own would be a second owner of the environment.
-  if (entry.auth.kind === 'agent' && agentSocket !== undefined) settings.agent = agentSocket
-  if (hostVerifier !== undefined) settings.hostVerifier = hostVerifier
-  return settings
+  if (entry.auth.kind === 'agent' && agentSocket !== undefined) settings.agent = agentSocket;
+  if (hostVerifier !== undefined) settings.hostVerifier = hostVerifier;
+  return settings;
 }
 
 /**
@@ -141,11 +141,16 @@ export function connectSettings({ entry, password, hostVerifier, agentSocket }) 
  * @returns the reason and whether it is a guess between distinct cases.
  */
 export function classifyClientError(error) {
-  const code = error?.code
-  if (code === 'ECONNREFUSED' || code === 'EHOSTUNREACH' || code === 'ENETUNREACH' || code === 'ETIMEDOUT') {
-    return { reason: 'host-unreachable', ambiguous: false }
+  const code = error?.code;
+  if (
+    code === 'ECONNREFUSED' ||
+    code === 'EHOSTUNREACH' ||
+    code === 'ENETUNREACH' ||
+    code === 'ETIMEDOUT'
+  ) {
+    return { reason: 'host-unreachable', ambiguous: false };
   }
-  if (code === 'ENOTFOUND') return { reason: 'host-unreachable', ambiguous: false }
+  if (code === 'ENOTFOUND') return { reason: 'host-unreachable', ambiguous: false };
   if (error?.level === 'client-authentication') {
     // The far machine answers "all methods failed" for a wrong user AND for a
     // rejected key, deliberately, so the answer cannot be used to find out
@@ -155,9 +160,9 @@ export function classifyClientError(error) {
     // So the reason says exactly that. Reporting `key-rejected` here would
     // name one of the two causes when the product cannot tell them apart, and
     // a person sent to fix the wrong one has been sent to waste their time.
-    return { reason: 'auth-rejected', ambiguous: true }
+    return { reason: 'auth-rejected', ambiguous: true };
   }
-  if (error?.level === 'client-timeout') return { reason: 'host-unreachable', ambiguous: false }
+  if (error?.level === 'client-timeout') return { reason: 'host-unreachable', ambiguous: false };
   // Everything below is a failure this function cannot explain. Reporting it as
   // "the host cannot be reached" would be a confident claim about a machine
   // that may be perfectly reachable — a missing key file, an unreadable
@@ -165,7 +170,7 @@ export function classifyClientError(error) {
   // problem. So the reason says what is actually known ("this did not work, and
   // the cause is not one this can name") and `ambiguous` says the cause is not
   // settled, which stops the caller from printing a sentence that guesses.
-  return { reason: 'connection-failed', ambiguous: true, detail: error?.message ?? undefined }
+  return { reason: 'connection-failed', ambiguous: true, detail: error?.message ?? undefined };
 }
 
 /**
@@ -185,41 +190,43 @@ export function classifyClientError(error) {
  */
 export async function openClient({ entry, password, hostVerifier, agentSocket }) {
   if (entry.auth.kind === 'key' && entry.auth.keyPath !== null) {
-    const keyPath = expandTilde(entry.auth.keyPath)
-    const inspection = await inspectKey({ openKey, keyPath, passphrase: password })
+    const keyPath = expandTilde(entry.auth.keyPath);
+    const inspection = await inspectKey({ openKey, keyPath, passphrase: password });
     if (inspection.kind === 'passphrase') {
       throw Object.assign(new Error(inspection.reason), {
-        reason: inspection.reason, ambiguous: false, keyProblem: true,
-      })
+        reason: inspection.reason,
+        ambiguous: false,
+        keyProblem: true,
+      });
     }
   }
 
   return await new Promise((resolve, reject) => {
-    const client = new Client()
-    let settled = false
+    const client = new Client();
+    let settled = false;
     client.on('error', (error) => {
-      if (settled) return
-      settled = true
-      const verdict = classifyClientError(error)
-      const failure = new Error(error?.message ?? String(error))
-      failure.reason = verdict.reason
-      failure.ambiguous = verdict.ambiguous
-      failure.cause = error
-      reject(failure)
-    })
+      if (settled) return;
+      settled = true;
+      const verdict = classifyClientError(error);
+      const failure = new Error(error?.message ?? String(error));
+      failure.reason = verdict.reason;
+      failure.ambiguous = verdict.ambiguous;
+      failure.cause = error;
+      reject(failure);
+    });
     client.on('ready', () => {
-      if (settled) return
-      settled = true
-      resolve(client)
-    })
+      if (settled) return;
+      settled = true;
+      resolve(client);
+    });
     try {
-      client.connect(connectSettings({ entry, password, hostVerifier, agentSocket }))
+      client.connect(connectSettings({ entry, password, hostVerifier, agentSocket }));
     } catch (error) {
-      if (settled) return
-      settled = true
-      reject(error)
+      if (settled) return;
+      settled = true;
+      reject(error);
     }
-  })
+  });
 }
 
 /**
@@ -236,24 +243,24 @@ export async function openClient({ entry, password, hostVerifier, agentSocket })
  * @throws when the local port cannot be held.
  */
 export function listenOn(options) {
-  const { client, localPort, remotePort } = options
+  const { client, localPort, remotePort } = options;
   return new Promise((resolve, reject) => {
     const server = createServer((socket) => {
       client.forwardOut('127.0.0.1', 0, '127.0.0.1', remotePort, (error, stream) => {
         if (error) {
           // The far machine refused this one connection: close it rather than
           // leaving a socket that accepts bytes and answers nothing.
-          socket.destroy()
-          return
+          socket.destroy();
+          return;
         }
-        socket.pipe(stream).pipe(socket)
-        stream.on('error', () => socket.destroy())
-        socket.on('error', () => stream.destroy())
-      })
-    })
-    server.once('error', (error) => reject(Object.assign(error, { localPort })))
-    server.listen(localPort, '127.0.0.1', () => resolve(server))
-  })
+        socket.pipe(stream).pipe(socket);
+        stream.on('error', () => socket.destroy());
+        socket.on('error', () => stream.destroy());
+      });
+    });
+    server.once('error', (error) => reject(Object.assign(error, { localPort })));
+    server.listen(localPort, '127.0.0.1', () => resolve(server));
+  });
 }
 
 /**
@@ -271,9 +278,9 @@ export async function probeThroughTunnel({ localPort }) {
   const response = await fetch(`http://127.0.0.1:${String(localPort)}/uniterra/gateway/health`, {
     signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     headers: { accept: 'application/json' },
-  })
-  if (!response.ok) throw new Error(`the far end answered ${String(response.status)}`)
-  return await response.json()
+  });
+  if (!response.ok) throw new Error(`the far end answered ${String(response.status)}`);
+  return await response.json();
 }
 
 /**
@@ -286,12 +293,16 @@ export async function probeThroughTunnel({ localPort }) {
  * @returns whether a tunnel was closed.
  */
 export async function closeClientTunnel(name) {
-  const tunnel = tunnels.get(name)
-  if (tunnel === undefined) return false
-  tunnels.delete(name)
-  await new Promise(resolve => tunnel.server.close(resolve))
-  try { tunnel.client.end() } catch { /* already gone */ }
-  return true
+  const tunnel = tunnels.get(name);
+  if (tunnel === undefined) return false;
+  tunnels.delete(name);
+  await new Promise((resolve) => tunnel.server.close(resolve));
+  try {
+    tunnel.client.end();
+  } catch {
+    /* already gone */
+  }
+  return true;
 }
 
 /**
@@ -301,11 +312,11 @@ export async function closeClientTunnel(name) {
  * @param tunnel - the pieces to keep.
  */
 export function rememberTunnel(name, tunnel) {
-  const previous = tunnels.get(name)
+  const previous = tunnels.get(name);
   if (previous !== undefined) {
-    void closeClientTunnel(name)
+    void closeClientTunnel(name);
   }
-  tunnels.set(name, tunnel)
+  tunnels.set(name, tunnel);
 }
 
 /**
@@ -313,7 +324,7 @@ export function rememberTunnel(name, tunnel) {
  * @returns the names.
  */
 export function openTunnelNames() {
-  return [...tunnels.keys()]
+  return [...tunnels.keys()];
 }
 
 /**
@@ -323,7 +334,7 @@ export function openTunnelNames() {
  * retry is what makes a person believe the product has hung, and retrying
  * forever hides that it is not coming back.
  */
-export const RETRY_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
+export const RETRY_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 16_000];
 
 /**
  * The delay before one retry.
@@ -331,5 +342,5 @@ export const RETRY_BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
  * @returns the delay in ms, or undefined when the attempts are over.
  */
 export function retryDelayOf(attempt) {
-  return RETRY_BACKOFF_MS[attempt - 1]
+  return RETRY_BACKOFF_MS[attempt - 1];
 }

@@ -78,16 +78,25 @@ export function readState(path) {
     text = readFileSync(path, 'utf8');
   } catch (error) {
     if (error?.code === 'ENOENT') return { kind: 'absent' };
-    return { kind: 'unreadable', detail: `cannot read ${path}: ${error?.message ?? String(error)}` };
+    return {
+      kind: 'unreadable',
+      detail: `cannot read ${path}: ${error?.message ?? String(error)}`,
+    };
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not JSON: ${error?.message ?? String(error)}` };
+    return {
+      kind: 'unreadable',
+      detail: `${path} is not JSON: ${error?.message ?? String(error)}`,
+    };
   }
   if (!isGatewayState(parsed)) {
-    return { kind: 'unreadable', detail: `${path} is not a schema-${String(STATE_SCHEMA_VERSION)} gateway state record` };
+    return {
+      kind: 'unreadable',
+      detail: `${path} is not a schema-${String(STATE_SCHEMA_VERSION)} gateway state record`,
+    };
   }
   return { kind: 'ok', state: parsed };
 }
@@ -107,7 +116,11 @@ export function writeState(path, state) {
     chmodSync(temporary, 0o600);
     renameSync(temporary, path);
   } catch (error) {
-    try { rmSync(temporary, { force: true }); } catch { /* the failure below is the one to report */ }
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      /* the failure below is the one to report */
+    }
     throw error;
   }
 }
@@ -126,8 +139,18 @@ export function removeStateOf(path, pid) {
     // A record this module cannot read cannot be shown to belong to anyone, and
     // leaving it would make the next start see an unreadable gateway. The
     // caller names the removal.
-    try { rmSync(path, { force: true }); return true; } catch { return false; }
+    try {
+      rmSync(path, { force: true });
+      return true;
+    } catch {
+      return false;
+    }
   }
   if (read.state.pid !== pid) return false;
-  try { rmSync(path, { force: true }); return true; } catch { return false; }
+  try {
+    rmSync(path, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
 }

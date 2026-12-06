@@ -399,7 +399,7 @@ H. far backend stopped
 pnpm test:unit                          → 437 tests, 437 pass, 0 fail
 scripts/check-cli-lifecycle.mjs         → exit 0
 scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
-scripts/check-bench-monopoly.mjs        → exit 0
+scripts/check-bench-monopoly.mjs        → exit 0（2026-12-06 後續調整：該 gate 已隨 `testing/` 刪除）
 scripts/check-runtime-environment.mjs   → exit 0
 scripts/check-vendor-audit.mjs          → 乾淨 worktree 上 **PASS**（本機因 .desktop-build 噪音 exit 2）
 apps/desktop tests/remote-switch.spec    → 15 passed（**驗的是純函式，不是 Electron 畫面**）
@@ -458,7 +458,7 @@ import 的是兩個桌面模組的**純函式**，**沒有開任何視窗**。�
 npm run test:unit                       → 437 tests, 437 pass, 0 fail
 scripts/check-cli-lifecycle.mjs         → exit 0（17 commands）
 scripts/check-user-messages.mjs         → exit 0（16 files, 234 sentences）
-scripts/check-bench-monopoly.mjs        → exit 0
+scripts/check-bench-monopoly.mjs        → exit 0（2026-12-06 後續調整：該 gate 已隨 `testing/` 刪除）
 scripts/check-runtime-environment.mjs   → exit 0
 apps/desktop tests/remote-switch.spec   → 15 passed（純函式，不是 GUI；見上一節的限定語）
 ```

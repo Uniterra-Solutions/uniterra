@@ -35,22 +35,27 @@
  * later run could mistake for a finished one.
  */
 
-import { spawnSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
-import { appRecordPath, readAppRecord } from './app-record.js'
-import { buildRecordPath, judgeBuildState, writeBuildRecord } from './build-state.js'
-import { PRODUCT_NAME } from './brand.js'
-import { installedAppPath, installApplication, installedAppState, removeLegacyApplications } from './install-app.js'
-import { publishApplication, publishedAppState } from './publish.js'
-import { runOnTerminal } from './process.js'
-import { locateRepository, packagedAppPath } from './repository.js'
-import { adoptDeliveryBuild } from './delivery.js'
+import { spawnSync } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
+import { appRecordPath, readAppRecord } from './app-record.js';
+import { PRODUCT_NAME } from './brand.js';
+import { buildRecordPath, judgeBuildState, writeBuildRecord } from './build-state.js';
+import { adoptDeliveryBuild } from './delivery.js';
+import {
+  installApplication,
+  installedAppPath,
+  installedAppState,
+  removeLegacyApplications,
+} from './install-app.js';
+import { runOnTerminal } from './process.js';
+import { publishApplication, publishedAppState } from './publish.js';
+import { locateRepository, packagedAppPath } from './repository.js';
 
 /** Diagnostic prefix, the form the other Uniterra bundles print their own lines in. */
-const name = 'uniterra'
+const name = 'uniterra';
 
 /** The exit code a verb that could not build, publish or open the application ends with. */
-const FAILED_EXIT_CODE = 1
+const FAILED_EXIT_CODE = 1;
 
 /**
  * The machine-only tools a build needs, in the order the build meets them: the
@@ -70,7 +75,7 @@ const MACHINE_TOOLS = [
     detail:
       'the vendored tree compiles native modules, and a C compiler is what builds them; install the Xcode Command Line Tools, then run the desktop verb again',
   },
-]
+];
 
 /**
  * Write one of the verb's own lines.
@@ -78,7 +83,7 @@ const MACHINE_TOOLS = [
  * @param text - the line, without its newline.
  */
 function say(stream, text) {
-  stream.write(`${name}: ${text}\n`)
+  stream.write(`${name}: ${text}\n`);
 }
 
 /**
@@ -87,8 +92,8 @@ function say(stream, text) {
  * @returns its text.
  */
 function describe(error) {
-  if (error instanceof Error) return error.message
-  return String(error)
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 /**
@@ -97,8 +102,8 @@ function describe(error) {
  * @returns `exit 3`, or `signal SIGINT` when a signal ended it.
  */
 function endedAs(outcome) {
-  if (outcome.signal !== null) return `signal ${outcome.signal}`
-  return `exit ${String(outcome.status)}`
+  if (outcome.signal !== null) return `signal ${outcome.signal}`;
+  return `exit ${String(outcome.status)}`;
 }
 
 /**
@@ -108,8 +113,9 @@ function endedAs(outcome) {
  * @returns the exit code this verb ends the start with.
  */
 function exitCodeOf(outcome) {
-  if (Number.isInteger(outcome.status) && outcome.status >= 0 && outcome.status < 256) return outcome.status
-  return FAILED_EXIT_CODE
+  if (Number.isInteger(outcome.status) && outcome.status >= 0 && outcome.status < 256)
+    return outcome.status;
+  return FAILED_EXIT_CODE;
 }
 
 /**
@@ -124,10 +130,10 @@ function exitCodeOf(outcome) {
  */
 function missingMachineTool(env) {
   for (const tool of MACHINE_TOOLS) {
-    const outcome = spawnSync(tool.command, ['--version'], { stdio: 'ignore', env })
-    if (outcome.error !== undefined || outcome.status !== 0) return tool
+    const outcome = spawnSync(tool.command, ['--version'], { stdio: 'ignore', env });
+    if (outcome.error !== undefined || outcome.status !== 0) return tool;
   }
-  return undefined
+  return undefined;
 }
 
 /**
@@ -143,10 +149,10 @@ function missingMachineTool(env) {
  */
 function dropBuildRecord(recordPath) {
   try {
-    rmSync(recordPath, { force: true })
-    return undefined
+    rmSync(recordPath, { force: true });
+    return undefined;
   } catch (error) {
-    return describe(error)
+    return describe(error);
   }
 }
 
@@ -157,13 +163,13 @@ function dropBuildRecord(recordPath) {
  *   record could not be invalidated.
  */
 function afterFailedBuild(recordPath) {
-  const kept = dropBuildRecord(recordPath)
-  if (kept === undefined) return 'and the next run builds again.'
-  return `but the build record at ${recordPath} could not be removed (${kept}), so a later run may treat this build as finished.`
+  const kept = dropBuildRecord(recordPath);
+  if (kept === undefined) return 'and the next run builds again.';
+  return `but the build record at ${recordPath} could not be removed (${kept}), so a later run may treat this build as finished.`;
 }
 
 /** The variables that make an Electron child believe it is a different process, or load code into it. */
-const UNSAFE_LAUNCH_VARIABLE = [/^ELECTRON_/i, /^NODE_OPTIONS$/, /^NODE_PATH$/]
+const UNSAFE_LAUNCH_VARIABLE = [/^ELECTRON_/i, /^NODE_OPTIONS$/, /^NODE_PATH$/];
 
 /**
  * The environment an application launch may inherit.
@@ -181,13 +187,13 @@ const UNSAFE_LAUNCH_VARIABLE = [/^ELECTRON_/i, /^NODE_OPTIONS$/, /^NODE_PATH$/]
  */
 export function launchEnvironment(source) {
   if (source === undefined || source === null) {
-    throw new Error('openApplication: the launch environment is required')
+    throw new Error('openApplication: the launch environment is required');
   }
-  const environment = { ...source }
+  const environment = { ...source };
   for (const key of Object.keys(environment)) {
-    if (UNSAFE_LAUNCH_VARIABLE.some(pattern => pattern.test(key))) delete environment[key]
+    if (UNSAFE_LAUNCH_VARIABLE.some((pattern) => pattern.test(key))) delete environment[key];
   }
-  return environment
+  return environment;
 }
 
 /**
@@ -203,8 +209,11 @@ export function launchEnvironment(source) {
  * @returns how the launch command ended.
  */
 export function openApplication(appPath, environment, spawn = spawnSync) {
-  const outcome = spawn('open', [appPath], { encoding: 'utf8', env: launchEnvironment(environment) })
-  return { status: outcome.status, error: outcome.error, detail: outcome.stderr.trim() }
+  const outcome = spawn('open', [appPath], {
+    encoding: 'utf8',
+    env: launchEnvironment(environment),
+  });
+  return { status: outcome.status, error: outcome.error, detail: outcome.stderr.trim() };
 }
 
 /**
@@ -223,42 +232,68 @@ export function openApplication(appPath, environment, spawn = spawnSync) {
  * @returns the exit code this verb ends with, or 0 when a build may proceed.
  */
 function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
-  const recordPath = buildRecordPath(profile.home)
-  adoptDeliveryBuild({ repository, recordPath })
-  const state = judgeBuildState({ recordPath, repository: repository.root, artifacts: repository.artifacts })
+  const recordPath = buildRecordPath(profile.home);
+  adoptDeliveryBuild({ repository, recordPath });
+  const state = judgeBuildState({
+    recordPath,
+    repository: repository.root,
+    artifacts: repository.artifacts,
+  });
   if (state.built) {
-    say(stdout, `${state.detail}; using it without a build`)
-    return 0
+    say(stdout, `${state.detail}; using it without a build`);
+    return 0;
   }
-  say(stdout, `${state.detail}; building it from this checkout first`)
-  const environment = runtime.environment()
-  const absentTool = missingMachineTool(environment)
+  say(stdout, `${state.detail}; building it from this checkout first`);
+  const environment = runtime.environment();
+  const absentTool = missingMachineTool(environment);
   if (absentTool !== undefined) {
-    say(stderr, `machine-tool-missing: ${absentTool.command} — ${absentTool.detail}. No build was started, so no application was published.`)
-    return FAILED_EXIT_CODE
+    say(
+      stderr,
+      `machine-tool-missing: ${absentTool.command} — ${absentTool.detail}. No build was started, so no application was published.`,
+    );
+    return FAILED_EXIT_CODE;
   }
-  say(stdout, `running ${repository.buildEntry}`)
-  const outcome = runOnTerminal(runtime.node, [repository.buildEntry], { cwd: repository.root, env: environment })
+  say(stdout, `running ${repository.buildEntry}`);
+  const outcome = runOnTerminal(runtime.node, [repository.buildEntry], {
+    cwd: repository.root,
+    env: environment,
+  });
   if (outcome.error !== undefined) {
-    dropBuildRecord(recordPath)
-    say(stderr, `the desktop build could not start (${repository.buildEntry}): ${describe(outcome.error)}. No application was published.`)
-    return FAILED_EXIT_CODE
+    dropBuildRecord(recordPath);
+    say(
+      stderr,
+      `the desktop build could not start (${repository.buildEntry}): ${describe(outcome.error)}. No application was published.`,
+    );
+    return FAILED_EXIT_CODE;
   }
   if (outcome.status !== 0) {
-    say(stderr, `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No application was published, ${afterFailedBuild(recordPath)}`)
-    return exitCodeOf(outcome)
+    say(
+      stderr,
+      `the desktop build failed (${endedAs(outcome)}): ${repository.buildEntry}. No application was published, ${afterFailedBuild(recordPath)}`,
+    );
+    return exitCodeOf(outcome);
   }
-  const missing = repository.artifacts.filter(artifact => !existsSync(artifact))
+  const missing = repository.artifacts.filter((artifact) => !existsSync(artifact));
   if (missing.length > 0) {
-    say(stderr, `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No application was published, ${afterFailedBuild(recordPath)}`)
-    return FAILED_EXIT_CODE
+    say(
+      stderr,
+      `the desktop build exited 0 but did not produce the desktop it should have; missing ${missing.join(', ')}. No application was published, ${afterFailedBuild(recordPath)}`,
+    );
+    return FAILED_EXIT_CODE;
   }
   try {
-    writeBuildRecord(recordPath, { repository: repository.root, entry: repository.buildEntry, completedAt: now })
+    writeBuildRecord(recordPath, {
+      repository: repository.root,
+      entry: repository.buildEntry,
+      completedAt: now,
+    });
   } catch (error) {
-    say(stderr, `the desktop build completed, but its completion could not be recorded at ${recordPath} (${describe(error)}), so the next run builds again.`)
+    say(
+      stderr,
+      `the desktop build completed, but its completion could not be recorded at ${recordPath} (${describe(error)}), so the next run builds again.`,
+    );
   }
-  return 0
+  return 0;
 }
 
 /**
@@ -279,75 +314,87 @@ function ensureBuilt({ profile, runtime, repository, stdout, stderr, now }) {
  * @returns the installed application's path, or the exit code that ended the verb.
  */
 async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, home }) {
-  const repository = locateRepository(profile.installAnchor)
+  const repository = locateRepository(profile.installAnchor);
   if (repository === undefined) {
-    say(stderr, `no checkout carrying scripts/build-vendored-dsh.mjs was found above this bundle or the installation (${profile.installAnchor}), so there is nothing to build the desktop from. No application was published.`)
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(
+      stderr,
+      `no checkout carrying scripts/build-vendored-dsh.mjs was found above this bundle or the installation (${profile.installAnchor}), so there is nothing to build the desktop from. No application was published.`,
+    );
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
 
   if (runtime === undefined) {
-    say(stderr, 'environment-not-configured: this host supplies no environment to the desktop verb, so nothing was built or published. Start the product once so its environment bundle can provision one (flow F1), then run the desktop verb again. No application was published.')
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(
+      stderr,
+      'environment-not-configured: this host supplies no environment to the desktop verb, so nothing was built or published. Start the product once so its environment bundle can provision one (flow F1), then run the desktop verb again. No application was published.',
+    );
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
   try {
-    await runtime.ready
+    await runtime.ready;
   } catch (error) {
-    say(stderr, `environment-not-configured: the environment this product installs into its home is not ready (${describe(error)}), so nothing was built or published. Start the product again so its environment bundle can provision one (flow F1). No application was published.`)
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(
+      stderr,
+      `environment-not-configured: the environment this product installs into its home is not ready (${describe(error)}), so nothing was built or published. Start the product again so its environment bundle can provision one (flow F1). No application was published.`,
+    );
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
 
-  const recordPath = appRecordPath(profile.home)
-  const installPath = installedAppPath(home)
-  const state = publishedAppState({ home: profile.home, repository })
+  const recordPath = appRecordPath(profile.home);
+  const installPath = installedAppPath(home);
+  const state = publishedAppState({ home: profile.home, repository });
   if (state.published) {
-    say(stdout, `${state.detail}; using it without packaging`)
+    say(stdout, `${state.detail}; using it without packaging`);
   } else {
-    say(stdout, `${state.detail}; packaging it from this checkout first`)
-    const built = ensureBuilt({ profile, runtime, repository, stdout, stderr, now })
-    if (built !== 0) return { ok: false, code: built }
-    const publication = publishApplication({ home: profile.home, repository, runtime, icon, now })
+    say(stdout, `${state.detail}; packaging it from this checkout first`);
+    const built = ensureBuilt({ profile, runtime, repository, stdout, stderr, now });
+    if (built !== 0) return { ok: false, code: built };
+    const publication = publishApplication({ home: profile.home, repository, runtime, icon, now });
     if (!publication.ok) {
-      say(stderr, `${publication.reason}: ${publication.detail}. No application was installed.`)
-      return { ok: false, code: FAILED_EXIT_CODE }
+      say(stderr, `${publication.reason}: ${publication.detail}. No application was installed.`);
+      return { ok: false, code: FAILED_EXIT_CODE };
     }
-    say(stdout, publication.detail)
+    say(stdout, publication.detail);
   }
 
-  const recordRead = readAppRecord(recordPath)
-  const record = recordRead.kind === 'ok' ? recordRead.record : undefined
-  const installed = installedAppState({ record, recordPath, destination: installPath })
+  const recordRead = readAppRecord(recordPath);
+  const record = recordRead.kind === 'ok' ? recordRead.record : undefined;
+  const installed = installedAppState({ record, recordPath, destination: installPath });
   if (installed.foreign) {
-    say(stderr, `foreign-application: ${installed.detail}. Nothing was replaced.`)
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(stderr, `foreign-application: ${installed.detail}. Nothing was replaced.`);
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
   if (installed.damaged) {
     // A path that is not a bundle cannot be another product's application, and
     // this product's own replacement is what can leave one (a deletion that did
     // not finish). It is replaced, not refused: refusing would wedge every later
     // start behind the same path.
-    say(stdout, `app-damaged: ${installed.detail}; replacing it with a fresh copy`)
+    say(stdout, `app-damaged: ${installed.detail}; replacing it with a fresh copy`);
   }
   if (installed.installed) {
-    say(stdout, `${installed.detail}; using it`)
-    return { ok: true, installPath }
+    say(stdout, `${installed.detail}; using it`);
+    return { ok: true, installPath };
   }
   if (record === undefined) {
-    say(stderr, `app-missing: ${installed.detail}, so there is no application to install.`)
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(stderr, `app-missing: ${installed.detail}, so there is no application to install.`);
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
-  if (!installed.damaged) say(stdout, `${installed.detail}; installing it`)
+  if (!installed.damaged) say(stdout, `${installed.detail}; installing it`);
   const installation = installApplication({
-    publishedPath: packagedAppPath(repository, PRODUCT_NAME), destination: installPath, recordPath, record,
-  })
+    publishedPath: packagedAppPath(repository, PRODUCT_NAME),
+    destination: installPath,
+    recordPath,
+    record,
+  });
   if (!installation.ok) {
-    say(stderr, `${installation.reason}: ${installation.detail}. No application was installed.`)
-    return { ok: false, code: FAILED_EXIT_CODE }
+    say(stderr, `${installation.reason}: ${installation.detail}. No application was installed.`);
+    return { ok: false, code: FAILED_EXIT_CODE };
   }
-  say(stdout, installation.detail)
+  say(stdout, installation.detail);
   for (const note of removeLegacyApplications({ ...(home === undefined ? {} : { base: home }) })) {
-    say(note.removed ? stdout : stderr, note.detail)
+    say(note.removed ? stdout : stderr, note.detail);
   }
-  return { ok: true, installPath }
+  return { ok: true, installPath };
 }
 
 /**
@@ -366,23 +413,43 @@ async function ensureApplication({ profile, runtime, icon, stdout, stderr, now, 
  * @returns the exit code this verb ends the start with.
  */
 export async function runDesktopVerb({
-  profile, runtime, icon, stdout = process.stdout, stderr = process.stderr,
-  now = new Date().toISOString(), open, home,
+  profile,
+  runtime,
+  icon,
+  stdout = process.stdout,
+  stderr = process.stderr,
+  now = new Date().toISOString(),
+  open,
+  home,
 }) {
-  const application = await ensureApplication({ profile, runtime, icon, stdout, stderr, now, home })
-  if (!application.ok) return application.code
-  const launch = open ?? (path => openApplication(path, runtime.environment()))
-  const launched = launch(application.installPath)
+  const application = await ensureApplication({
+    profile,
+    runtime,
+    icon,
+    stdout,
+    stderr,
+    now,
+    home,
+  });
+  if (!application.ok) return application.code;
+  const launch = open ?? ((path) => openApplication(path, runtime.environment()));
+  const launched = launch(application.installPath);
   if (launched.error !== undefined) {
-    say(stderr, `app-missing: the application at ${application.installPath} could not be opened (${describe(launched.error)})`)
-    return FAILED_EXIT_CODE
+    say(
+      stderr,
+      `app-missing: the application at ${application.installPath} could not be opened (${describe(launched.error)})`,
+    );
+    return FAILED_EXIT_CODE;
   }
   if (launched.status !== 0) {
-    say(stderr, `app-missing: the application at ${application.installPath} could not be opened${launched.detail === '' ? ` (open exit ${String(launched.status)})` : ` (${launched.detail})`}`)
-    return FAILED_EXIT_CODE
+    say(
+      stderr,
+      `app-missing: the application at ${application.installPath} could not be opened${launched.detail === '' ? ` (open exit ${String(launched.status)})` : ` (${launched.detail})`}`,
+    );
+    return FAILED_EXIT_CODE;
   }
-  say(stdout, `opened ${application.installPath}`)
-  return 0
+  say(stdout, `opened ${application.installPath}`);
+  return 0;
 }
 
 /**
@@ -393,9 +460,28 @@ export async function runDesktopVerb({
  * @param options - the same facts the desktop verb takes, without `open`.
  * @returns the exit code this verb ends the start with.
  */
-export async function runInstallAppVerb({ profile, runtime, icon, stdout = process.stdout, stderr = process.stderr, now = new Date().toISOString(), home }) {
-  const application = await ensureApplication({ profile, runtime, icon, stdout, stderr, now, home })
-  if (!application.ok) return application.code
-  say(stdout, `installed ${application.installPath}; the application can be opened from the Dock, the Finder or Spotlight`)
-  return 0
+export async function runInstallAppVerb({
+  profile,
+  runtime,
+  icon,
+  stdout = process.stdout,
+  stderr = process.stderr,
+  now = new Date().toISOString(),
+  home,
+}) {
+  const application = await ensureApplication({
+    profile,
+    runtime,
+    icon,
+    stdout,
+    stderr,
+    now,
+    home,
+  });
+  if (!application.ok) return application.code;
+  say(
+    stdout,
+    `installed ${application.installPath}; the application can be opened from the Dock, the Finder or Spotlight`,
+  );
+  return 0;
 }

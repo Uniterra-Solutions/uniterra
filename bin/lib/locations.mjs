@@ -69,7 +69,10 @@ export function treesOf(sourceRoot) {
   const trash = [];
   for (const name of names) {
     const path = join(sourceRoot, name);
-    if (name.startsWith(TRASH_PREFIX)) { trash.push({ name, path }); continue; }
+    if (name.startsWith(TRASH_PREFIX)) {
+      trash.push({ name, path });
+      continue;
+    }
     if (name.startsWith('.')) continue;
     if (!existsSync(join(path, 'packages', 'uniterra', 'package.json'))) continue;
     versions.push({ version: name, path });
@@ -164,7 +167,7 @@ export function boundLocationsOf({ home, env, userHome, applicationPath }) {
       kind: 'in-use',
       // The reclaimable pieces are counted on their own, so this entry counts
       // everything except them.
-      excludes: output.map(location => location.path),
+      excludes: output.map((location) => location.path),
       detail: 'a delivered version; the retention rule removes the ones that are no longer in use',
     });
   }
@@ -201,7 +204,8 @@ export function boundLocationsOf({ home, env, userHome, applicationPath }) {
       label: `Removal in progress ${entry.name.slice(TRASH_PREFIX.length)}`,
       path: entry.path,
       kind: 'trash',
-      detail: 'already marked for removal; an interrupted removal is finished on the next maintenance',
+      detail:
+        'already marked for removal; an interrupted removal is finished on the next maintenance',
     });
   }
   return locations;
@@ -215,6 +219,6 @@ export function boundLocationsOf({ home, env, userHome, applicationPath }) {
  */
 export function coveredPathsOf({ home, env, userHome }) {
   return boundLocationsOf({ home, env, userHome })
-    .filter(location => location.kind !== 'trash')
-    .map(location => resolve(location.path));
+    .filter((location) => location.kind !== 'trash')
+    .map((location) => resolve(location.path));
 }

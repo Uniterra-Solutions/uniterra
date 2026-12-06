@@ -35,10 +35,23 @@ export async function reachFor(args, entry, input) {
     // No component means no store, which is the same answer as an empty store:
     // the rules still decide whether to ask, and nothing is ever stored.
     return await typedSecretFor({
-      store: undefined, keyIsProtected, askSecret, args, entry, input,
-      wantsJson, hasFlag,
+      store: undefined,
+      keyIsProtected,
+      askSecret,
+      args,
+      entry,
+      input,
+      wantsJson,
+      hasFlag,
     });
   }
-  return await decision.typedSecretFor({ keyIsProtected, askSecret, args, entry, input, wantsJson, hasFlag });
+  return await decision.typedSecretFor({
+    keyIsProtected,
+    askSecret,
+    args,
+    entry,
+    input,
+    wantsJson,
+    hasFlag,
+  });
 }
-

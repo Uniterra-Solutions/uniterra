@@ -7,19 +7,19 @@ Recorded commit: 0e92573139bb4ba5db7bc557f4f6a9518d43cb68 @ 2026-12-01
 ## Scope
 
 Round 1: every pnpm workspace member of the vendored dsh tree that is a product package or app.
-  packages/*/*/package.json   374
-  apps/*/package.json           5
-  total                       379
+packages/_/_/package.json 374
+apps/*/package.json 5
+total 379
 
 ## Excluded from the round plan (workspace members that are not product packages)
 
-| Path | Kind | Why excluded |
-| --- | --- | --- |
-| vendor/dsh-harness/vendor/* | rescoped third-party Cordis repos | vendored upstream third-party binding layer; studied upstream, not ours |
-| vendor/dsh-harness/native/system | native addon (node-addon-system) | Rust/C++ addon source, no TS entry point; build unit only |
-| vendor/dsh-harness/benchmarks | private benchmark deps package | measurement harness, no product entry point |
-| vendor/dsh-harness/website | VitePress documentation site | docs projection, not product behaviour |
-| vendor/dsh-harness/python/sdk-runtime | python deploy manifest | dependency manifest for the Python runtime distribution |
+| Path                                  | Kind                              | Why excluded                                                            |
+| ------------------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
+| vendor/dsh-harness/vendor/*           | rescoped third-party Cordis repos | vendored upstream third-party binding layer; studied upstream, not ours |
+| vendor/dsh-harness/native/system      | native addon (node-addon-system)  | Rust/C++ addon source, no TS entry point; build unit only               |
+| vendor/dsh-harness/benchmarks         | private benchmark deps package    | measurement harness, no product entry point                             |
+| vendor/dsh-harness/website            | VitePress documentation site      | docs projection, not product behaviour                                  |
+| vendor/dsh-harness/python/sdk-runtime | python deploy manifest            | dependency manifest for the Python runtime distribution                 |
 
 ## Round 1
 
@@ -48,7 +48,6 @@ apps/desktop (74k), apps/web (95k), packages/api/session-controller (32k) and th
 other >20k members report explicit unknown lists instead of rows for uncovered
 areas. Those are honest gaps recorded in each file's report; a deeper pass per
 entry point is round 3 work and is listed in the root index as a known gap.
-
 
 ## Round 2 (executed)
 

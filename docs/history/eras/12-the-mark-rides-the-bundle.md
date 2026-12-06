@@ -104,7 +104,7 @@
 - **commit**: `8981edd9`
 - **eras**: E12
 - **open point**: the plan's own notes leave one question undecided — what happens to the staged icon when the
-  plugin is *disabled* (`notes/summary.md:12`, `:23`). §7 has no row for it, so it is not read as answered here.
+  plugin is _disabled_ (`notes/summary.md:12`, `:23`). §7 has no row for it, so it is not read as answered here.
 
 ### D044 — the artwork keeps its white background at three quarters
 
@@ -172,13 +172,13 @@
 Verbatim from `PRD.md`. The plan is deleted; every line below resolves at `8981edd9`:
 `git show 8981edd9:.plan/02-12-2026/app-icon-plugin/PRD.md`.
 
-| id | statement | line |
-| --- | --- | --- |
-| `REQ-F-F1-1` | The application the verb launches on the first run after a build carries the product's icon. | `PRD.md:79` |
-| `REQ-F-F1-2` | Staging is idempotent and reports what it did. | `PRD.md:83` |
-| `REQ-F-F1-3` | A staging failure never blocks the launch, and is named. | `PRD.md:87` |
-| `REQ-F-F1-4` | The icon the application presents is the artwork the owner supplied, with white margins kept and the artwork's outer box about three quarters of the canvas. | `PRD.md:91` |
-| `REQ-A-C-1` | Only the app-icon bundle names the Electron template, `electron.icns`, or the development application bundle. | `PRD.md:97` |
-| `REQ-A-C-2` | No tracked file of the vendored tree is written by the staging. | `PRD.md:101` |
-| `REQ-A-C-3` | The verb asks and carries on; it never patches, and never turns a cosmetic failure into a launch failure. | `PRD.md:105` |
-| `REQ-A-J-1` | The app icon is a bundle of the profile, listed in the bundled manifest, in both profiles. | `PRD.md:109` |
+| id           | statement                                                                                                                                                    | line         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| `REQ-F-F1-1` | The application the verb launches on the first run after a build carries the product's icon.                                                                 | `PRD.md:79`  |
+| `REQ-F-F1-2` | Staging is idempotent and reports what it did.                                                                                                               | `PRD.md:83`  |
+| `REQ-F-F1-3` | A staging failure never blocks the launch, and is named.                                                                                                     | `PRD.md:87`  |
+| `REQ-F-F1-4` | The icon the application presents is the artwork the owner supplied, with white margins kept and the artwork's outer box about three quarters of the canvas. | `PRD.md:91`  |
+| `REQ-A-C-1`  | Only the app-icon bundle names the Electron template, `electron.icns`, or the development application bundle.                                                | `PRD.md:97`  |
+| `REQ-A-C-2`  | No tracked file of the vendored tree is written by the staging.                                                                                              | `PRD.md:101` |
+| `REQ-A-C-3`  | The verb asks and carries on; it never patches, and never turns a cosmetic failure into a launch failure.                                                    | `PRD.md:105` |
+| `REQ-A-J-1`  | The app icon is a bundle of the profile, listed in the bundled manifest, in both profiles.                                                                   | `PRD.md:109` |

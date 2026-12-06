@@ -18,24 +18,29 @@
  * put a fresh copy there instead of refusing forever.
  */
 
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { writeAppRecord } from './app-record.js';
 import {
-  APPLICATIONS_DIRECTORY_NAME, INSTALLED_APP_NAME, LEGACY_APP_NAMES, LEGACY_IDENTIFIER_PREFIX, PRODUCT_IDENTIFIER,
-} from './brand.js'
-import { bundleFacts } from './bundle.js'
-import { writeAppRecord } from './app-record.js'
+  APPLICATIONS_DIRECTORY_NAME,
+  INSTALLED_APP_NAME,
+  LEGACY_APP_NAMES,
+  LEGACY_IDENTIFIER_PREFIX,
+  PRODUCT_IDENTIFIER,
+} from './brand.js';
+import { bundleFacts } from './bundle.js';
 
 /** Where the system keeps the tool that copies a bundle with its metadata intact. */
-const DITTO = '/usr/bin/ditto'
+const DITTO = '/usr/bin/ditto';
 
 /** Where the system keeps the LaunchServices registration tool. */
-const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 
 /** Where the system keeps the process table search. */
-const PGREP = '/usr/bin/pgrep'
+const PGREP = '/usr/bin/pgrep';
 
 /**
  * The directory this user's applications live in.
@@ -43,7 +48,7 @@ const PGREP = '/usr/bin/pgrep'
  * @returns the absolute directory.
  */
 export function applicationsDirectory(base = homedir()) {
-  return join(base, APPLICATIONS_DIRECTORY_NAME)
+  return join(base, APPLICATIONS_DIRECTORY_NAME);
 }
 
 /**
@@ -52,7 +57,7 @@ export function applicationsDirectory(base = homedir()) {
  * @returns the absolute `.app` path.
  */
 export function installedAppPath(base = homedir()) {
-  return join(applicationsDirectory(base), INSTALLED_APP_NAME)
+  return join(applicationsDirectory(base), INSTALLED_APP_NAME);
 }
 
 /**
@@ -61,10 +66,11 @@ export function installedAppPath(base = homedir()) {
  * @returns why the registration failed, or undefined when it succeeded.
  */
 function registerBundle(appPath) {
-  const outcome = spawnSync(LSREGISTER, ['-f', appPath], { encoding: 'utf8' })
-  if (outcome.error !== undefined) return outcome.error.message
-  if (outcome.status !== 0) return outcome.stderr.trim() === '' ? `exit ${String(outcome.status)}` : outcome.stderr.trim()
-  return undefined
+  const outcome = spawnSync(LSREGISTER, ['-f', appPath], { encoding: 'utf8' });
+  if (outcome.error !== undefined) return outcome.error.message;
+  if (outcome.status !== 0)
+    return outcome.stderr.trim() === '' ? `exit ${String(outcome.status)}` : outcome.stderr.trim();
+  return undefined;
 }
 
 /**
@@ -72,7 +78,7 @@ function registerBundle(appPath) {
  * @param appPath - the `.app` directory that no longer exists.
  */
 function unregisterBundle(appPath) {
-  spawnSync(LSREGISTER, ['-u', appPath], { encoding: 'utf8' })
+  spawnSync(LSREGISTER, ['-u', appPath], { encoding: 'utf8' });
 }
 
 /**
@@ -82,7 +88,7 @@ function unregisterBundle(appPath) {
  * @returns whether the identifier belongs to that staging.
  */
 function isLegacyIdentifier(identifier) {
-  return identifier.startsWith(LEGACY_IDENTIFIER_PREFIX)
+  return identifier.startsWith(LEGACY_IDENTIFIER_PREFIX);
 }
 
 /**
@@ -95,23 +101,50 @@ function isLegacyIdentifier(identifier) {
  *   bundle at all (a damaged copy this product may replace).
  */
 export function installedAppState({ record, recordPath, destination }) {
-  if (record === undefined) return { installed: false, foreign: false, damaged: false, detail: `no published application is recorded at ${recordPath}` }
-  if (!existsSync(destination)) return { installed: false, foreign: false, damaged: false, detail: `no application is installed at ${destination}` }
-  const read = bundleFacts(destination)
+  if (record === undefined)
+    return {
+      installed: false,
+      foreign: false,
+      damaged: false,
+      detail: `no published application is recorded at ${recordPath}`,
+    };
+  if (!existsSync(destination))
+    return {
+      installed: false,
+      foreign: false,
+      damaged: false,
+      detail: `no application is installed at ${destination}`,
+    };
+  const read = bundleFacts(destination);
   if (!read.ok) {
     // No Info.plist means nothing can launch from the path. It might be a
     // half-removed copy of this product or an unrelated directory; either way
     // it is not another product's application, so the foreign refusal does not
     // apply and the verb may put a fresh copy in its place.
-    return { installed: false, foreign: false, damaged: true, detail: read.detail }
+    return { installed: false, foreign: false, damaged: true, detail: read.detail };
   }
   if (read.facts.identifier !== PRODUCT_IDENTIFIER) {
-    return { installed: false, foreign: true, damaged: false, detail: `the bundle at ${destination} carries ${read.facts.identifier === '' ? 'no identifier' : read.facts.identifier}, not ${PRODUCT_IDENTIFIER}` }
+    return {
+      installed: false,
+      foreign: true,
+      damaged: false,
+      detail: `the bundle at ${destination} carries ${read.facts.identifier === '' ? 'no identifier' : read.facts.identifier}, not ${PRODUCT_IDENTIFIER}`,
+    };
   }
   if (record.installedPath !== destination || record.installedFrom !== record.publishedAt) {
-    return { installed: false, foreign: false, damaged: false, detail: `the copy at ${destination} was installed from another publication` }
+    return {
+      installed: false,
+      foreign: false,
+      damaged: false,
+      detail: `the copy at ${destination} was installed from another publication`,
+    };
   }
-  return { installed: true, foreign: false, damaged: false, detail: `the application is installed at ${destination}` }
+  return {
+    installed: true,
+    foreign: false,
+    damaged: false,
+    detail: `the application is installed at ${destination}`,
+  };
 }
 
 /**
@@ -129,62 +162,82 @@ export function installedAppState({ record, recordPath, destination }) {
  * @returns the outcome; a refusal names why nothing was replaced.
  */
 export function installApplication({ publishedPath, destination, recordPath, record }) {
-  mkdirSync(dirname(destination), { recursive: true })
-  const staging = `${destination}.installing`
-  const previous = `${destination}.previous-${String(process.pid)}`
-  rmSync(staging, { recursive: true, force: true })
-  rmSync(previous, { recursive: true, force: true })
-  const copy = spawnSync(DITTO, [publishedPath, staging], { encoding: 'utf8' })
+  mkdirSync(dirname(destination), { recursive: true });
+  const staging = `${destination}.installing`;
+  const previous = `${destination}.previous-${String(process.pid)}`;
+  rmSync(staging, { recursive: true, force: true });
+  rmSync(previous, { recursive: true, force: true });
+  const copy = spawnSync(DITTO, [publishedPath, staging], { encoding: 'utf8' });
   if (copy.error !== undefined || copy.status !== 0) {
-    rmSync(staging, { recursive: true, force: true })
-    const detail = copy.error !== undefined ? copy.error.message : copy.stderr.trim()
-    return { ok: false, reason: 'app-missing', detail: `the application could not be copied to ${staging}${detail === '' ? '' : ` (${detail})`}` }
+    rmSync(staging, { recursive: true, force: true });
+    const detail = copy.error !== undefined ? copy.error.message : copy.stderr.trim();
+    return {
+      ok: false,
+      reason: 'app-missing',
+      detail: `the application could not be copied to ${staging}${detail === '' ? '' : ` (${detail})`}`,
+    };
   }
   // Move the old copy aside instead of deleting it in place. The old name and
   // the new copy never coexist as a partial tree: a deletion that fails or is
   // interrupted cannot consume the installation before its replacement exists.
-  let moved = false
+  let moved = false;
   if (existsSync(destination)) {
     try {
-      renameSync(destination, previous)
-      moved = true
+      renameSync(destination, previous);
+      moved = true;
     } catch (error) {
-      rmSync(staging, { recursive: true, force: true })
-      return { ok: false, reason: 'app-missing', detail: `the application at ${destination} could not be moved aside, so it was left in place (${error?.message ?? String(error)})` }
+      rmSync(staging, { recursive: true, force: true });
+      return {
+        ok: false,
+        reason: 'app-missing',
+        detail: `the application at ${destination} could not be moved aside, so it was left in place (${error?.message ?? String(error)})`,
+      };
     }
   }
   try {
-    renameSync(staging, destination)
+    renameSync(staging, destination);
   } catch (error) {
     if (moved) {
       try {
-        renameSync(previous, destination)
+        renameSync(previous, destination);
       } catch {
         // The old copy keeps its aside name; the refusal below still says that
         // nothing was installed, and the path is not a half-deleted application.
       }
     }
-    rmSync(staging, { recursive: true, force: true })
-    return { ok: false, reason: 'app-missing', detail: `the application could not be moved into ${destination} (${error?.message ?? String(error)})` }
+    rmSync(staging, { recursive: true, force: true });
+    return {
+      ok: false,
+      reason: 'app-missing',
+      detail: `the application could not be moved into ${destination} (${error?.message ?? String(error)})`,
+    };
   }
   if (moved) {
     try {
-      rmSync(previous, { recursive: true, force: true })
+      rmSync(previous, { recursive: true, force: true });
     } catch {
       // The copy is installed; a leftover aside directory is harmless and its
       // name says what it is.
     }
   }
-  const unregistered = registerBundle(destination)
+  const unregistered = registerBundle(destination);
   try {
-    writeAppRecord(recordPath, { ...record, installedPath: destination, installedFrom: record.publishedAt })
+    writeAppRecord(recordPath, {
+      ...record,
+      installedPath: destination,
+      installedFrom: record.publishedAt,
+    });
   } catch (error) {
-    return { ok: false, reason: 'app-missing', detail: `the application was installed at ${destination} but its record could not be updated (${error?.message ?? String(error)})` }
+    return {
+      ok: false,
+      reason: 'app-missing',
+      detail: `the application was installed at ${destination} but its record could not be updated (${error?.message ?? String(error)})`,
+    };
   }
   return {
     ok: true,
     detail: `installed ${destination}${unregistered === undefined ? '' : ` (LaunchServices reported: ${unregistered})`}`,
-  }
+  };
 }
 
 /**
@@ -193,20 +246,22 @@ export function installApplication({ publishedPath, destination, recordPath, rec
  * @returns whether a copy was removed, and any refusal.
  */
 export function removeApplication({ destination }) {
-  if (!existsSync(destination)) return { ok: true, removed: false, detail: `no application is installed at ${destination}` }
-  const read = bundleFacts(destination)
-  if (!read.ok) return { ok: false, removed: false, reason: 'foreign-application', detail: read.detail }
+  if (!existsSync(destination))
+    return { ok: true, removed: false, detail: `no application is installed at ${destination}` };
+  const read = bundleFacts(destination);
+  if (!read.ok)
+    return { ok: false, removed: false, reason: 'foreign-application', detail: read.detail };
   if (read.facts.identifier !== PRODUCT_IDENTIFIER) {
     return {
       ok: false,
       removed: false,
       reason: 'foreign-application',
       detail: `the bundle at ${destination} carries ${read.facts.identifier === '' ? 'no identifier' : read.facts.identifier}, not ${PRODUCT_IDENTIFIER}; it was left alone`,
-    }
+    };
   }
-  rmSync(destination, { recursive: true, force: true })
-  unregisterBundle(destination)
-  return { ok: true, removed: true, detail: `removed ${destination}` }
+  rmSync(destination, { recursive: true, force: true });
+  unregisterBundle(destination);
+  return { ok: true, removed: true, detail: `removed ${destination}` };
 }
 
 /**
@@ -219,24 +274,27 @@ export function removeApplication({ destination }) {
  * @returns one line per path it kept and per path it could not remove.
  */
 export function removeLegacyApplications({ base = homedir() } = {}) {
-  const notes = []
+  const notes = [];
   for (const name of LEGACY_APP_NAMES) {
-    const path = join(applicationsDirectory(base), name)
-    if (!existsSync(path)) continue
-    const read = bundleFacts(path)
+    const path = join(applicationsDirectory(base), name);
+    if (!existsSync(path)) continue;
+    const read = bundleFacts(path);
     if (!read.ok) {
-      notes.push({ removed: false, detail: `left ${path} alone: ${read.detail}` })
-      continue
+      notes.push({ removed: false, detail: `left ${path} alone: ${read.detail}` });
+      continue;
     }
     if (!isLegacyIdentifier(read.facts.identifier)) {
-      notes.push({ removed: false, detail: `left ${path} alone: it is ${read.facts.identifier === '' ? 'not a bundle this product staged' : read.facts.identifier}` })
-      continue
+      notes.push({
+        removed: false,
+        detail: `left ${path} alone: it is ${read.facts.identifier === '' ? 'not a bundle this product staged' : read.facts.identifier}`,
+      });
+      continue;
     }
-    rmSync(path, { recursive: true, force: true })
-    unregisterBundle(path)
-    notes.push({ removed: true, detail: `removed the development bundle ${path}` })
+    rmSync(path, { recursive: true, force: true });
+    unregisterBundle(path);
+    notes.push({ removed: true, detail: `removed the development bundle ${path}` });
   }
-  return notes
+  return notes;
 }
 
 /**
@@ -249,7 +307,10 @@ export function removeLegacyApplications({ base = homedir() } = {}) {
  * @returns whether a process runs from that bundle.
  */
 export function runningApplication(destination) {
-  const pattern = `${join(destination, 'Contents', 'MacOS')}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const outcome = spawnSync(PGREP, ['-f', pattern], { encoding: 'utf8' })
-  return outcome.status === 0 && outcome.stdout.trim() !== ''
+  const pattern = `${join(destination, 'Contents', 'MacOS')}/`.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
+  const outcome = spawnSync(PGREP, ['-f', pattern], { encoding: 'utf8' });
+  return outcome.status === 0 && outcome.stdout.trim() !== '';
 }

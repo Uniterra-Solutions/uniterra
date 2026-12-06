@@ -10,30 +10,42 @@
  * read the same argument snapshot as it stands.
  */
 
-import { runDesktopVerb, runInstallAppVerb } from './desktop.js'
-
-/**
- * The record of remote machines, re-exported so the CLI and the desktop both
- * reach it through this bundle instead of opening the file themselves. There is
- * one parser and one writer for that file, and it is `remote-record.js`.
- */
-export {
-  REMOTE_SCHEMA_VERSION, MUTABLE_FIELDS, PORT_RANGE,
-  remoteRecordPath, readRemoteRecord, writeRemoteRecord, updateRemoteRecord,
-  acquireRemoteLock, remoteRecordMode, pickFreeLocalPort, isLocalPortFree, isPortInRange,
-} from './remote-record.js'
+import { runDesktopVerb, runInstallAppVerb } from './desktop.js';
 
 /**
  * The sentences a person reads about remote machines. The desktop and the CLI
  * both import this one table, which is what makes their words identical.
  */
 export {
-  REMOTE_FAILURES, REMOTE_NOTICES, remoteSentence, remoteReasons,
-  remoteDroppedSentence, remoteRetrySentence,
-} from './remote-messages.js'
+  REMOTE_FAILURES,
+  REMOTE_NOTICES,
+  remoteDroppedSentence,
+  remoteReasons,
+  remoteRetrySentence,
+  remoteSentence,
+} from './remote-messages.js';
+/**
+ * The record of remote machines, re-exported so the CLI and the desktop both
+ * reach it through this bundle instead of opening the file themselves. There is
+ * one parser and one writer for that file, and it is `remote-record.js`.
+ */
+export {
+  acquireRemoteLock,
+  isLocalPortFree,
+  isPortInRange,
+  MUTABLE_FIELDS,
+  PORT_RANGE,
+  pickFreeLocalPort,
+  REMOTE_SCHEMA_VERSION,
+  readRemoteRecord,
+  remoteRecordMode,
+  remoteRecordPath,
+  updateRemoteRecord,
+  writeRemoteRecord,
+} from './remote-record.js';
 
 /** The plugin's name, used by the loader in diagnostics. */
-export const name = 'uniterra'
+export const name = 'uniterra';
 
 /**
  * The services the verbs cannot run without.
@@ -47,13 +59,13 @@ export const name = 'uniterra'
  * the startup check owns a profile whose declared members did not load. Artwork
  * a mounted service cannot produce is still refused by name at publication.
  */
-export const inject = ['uniterraRuntime', 'uniterraAppIcon']
+export const inject = ['uniterraRuntime', 'uniterraAppIcon'];
 
 /** The word that opens the desktop application. */
-const VERB = 'desktop'
+const VERB = 'desktop';
 
 /** The word that publishes and installs it without opening it. */
-const INSTALL_VERB = 'install-app'
+const INSTALL_VERB = 'install-app';
 
 /**
  * End the start with a code: through the launcher's bounded exit request when it
@@ -63,10 +75,10 @@ const INSTALL_VERB = 'install-app'
  */
 function endStart(exit, code) {
   if (typeof exit === 'function') {
-    exit(code)
-    return
+    exit(code);
+    return;
   }
-  process.exitCode = code
+  process.exitCode = code;
 }
 
 /**
@@ -83,24 +95,31 @@ function endStart(exit, code) {
  *   optional services.
  */
 export async function apply(ctx) {
-  const cmdline = ctx.get('cmdlineArgs')
-  if (cmdline === undefined) return
-  const inner = cmdline.get()
-  const word = inner[0]
-  if (word !== VERB && word !== INSTALL_VERB) return
-  const exit = ctx.get('appExit')
+  const cmdline = ctx.get('cmdlineArgs');
+  if (cmdline === undefined) return;
+  const inner = cmdline.get();
+  const word = inner[0];
+  if (word !== VERB && word !== INSTALL_VERB) return;
+  const exit = ctx.get('appExit');
   if (inner.length > 1) {
-    process.stderr.write(`${name}: the ${word} verb takes no arguments; ignoring ${JSON.stringify(inner.slice(1))}\n`)
+    process.stderr.write(
+      `${name}: the ${word} verb takes no arguments; ignoring ${JSON.stringify(inner.slice(1))}\n`,
+    );
   }
-  const profile = ctx.get('profileContext')
+  const profile = ctx.get('profileContext');
   if (profile === undefined) {
-    process.stderr.write(`${name}: the ${word} verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or publish. No application was published.\n`)
-    endStart(exit, 1)
-    return
+    process.stderr.write(
+      `${name}: the ${word} verb needs the launcher's profile facts and this host supplies none, so there is nothing to build from or publish. No application was published.\n`,
+    );
+    endStart(exit, 1);
+    return;
   }
-  const runtime = ctx.get('uniterraRuntime')
-  const icon = ctx.get('uniterraAppIcon')
-  endStart(exit, word === INSTALL_VERB
-    ? await runInstallAppVerb({ profile, runtime, icon })
-    : await runDesktopVerb({ profile, runtime, icon }))
+  const runtime = ctx.get('uniterraRuntime');
+  const icon = ctx.get('uniterraAppIcon');
+  endStart(
+    exit,
+    word === INSTALL_VERB
+      ? await runInstallAppVerb({ profile, runtime, icon })
+      : await runDesktopVerb({ profile, runtime, icon }),
+  );
 }

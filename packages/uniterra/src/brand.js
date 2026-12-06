@@ -19,7 +19,9 @@ export const PRODUCT_NAME = 'uniterra';
  * authority: the CLI reads the same field, and the application's About panel and
  * the backend record carry this number rather than the vendored shell's.
  */
-export const PRODUCT_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+export const PRODUCT_VERSION = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+).version;
 
 /** The application identifier the bundled application and its registration carry. */
 export const PRODUCT_IDENTIFIER = 'com.uniterra.desktop';

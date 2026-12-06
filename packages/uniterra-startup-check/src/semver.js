@@ -46,10 +46,11 @@
  * @typedef {{ kind: 'satisfied' } | { kind: 'unsatisfied', reason: 'empty-range' | 'range-not-met' } | { kind: 'unsupported', reason: string }} Verdict
  */
 
-const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
-const PARTIAL = /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
-const PROTOCOL = /^(?:workspace|npm|file|link|portal|catalog|git|git\+|github|https?):/i
-const HYPHEN = /\s+-\s+/
+const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const PARTIAL =
+  /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const PROTOCOL = /^(?:workspace|npm|file|link|portal|catalog|git|git\+|github|https?):/i;
+const HYPHEN = /\s+-\s+/;
 
 /**
  * Parse a full version, including an optional prerelease.
@@ -57,18 +58,18 @@ const HYPHEN = /\s+-\s+/
  * @returns the parsed version, or undefined when the text is not a version.
  */
 function parseVersion(text) {
-  if (typeof text !== 'string') return undefined
-  const match = VERSION.exec(text.trim())
-  if (match === null) return undefined
-  const prerelease = match[4] === undefined ? [] : match[4].split('.')
-  if (prerelease.some(identifier => identifier === '')) return undefined
+  if (typeof text !== 'string') return undefined;
+  const match = VERSION.exec(text.trim());
+  if (match === null) return undefined;
+  const prerelease = match[4] === undefined ? [] : match[4].split('.');
+  if (prerelease.some((identifier) => identifier === '')) return undefined;
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
     patch: Number(match[3]),
     prerelease,
     text: text.trim(),
-  }
+  };
 }
 
 /**
@@ -79,9 +80,9 @@ function parseVersion(text) {
  */
 function compareVersions(left, right) {
   for (const field of ['major', 'minor', 'patch']) {
-    if (left[field] !== right[field]) return left[field] < right[field] ? -1 : 1
+    if (left[field] !== right[field]) return left[field] < right[field] ? -1 : 1;
   }
-  return comparePrerelease(left.prerelease, right.prerelease)
+  return comparePrerelease(left.prerelease, right.prerelease);
 }
 
 /**
@@ -91,28 +92,28 @@ function compareVersions(left, right) {
  * @returns a negative number, zero, or a positive number.
  */
 function comparePrerelease(left, right) {
-  if (left.length === 0 && right.length === 0) return 0
-  if (left.length === 0) return 1
-  if (right.length === 0) return -1
+  if (left.length === 0 && right.length === 0) return 0;
+  if (left.length === 0) return 1;
+  if (right.length === 0) return -1;
   for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
-    const leftIdentifier = left[index]
-    const rightIdentifier = right[index]
-    if (leftIdentifier === undefined) return -1
-    if (rightIdentifier === undefined) return 1
-    const leftNumeric = /^\d+$/.test(leftIdentifier)
-    const rightNumeric = /^\d+$/.test(rightIdentifier)
+    const leftIdentifier = left[index];
+    const rightIdentifier = right[index];
+    if (leftIdentifier === undefined) return -1;
+    if (rightIdentifier === undefined) return 1;
+    const leftNumeric = /^\d+$/.test(leftIdentifier);
+    const rightNumeric = /^\d+$/.test(rightIdentifier);
     if (leftNumeric && rightNumeric) {
-      const difference = Number(leftIdentifier) - Number(rightIdentifier)
-      if (difference !== 0) return difference < 0 ? -1 : 1
+      const difference = Number(leftIdentifier) - Number(rightIdentifier);
+      if (difference !== 0) return difference < 0 ? -1 : 1;
     } else if (leftNumeric) {
-      return -1
+      return -1;
     } else if (rightNumeric) {
-      return 1
+      return 1;
     } else if (leftIdentifier !== rightIdentifier) {
-      return leftIdentifier < rightIdentifier ? -1 : 1
+      return leftIdentifier < rightIdentifier ? -1 : 1;
     }
   }
-  return 0
+  return 0;
 }
 
 /**
@@ -121,20 +122,21 @@ function comparePrerelease(left, right) {
  * @returns the components and prerelease, or undefined when unsupported.
  */
 function parsePartial(text) {
-  const match = PARTIAL.exec(text)
-  if (match === null) return undefined
-  const component = value => (value === undefined || /^[xX*]$/.test(value) ? undefined : Number(value))
-  const major = component(match[1])
-  const minor = component(match[2])
-  const patch = component(match[3])
+  const match = PARTIAL.exec(text);
+  if (match === null) return undefined;
+  const component = (value) =>
+    value === undefined || /^[xX*]$/.test(value) ? undefined : Number(value);
+  const major = component(match[1]);
+  const minor = component(match[2]);
+  const patch = component(match[3]);
   // A wildcard before a definite component ("1.x.3") has no meaning.
-  if (major === undefined && (minor !== undefined || patch !== undefined)) return undefined
-  if (minor === undefined && patch !== undefined) return undefined
-  const prerelease = match[4] === undefined ? [] : match[4].split('.')
-  if (prerelease.some(identifier => identifier === '')) return undefined
+  if (major === undefined && (minor !== undefined || patch !== undefined)) return undefined;
+  if (minor === undefined && patch !== undefined) return undefined;
+  const prerelease = match[4] === undefined ? [] : match[4].split('.');
+  if (prerelease.some((identifier) => identifier === '')) return undefined;
   // A prerelease needs all three components to name a version.
-  if (prerelease.length > 0 && patch === undefined) return undefined
-  return { major, minor, patch, prerelease }
+  if (prerelease.length > 0 && patch === undefined) return undefined;
+  return { major, minor, patch, prerelease };
 }
 
 /**
@@ -148,9 +150,10 @@ function versionOf(parts) {
     minor: parts.minor ?? 0,
     patch: parts.patch ?? 0,
     prerelease: parts.prerelease,
-    text: `${parts.major ?? 0}.${parts.minor ?? 0}.${parts.patch ?? 0}` +
+    text:
+      `${parts.major ?? 0}.${parts.minor ?? 0}.${parts.patch ?? 0}` +
       (parts.prerelease.length === 0 ? '' : `-${parts.prerelease.join('.')}`),
-  }
+  };
 }
 
 /**
@@ -160,9 +163,10 @@ function versionOf(parts) {
  * @returns the comparator.
  */
 function comparator(operator, text) {
-  const version = parseVersion(text)
-  if (version === undefined) throw new Error(`generated comparator version ${JSON.stringify(text)} is invalid`)
-  return { operator, version }
+  const version = parseVersion(text);
+  if (version === undefined)
+    throw new Error(`generated comparator version ${JSON.stringify(text)} is invalid`);
+  return { operator, version };
 }
 
 /**
@@ -171,42 +175,43 @@ function comparator(operator, text) {
  * @returns the comparators, an empty list for "any", or undefined when unsupported.
  */
 function expandToken(token) {
-  if (/^(?:\*|x|X)$/.test(token)) return []
-  const match = /^(\^|~|>=|<=|>|<|=)?(.*)$/.exec(token)
-  if (match === null) return undefined
-  const operator = match[1] ?? ''
-  const parts = parsePartial(match[2])
-  if (parts === undefined) return undefined
-  const { major, minor, patch } = parts
+  if (/^(?:\*|x|X)$/.test(token)) return [];
+  const match = /^(\^|~|>=|<=|>|<|=)?(.*)$/.exec(token);
+  if (match === null) return undefined;
+  const operator = match[1] ?? '';
+  const parts = parsePartial(match[2]);
+  if (parts === undefined) return undefined;
+  const { major, minor, patch } = parts;
   if (major === undefined) {
     // "=*" and friends name no version.
-    return operator === '' ? [] : undefined
+    return operator === '' ? [] : undefined;
   }
-  const lower = versionOf(parts)
+  const lower = versionOf(parts);
   if (operator === '' || operator === '=') {
     if (minor === undefined || patch === undefined) {
-      if (operator === '=') return undefined
-      if (minor === undefined) return [comparator('>=', `${major}.0.0`), comparator('<', `${major + 1}.0.0`)]
-      return [comparator('>=', `${major}.${minor}.0`), comparator('<', `${major}.${minor + 1}.0`)]
+      if (operator === '=') return undefined;
+      if (minor === undefined)
+        return [comparator('>=', `${major}.0.0`), comparator('<', `${major + 1}.0.0`)];
+      return [comparator('>=', `${major}.${minor}.0`), comparator('<', `${major}.${minor + 1}.0`)];
     }
-    return [comparator('=', lower.text)]
+    return [comparator('=', lower.text)];
   }
   if (operator === '^') {
-    let upper
-    if (major > 0) upper = `${major + 1}.0.0`
-    else if (minor === undefined) upper = '1.0.0'
-    else if (minor > 0) upper = `0.${minor + 1}.0`
-    else if (patch === undefined) upper = '0.1.0'
-    else upper = `0.0.${patch + 1}`
-    return [comparator('>=', lower.text), comparator('<', upper)]
+    let upper;
+    if (major > 0) upper = `${major + 1}.0.0`;
+    else if (minor === undefined) upper = '1.0.0';
+    else if (minor > 0) upper = `0.${minor + 1}.0`;
+    else if (patch === undefined) upper = '0.1.0';
+    else upper = `0.0.${patch + 1}`;
+    return [comparator('>=', lower.text), comparator('<', upper)];
   }
   if (operator === '~') {
-    const upper = minor === undefined ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`
-    return [comparator('>=', lower.text), comparator('<', upper)]
+    const upper = minor === undefined ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`;
+    return [comparator('>=', lower.text), comparator('<', upper)];
   }
   // A wildcard inside a strict bound names a range, not a bound.
-  if (minor === undefined || patch === undefined) return undefined
-  return [comparator(operator, lower.text)]
+  if (minor === undefined || patch === undefined) return undefined;
+  return [comparator(operator, lower.text)];
 }
 
 /**
@@ -215,24 +220,27 @@ function expandToken(token) {
  * @returns the parsed range.
  */
 function parseRange(text) {
-  if (typeof text !== 'string') return { kind: 'unsupported', reason: 'range is not a string' }
-  const trimmed = text.trim()
-  if (trimmed === '') return { kind: 'empty' }
-  if (PROTOCOL.test(trimmed)) return { kind: 'unsupported', reason: `protocol specifier ${JSON.stringify(trimmed)}` }
-  const sets = []
+  if (typeof text !== 'string') return { kind: 'unsupported', reason: 'range is not a string' };
+  const trimmed = text.trim();
+  if (trimmed === '') return { kind: 'empty' };
+  if (PROTOCOL.test(trimmed))
+    return { kind: 'unsupported', reason: `protocol specifier ${JSON.stringify(trimmed)}` };
+  const sets = [];
   for (const alternative of trimmed.split('||')) {
-    const candidate = alternative.trim()
-    if (candidate === '') return { kind: 'unsupported', reason: 'empty alternative' }
-    if (HYPHEN.test(candidate)) return { kind: 'unsupported', reason: `hyphen range ${JSON.stringify(candidate)}` }
-    const comparators = []
+    const candidate = alternative.trim();
+    if (candidate === '') return { kind: 'unsupported', reason: 'empty alternative' };
+    if (HYPHEN.test(candidate))
+      return { kind: 'unsupported', reason: `hyphen range ${JSON.stringify(candidate)}` };
+    const comparators = [];
     for (const token of candidate.split(/\s+/)) {
-      const expanded = expandToken(token)
-      if (expanded === undefined) return { kind: 'unsupported', reason: `range token ${JSON.stringify(token)}` }
-      comparators.push(...expanded)
+      const expanded = expandToken(token);
+      if (expanded === undefined)
+        return { kind: 'unsupported', reason: `range token ${JSON.stringify(token)}` };
+      comparators.push(...expanded);
     }
-    sets.push(comparators)
+    sets.push(comparators);
   }
-  return { kind: 'comparators', sets }
+  return { kind: 'comparators', sets };
 }
 
 /**
@@ -242,18 +250,18 @@ function parseRange(text) {
  * @returns whether the comparator holds.
  */
 function holds(bound, version) {
-  const order = compareVersions(version, bound.version)
+  const order = compareVersions(version, bound.version);
   switch (bound.operator) {
     case '=':
-      return order === 0
+      return order === 0;
     case '>':
-      return order > 0
+      return order > 0;
     case '>=':
-      return order >= 0
+      return order >= 0;
     case '<':
-      return order < 0
+      return order < 0;
     case '<=':
-      return order <= 0
+      return order <= 0;
   }
 }
 
@@ -264,19 +272,23 @@ function holds(bound, version) {
  * @returns whether the range is satisfied, unsatisfied, or unsupported.
  */
 export function evaluateRange(version, range) {
-  const parsed = parseVersion(version)
-  if (parsed === undefined) return { kind: 'unsupported', reason: `provider version ${JSON.stringify(version)} is not a version` }
-  const parsedRange = parseRange(range)
+  const parsed = parseVersion(version);
+  if (parsed === undefined)
+    return {
+      kind: 'unsupported',
+      reason: `provider version ${JSON.stringify(version)} is not a version`,
+    };
+  const parsedRange = parseRange(range);
   switch (parsedRange.kind) {
     case 'empty':
-      return { kind: 'unsatisfied', reason: 'empty-range' }
+      return { kind: 'unsatisfied', reason: 'empty-range' };
     case 'unsupported':
-      return { kind: 'unsupported', reason: parsedRange.reason }
+      return { kind: 'unsupported', reason: parsedRange.reason };
     case 'any':
-      return { kind: 'satisfied' }
+      return { kind: 'satisfied' };
     case 'comparators':
-      return parsedRange.sets.some(set => set.every(bound => holds(bound, parsed)))
+      return parsedRange.sets.some((set) => set.every((bound) => holds(bound, parsed)))
         ? { kind: 'satisfied' }
-        : { kind: 'unsatisfied', reason: 'range-not-met' }
+        : { kind: 'unsatisfied', reason: 'range-not-met' };
   }
 }

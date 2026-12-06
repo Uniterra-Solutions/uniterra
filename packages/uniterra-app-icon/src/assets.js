@@ -9,11 +9,11 @@
  * packaged application is born with it.
  */
 
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** This package's own directory: the artwork sits beside it. */
-const HERE = dirname(fileURLToPath(import.meta.url))
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
  * The artwork files, as absolute paths.
@@ -23,5 +23,5 @@ export function packagingAssets() {
   return {
     macIcon: join(HERE, '..', 'assets', 'uniterra.icns'),
     smallIcon: join(HERE, '..', 'assets', 'icon.png'),
-  }
+  };
 }

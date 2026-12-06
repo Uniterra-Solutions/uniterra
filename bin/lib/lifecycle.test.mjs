@@ -5,14 +5,14 @@
  * process.
  */
 
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { homeOf, childEnvironment, statePathOf } from './paths.mjs';
-import { commandOf, isAlive, readTail, sleep } from './process.mjs';
 import { isGatewayCommand } from './gateway.mjs';
+import { childEnvironment, homeOf, statePathOf } from './paths.mjs';
+import { commandOf, isAlive, readTail, sleep } from './process.mjs';
 
 test('an explicit DSH_HOME wins; without one the home belongs to the product', () => {
   assert.equal(homeOf({ DSH_HOME: '/tmp/x' }), '/tmp/x');
@@ -39,13 +39,16 @@ test('a live pid is alive and its command is readable; a dead one is neither', a
   assert.equal(isAlive(process.pid), true);
   const own = commandOf(process.pid);
   assert.ok(own === undefined || own.includes('node'), String(own));
-  const child = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)']);
+  const child = (await import('node:child_process')).spawn(process.execPath, [
+    '-e',
+    'setTimeout(() => {}, 5000)',
+  ]);
   await sleep(100);
   assert.equal(isAlive(child.pid), true);
   const childCommand = commandOf(child.pid);
   assert.ok(childCommand === undefined || childCommand.includes('node'), String(childCommand));
   child.kill('SIGKILL');
-  await new Promise(resolve => child.once('exit', resolve));
+  await new Promise((resolve) => child.once('exit', resolve));
   assert.equal(isAlive(child.pid), false);
 });
 

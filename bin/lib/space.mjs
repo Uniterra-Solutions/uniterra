@@ -16,20 +16,37 @@
  */
 
 import { homedir } from 'node:os';
-
+import {
+  bannerLinesOf,
+  bannerOf,
+  bannerVerdictOf,
+  dismissBanner,
+  readSpaceState,
+  writeSpaceState,
+} from './banner.mjs';
 import { CliError } from './errors.mjs';
-import { ageText, freshnessOf, readFootprint, sizeText } from './footprint.mjs';
 import {
-  footprintBytesOf, groupsOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
-} from './overview.mjs';
-import {
-  RECLAIM_WORD, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
-} from './reclaim-space.mjs';
+  ageText,
+  freshnessOf,
+  readFootprint,
+  sizeText,
+  sizeText as sizeTextOf,
+} from './footprint.mjs';
 import { readUpdates, timelineLineOf } from './launches.mjs';
 import {
-  bannerLinesOf, bannerOf, bannerVerdictOf, dismissBanner, readSpaceState, writeSpaceState,
-} from './banner.mjs';
-import { sizeText as sizeTextOf } from './footprint.mjs';
+  footprintBytesOf,
+  groupsOf,
+  overviewTextOf,
+  reclaimableBytesOf,
+  unmeasuredTextOf,
+} from './overview.mjs';
+import {
+  RECLAIM_WORD,
+  reclaimListingOf,
+  reclaimPlanOf,
+  reclaimRefusalLinesOf,
+  reclaimVerdictOf,
+} from './reclaim-space.mjs';
 
 /** How fresh a reading has to be before the command says it is stale. */
 const STALE_AFTER_MS = 10 * 60 * 1000;
@@ -88,8 +105,9 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
   }
   const record = reading.record;
   const groups = groupsOf(record);
-  const anyStale = record.entries.some(entry => !freshnessOf(entry).fresh)
-    || now.getTime() - Date.parse(record.measuredAt) > STALE_AFTER_MS;
+  const anyStale =
+    record.entries.some((entry) => !freshnessOf(entry).fresh) ||
+    now.getTime() - Date.parse(record.measuredAt) > STALE_AFTER_MS;
   return {
     home,
     reading,
@@ -97,7 +115,7 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
     // The covered paths a person reconciles against come from the record when
     // there is one: a footnote built from the disk at read time would describe a
     // different machine than the total above it (REQ-A-C-1).
-    paths: record.entries.map(entry => entry.path),
+    paths: record.entries.map((entry) => entry.path),
     groups,
     totalBytes: footprintBytesOf(record),
     reclaimableBytes: reclaimableBytesOf(record),
@@ -105,7 +123,7 @@ export function spaceModelOf({ home, env = process.env, now = new Date(), applic
     anyStale,
     timeline: timelineLineOf(readUpdates(home), now),
     oldVersions: record.entries
-      .filter(entry => entry.kind === 'trash')
+      .filter((entry) => entry.kind === 'trash')
       .reduce((sum, entry) => sum + entry.bytes, 0),
     volume: volumeSpaceOf(home),
   };
@@ -145,11 +163,11 @@ export function spaceJsonOf(model) {
     stale: model.anyStale,
     totalBytes: model.totalBytes,
     reclaimableBytes: model.reclaimableBytes,
-    categories: model.groups.map(group => ({
+    categories: model.groups.map((group) => ({
       key: group.key,
       title: group.title,
       bytes: group.bytes,
-      items: group.entries.map(entry => ({
+      items: group.entries.map((entry) => ({
         id: entry.id,
         label: entry.label,
         path: entry.path,
@@ -185,7 +203,17 @@ function exitFor(reading) {
  * @param {(options: object) => object} [options.reclaimItems] - the writer's removal, needed only for `--reclaim`.
  * @returns {{status: number}} the command's exit status.
  */
-export function commandSpace({ args, home, stdout, stderr, env = process.env, applicationPath, signal, measure, reclaimItems }) {
+export function commandSpace({
+  args,
+  home,
+  stdout,
+  stderr,
+  env = process.env,
+  applicationPath,
+  signal,
+  measure,
+  reclaimItems,
+}) {
   const json = args.includes('--json');
   const refresh = args.includes('--refresh');
   // Two small verbs for the surface that has to decide, on launch, whether to
@@ -200,11 +228,20 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
   const reclaimValue = reclaimIndex < 0 ? undefined : args[reclaimIndex + 1];
   const answerValue = answerIndex < 0 ? undefined : args[answerIndex + 1];
   const acceptable = new Set([
-    '--json', '--refresh', '--details', '--banner', '--dismiss', '--keep-versions', keepValue,
-    '--reclaim', reclaimValue, '--yes', '--answer',
+    '--json',
+    '--refresh',
+    '--details',
+    '--banner',
+    '--dismiss',
+    '--keep-versions',
+    keepValue,
+    '--reclaim',
+    reclaimValue,
+    '--yes',
+    '--answer',
     ...(answerValue === undefined ? [] : [answerValue]),
   ]);
-  const unknown = args.filter(argument => argument !== undefined && !acceptable.has(argument));
+  const unknown = args.filter((argument) => argument !== undefined && !acceptable.has(argument));
   if (unknown.length > 0) {
     throw new CliError('unknown-option', `\`space\` does not take ${unknown.join(' ')}`, {
       hint: 'run `uniterra help space` for the options',
@@ -220,7 +257,9 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
         env,
         applicationPath,
         ...(signal === undefined ? {} : { signal }),
-        report: line => { if (!json) stderr(`${line}\n`); },
+        report: (line) => {
+          if (!json) stderr(`${line}\n`);
+        },
       });
       if (!outcome.written && outcome.reason !== undefined) {
         stderr(`uniterra: ${outcome.reason}\n`);
@@ -233,9 +272,13 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     // first, and it deletes only what that listing showed (REQ-F-F3-1).
     const what = reclaimValue === undefined || reclaimValue.startsWith('--') ? 'all' : reclaimValue;
     if (!['all', 'rebuildable', 'download'].includes(what)) {
-      throw new CliError('unknown-reclaim-target', `--reclaim takes rebuildable or download, not ${JSON.stringify(what)}`, {
-        hint: 'run `uniterra help space` for the options',
-      });
+      throw new CliError(
+        'unknown-reclaim-target',
+        `--reclaim takes rebuildable or download, not ${JSON.stringify(what)}`,
+        {
+          hint: 'run `uniterra help space` for the options',
+        },
+      );
     }
     const plan = reclaimPlanOf({ home, what });
     if (!plan.ok) {
@@ -257,26 +300,45 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
       return { status: 1 };
     }
     // Removing is the writer's job and this module does not import it (REQ-A-C-1).
-    const outcome = typeof reclaimItems === 'function'
-      ? reclaimItems({ home, items: plan.items })
-      : { removed: [], kept: plan.items, bytes: 0, busy: false, unavailable: true };
+    const outcome =
+      typeof reclaimItems === 'function'
+        ? reclaimItems({ home, items: plan.items })
+        : { removed: [], kept: plan.items, bytes: 0, busy: false, unavailable: true };
     if (outcome.busy === true) {
-      stderr('uniterra: another uniterra command is changing the disk use right now, so nothing was removed.\n');
+      stderr(
+        'uniterra: another uniterra command is changing the disk use right now, so nothing was removed.\n',
+      );
       return { status: 1 };
     }
     if (json) {
-      stdout(`${JSON.stringify({
-        command: 'space',
-        reclaimed: {
-          removed: outcome.removed.map(item => ({ id: item.id, path: item.path, bytes: item.bytes })),
-          kept: outcome.kept.map(item => ({ id: item.id, path: item.path, reason: item.reason })),
-          bytes: outcome.bytes,
-        },
-      }, null, 2)}\n`);
+      stdout(
+        `${JSON.stringify(
+          {
+            command: 'space',
+            reclaimed: {
+              removed: outcome.removed.map((item) => ({
+                id: item.id,
+                path: item.path,
+                bytes: item.bytes,
+              })),
+              kept: outcome.kept.map((item) => ({
+                id: item.id,
+                path: item.path,
+                reason: item.reason,
+              })),
+              bytes: outcome.bytes,
+            },
+          },
+          null,
+          2,
+        )}\n`,
+      );
     } else {
       stdout(`uniterra: removed ${sizeTextOf(outcome.bytes)}.\n`);
       for (const item of outcome.kept) stdout(`uniterra: kept ${item.path} (${item.reason})\n`);
-      stdout('uniterra: nothing you are using was changed. Run `uniterra space` to see the new figure.\n');
+      stdout(
+        'uniterra: nothing you are using was changed. Run `uniterra space` to see the new figure.\n',
+      );
     }
     return { status: 0 };
   }
@@ -285,9 +347,13 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     // other decisions this file owns (REQ-F-F5 retention preference, D6).
     const count = Number(keepValue);
     if (!Number.isSafeInteger(count) || count < 1) {
-      throw new CliError('invalid-keep-versions', `--keep-versions needs a whole number of versions to keep, got ${JSON.stringify(keepValue)}`, {
-        hint: 'run `uniterra help space` for the options',
-      });
+      throw new CliError(
+        'invalid-keep-versions',
+        `--keep-versions needs a whole number of versions to keep, got ${JSON.stringify(keepValue)}`,
+        {
+          hint: 'run `uniterra help space` for the options',
+        },
+      );
     }
     const state = readSpaceState(home);
     writeSpaceState(home, { ...state, keepVersions: count });
@@ -299,7 +365,10 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     if (model.reading.kind !== 'ok') {
       // Dismissing belongs to a banner that was shown, and a banner is only
       // shown from a reading. Nothing to dismiss, nothing written.
-      if (json) stdout(`${JSON.stringify({ command: 'space', dismissed: false, reason: 'nothing has been measured' }, null, 2)}\n`);
+      if (json)
+        stdout(
+          `${JSON.stringify({ command: 'space', dismissed: false, reason: 'nothing has been measured' }, null, 2)}\n`,
+        );
       else stdout('uniterra: there was nothing to dismiss.\n');
       return { status: 0 };
     }
@@ -309,16 +378,20 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     return { status: 0 };
   }
   if (banner) {
-    const verdict = model.reading.kind === 'ok'
-      ? bannerVerdictOf({
-        totalBytes: model.totalBytes,
-        reclaimableBytes: model.reclaimableBytes,
-        volume: model.volume,
-        state: readSpaceState(home),
-      })
-      : { show: false, reason: 'there is no usable measurement to speak about' };
+    const verdict =
+      model.reading.kind === 'ok'
+        ? bannerVerdictOf({
+            totalBytes: model.totalBytes,
+            reclaimableBytes: model.reclaimableBytes,
+            volume: model.volume,
+            state: readSpaceState(home),
+          })
+        : { show: false, reason: 'there is no usable measurement to speak about' };
     const text = verdict.show
-      ? bannerOf({ totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes }, sizeTextOf)
+      ? bannerOf(
+          { totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes },
+          sizeTextOf,
+        )
       : undefined;
     // A record that cannot be read is not the same as one that was never
     // taken, and this surface must say which (I8, REQ-F-F2-5). Saying "not
@@ -326,16 +399,24 @@ export function commandSpace({ args, home, stdout, stderr, env = process.env, ap
     // that is damaged, which is the failure the invariant exists to prevent.
     const notice = model.reading.kind === 'ok' ? undefined : unmeasuredTextOf(model.reading);
     if (json) {
-      stdout(`${JSON.stringify({
-        command: 'space',
-        banner: verdict.show
-          ? { show: true, reason: verdict.reason, ...text }
-          : { show: false, reason: verdict.reason },
-        ...(notice === undefined ? {} : {
-          state: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged',
-          notice: { heading: notice.heading, detail: notice.detail, next: notice.command },
-        }),
-      }, null, 2)}\n`);
+      stdout(
+        `${JSON.stringify(
+          {
+            command: 'space',
+            banner: verdict.show
+              ? { show: true, reason: verdict.reason, ...text }
+              : { show: false, reason: verdict.reason },
+            ...(notice === undefined
+              ? {}
+              : {
+                  state: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged',
+                  notice: { heading: notice.heading, detail: notice.detail, next: notice.command },
+                }),
+          },
+          null,
+          2,
+        )}\n`,
+      );
     } else {
       if (text !== undefined) for (const line of bannerLinesOf(text)) stdout(`${line}\n`);
       if (notice !== undefined) {

@@ -12,8 +12,8 @@
  * that one path reaches every caller without the product carrying a test seam.
  */
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 /**
  * Which file the store keeps its secrets in.
@@ -24,28 +24,30 @@ import { dirname } from 'node:path'
  * @returns the path.
  */
 function storeFile() {
-  const file = process.env.UNITERRA_TEST_CREDENTIAL_STORE
+  const file = process.env.UNITERRA_TEST_CREDENTIAL_STORE;
   if (typeof file !== 'string' || file === '') {
-    throw new Error('the test credential store was reached without UNITERRA_TEST_CREDENTIAL_STORE set')
+    throw new Error(
+      'the test credential store was reached without UNITERRA_TEST_CREDENTIAL_STORE set',
+    );
   }
-  return file
+  return file;
 }
 
 function load() {
-  const file = storeFile()
-  if (!existsSync(file)) return new Map()
-  return new Map(Object.entries(JSON.parse(readFileSync(file, 'utf8'))))
+  const file = storeFile();
+  if (!existsSync(file)) return new Map();
+  return new Map(Object.entries(JSON.parse(readFileSync(file, 'utf8'))));
 }
 
 function save(map) {
-  const file = storeFile()
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(Object.fromEntries(map)))
+  const file = storeFile();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(Object.fromEntries(map)));
 }
 
 /** Read a secret by name. */
 export async function readCredential({ ref }) {
-  return load().get(ref)
+  return load().get(ref);
 }
 
 /**
@@ -58,20 +60,20 @@ export async function readCredential({ ref }) {
  * model a store no system has, and would let a wrong sentence pass.
  */
 export async function deleteCredential({ ref }) {
-  if (process.env.UNITERRA_TEST_CREDENTIAL_DELETE_FAILS === '1') return false
-  const map = load()
-  const had = map.has(ref)
-  map.delete(ref)
-  save(map)
-  return had
+  if (process.env.UNITERRA_TEST_CREDENTIAL_DELETE_FAILS === '1') return false;
+  const map = load();
+  const had = map.has(ref);
+  map.delete(ref);
+  save(map);
+  return had;
 }
 
 /** Store a secret under a name. */
 export async function storeCredential({ ref, secret }) {
-  const map = load()
-  map.set(ref, secret)
-  save(map)
-  return { stored: true, detail: '' }
+  const map = load();
+  map.set(ref, secret);
+  save(map);
+  return { stored: true, detail: '' };
 }
 
 /*
@@ -82,16 +84,16 @@ export async function storeCredential({ ref, secret }) {
  * store, so the decision being tested is the one the product runs.
  */
 
-import { assembleCredentialAccess } from '../../../../bin/lib/remote/credential.mjs'
+import { assembleCredentialAccess } from '../../../../bin/lib/remote/credential.mjs';
 
 /** The core's credential decisions, carried out by this stand-in. */
 export const credentialAccess = assembleCredentialAccess({
   readCredential,
   storeCredential,
   deleteCredential,
-})
+});
 
 /** The secret a recorded connection needs, if any: the core's decision. */
 export async function resolveCredential({ entry, supplied }) {
-  return await credentialAccess.resolve({ entry, supplied })
+  return await credentialAccess.resolve({ entry, supplied });
 }

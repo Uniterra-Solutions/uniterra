@@ -33,7 +33,8 @@ const GROUPS = Object.freeze({
 /** The sentences that say what each kind costs when it is removed. */
 const COST = Object.freeze({
   rebuildable: 'the next package build takes about 2.5 minutes longer; no download is needed',
-  'download-cache': 'the next package build downloads it again (about 234 MB of Electron plus 803 MB of packages)',
+  'download-cache':
+    'the next package build downloads it again (about 234 MB of Electron plus 803 MB of packages)',
   archive: 'it is never used after it was unpacked',
   trash: 'it was already marked for removal; nothing is in use that needs it',
 });
@@ -61,7 +62,7 @@ export function groupsOf(record) {
   ];
   for (const entry of record.entries) {
     const key = GROUPS[entry.kind];
-    const group = groups.find(candidate => candidate.key === key);
+    const group = groups.find((candidate) => candidate.key === key);
     group.entries.push(entry);
     group.bytes += entry.bytes;
   }
@@ -84,7 +85,10 @@ export function footprintBytesOf(record) {
  */
 export function reclaimableBytesOf(record) {
   return record.entries
-    .filter(entry => entry.kind === 'rebuildable' || entry.kind === 'download-cache' || entry.kind === 'archive')
+    .filter(
+      (entry) =>
+        entry.kind === 'rebuildable' || entry.kind === 'download-cache' || entry.kind === 'archive',
+    )
     .reduce((sum, entry) => sum + entry.bytes, 0);
 }
 
@@ -101,9 +105,9 @@ export function reclaimableBytesOf(record) {
  */
 export function offersOf(record) {
   return {
-    rebuildable: record.entries.filter(entry => entry.kind === 'rebuildable'),
-    download: record.entries.filter(entry => entry.kind === 'download-cache'),
-    archive: record.entries.filter(entry => entry.kind === 'archive'),
+    rebuildable: record.entries.filter((entry) => entry.kind === 'rebuildable'),
+    download: record.entries.filter((entry) => entry.kind === 'download-cache'),
+    archive: record.entries.filter((entry) => entry.kind === 'archive'),
   };
 }
 
@@ -128,7 +132,8 @@ export function unmeasuredTextOf(reading) {
   if (reading.kind === 'absent') {
     return {
       heading: 'uniterra has not measured its disk use on this machine yet',
-      detail: 'nothing has been measured, so there is no number to show. Measuring takes a few seconds and changes nothing on disk.',
+      detail:
+        'nothing has been measured, so there is no number to show. Measuring takes a few seconds and changes nothing on disk.',
       command: 'uniterra space --refresh',
     };
   }
@@ -150,12 +155,14 @@ export function unmeasuredTextOf(reading) {
 export function footnoteOf({ paths, home, uncategorised = [] }) {
   const lines = [
     `What this total covers (nothing outside it is counted):`,
-    ...paths.map(path => `  ${path}`),
+    ...paths.map((path) => `  ${path}`),
     'The application itself is listed under "In use" and is never offered for removal; removing it is uninstall\'s job.',
-    'This reading covers this machine\'s main installation only. Another installation that keeps its data elsewhere is not counted here, and this product cannot list those.',
+    "This reading covers this machine's main installation only. Another installation that keeps its data elsewhere is not counted here, and this product cannot list those.",
   ];
   if (uncategorised.length > 0) {
-    lines.push(`These locations are known but could not be placed in a category: ${uncategorised.join(', ')}`);
+    lines.push(
+      `These locations are known but could not be placed in a category: ${uncategorised.join(', ')}`,
+    );
   }
   return lines;
 }
@@ -186,7 +193,9 @@ export function overviewTextOf(model) {
     lines.push(`  ${'Old versions'.padEnd(24)} ${sizeText(model.oldVersions)}`);
   }
   lines.push('');
-  lines.push(`  Measured ${model.age}${model.anyStale ? ' (some of it has changed since then)' : ''}.`);
+  lines.push(
+    `  Measured ${model.age}${model.anyStale ? ' (some of it has changed since then)' : ''}.`,
+  );
   if (model.anyStale) lines.push('  Run `uniterra space --refresh` to measure it again.');
   if (model.timeline !== undefined) {
     lines.push('');

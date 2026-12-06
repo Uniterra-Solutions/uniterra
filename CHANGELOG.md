@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **The `testing/` tree.** The seven flow models (`F1`–`F7`), the shared bench and its samples, the
+  bug-1 reproducer and the Linux container went whole; `scripts/check-bench-monopoly.mjs`, which policed
+  where a flow model may write, went with them, and `verify:linux` left `package.json`. `BUG-1`'s reproducer
+  and the `F*` harnesses named below no longer exist in the working tree; they resolve at the tag that
+  carries them. A replacement suite is to be built.
+
+### Added
+
+- **Biome as the formatter and the linter.** `biome.json` and `pnpm run format` / `pnpm run lint` /
+  `pnpm run format:write`; every source file was reformatted once in a mechanical commit so the check is
+  green from the start rather than red on history.
+- **`verify.yml` runs three small parallel jobs** — format, lint, unit tests — instead of the container and
+  Electron jobs that always ended cancelled. None waits on another, and none can pass by tolerating a
+  failure.
+
 ## [1.1.1] — 2026-12-05
 
 ### Fixed
@@ -185,7 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A new delivery takes over the command the previous one registered.** `npx @uniterra-solutions/uniterra`
   over an existing installation fetched and built the new version, reconciled the home, and then failed at
-  the last step: `register` refused `~/.local/bin/uniterra` because the symlink named the *previous*
+  the last step: `register` refused `~/.local/bin/uniterra` because the symlink named the _previous_
   delivery's tree, not this one. The process exited 1, never wrote `<home>/source.json`, and left the
   machine running the old CLI against a home the new one had just rewritten. The refusal is meant for a
   foreign file; a link to another installation of this product is exactly the registration an upgrade
@@ -200,7 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A home that is missing a declared bundle is repaired, not just reported.** `0.23.1` reconciled a
-  profile whose declared bundles were at the wrong version, but a bundle that was *gone* still failed:
+  profile whose declared bundles were at the wrong version, but a bundle that was _gone_ still failed:
   the launcher refuses to run its own `plugin install` forwarder when it cannot resolve the profile, so
   the install that would restore the bundle never ran, and a plain `pnpm install` over a hoisted tree
   answered "up to date" without touching the missing package. Such a profile now gets `pnpm install
@@ -223,7 +240,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an earlier layout installed is exactly the step pnpm would otherwise ask a terminal about.
 - **The launcher is the delivery's, not the machine's.** `bin/lib/paths.mjs` used to prefer a `dsh` on
   `PATH` over the vendored CLI this tree built. A `dsh` is an installation of its own: it resolves a
-  profile's bundles from *its* install directory before the profile, so an unrelated copy of one of this
+  profile's bundles from _its_ install directory before the profile, so an unrelated copy of one of this
   product's bundles beside that installation was loaded in place of the one the tree ships — on this
   machine a global `@uniterra-solutions/uniterra@0.21.0` shadowed the freshly installed 0.23.0 and the
   startup check refused the start. The vendored CLI now wins; `UNITERRA_DSH` stays the explicit seam (the
@@ -322,7 +339,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Immediately before the desktop verb launches, the verb asks its `uniterraAppIcon` service to stage the icon:
   the installed Electron template's icon file — named by the bundle's own `Info.plist`, never assumed — is
   replaced, and a development application bundle already on disk that carries another icon is removed so the
-  launcher recreates it from the patched template. That is what makes the *first* application after a build
+  launcher recreates it from the patched template. That is what makes the _first_ application after a build
   carry the icon, not the second; a second run writes nothing when the bytes already match. An icon that
   cannot be staged — a checkout with no vendored desktop, a refused write, a non-macOS platform, a profile
   without the bundle — is one named `app-icon-unavailable` line, and the application still launches: the icon

@@ -9,15 +9,15 @@
  * and starts no child process of its own.
  */
 
-import { packagingAssets } from './assets.js'
+import { packagingAssets } from './assets.js';
 
 /** The plugin's name, used by the loader in diagnostics; equal to the package name. */
-export const name = 'uniterra-app-icon'
+export const name = 'uniterra-app-icon';
 
 /**
  * Provide the artwork service.
  * @param ctx - the plugin context.
  */
 export function apply(ctx) {
-  ctx.provide('uniterraAppIcon', { assets: packagingAssets })
+  ctx.provide('uniterraAppIcon', { assets: packagingAssets });
 }

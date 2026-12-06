@@ -17,7 +17,7 @@
  * compared against what the far machine displays.
  */
 
-import { createHash } from 'node:crypto'
+import { createHash } from 'node:crypto';
 
 /**
  * The fingerprint of a key's public bytes, in the form `ssh-keygen -l` prints.
@@ -26,5 +26,5 @@ import { createHash } from 'node:crypto'
  * @returns the fingerprint.
  */
 export function fingerprintOf(publicBytes) {
-  return `SHA256:${createHash('sha256').update(publicBytes).digest('base64').replace(/=+$/u, '')}`
+  return `SHA256:${createHash('sha256').update(publicBytes).digest('base64').replace(/=+$/u, '')}`;
 }

@@ -1,10 +1,6 @@
 {
   "schemaVersion": 2,
-  "profiles": [
-    "uniterra",
-    "desktop",
-    "gateway"
-  ],
+  "profiles": ["uniterra", "desktop", "gateway"],
   "startupCheck": "startup-check",
   "members": [
     {
@@ -13,11 +9,7 @@
       "version": "0.2.2-rc.5",
       "origin": "installation",
       "order": 10,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "startup-check",
@@ -25,11 +17,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 20,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "runtime",
@@ -37,11 +25,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 25,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "app-icon",
@@ -49,10 +33,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 27,
-      "profiles": [
-        "uniterra",
-        "desktop"
-      ]
+      "profiles": ["uniterra", "desktop"]
     },
     {
       "id": "gateway",
@@ -60,9 +41,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 28,
-      "profiles": [
-        "gateway"
-      ]
+      "profiles": ["gateway"]
     },
     {
       "id": "plugin-manager",
@@ -70,11 +49,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 30,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "space",
@@ -82,10 +57,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 35,
-      "profiles": [
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["desktop", "gateway"]
     },
     {
       "id": "remote",
@@ -93,10 +65,7 @@
       "version": "0.0.0",
       "origin": "own",
       "order": 36,
-      "profiles": [
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["desktop", "gateway"]
     },
     {
       "id": "web-app",
@@ -104,10 +73,7 @@
       "version": "0.2.2-rc.5",
       "origin": "installation",
       "order": 40,
-      "profiles": [
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["desktop", "gateway"]
     },
     {
       "id": "cli",
@@ -115,9 +81,7 @@
       "version": "1.1.1",
       "origin": "own",
       "order": 50,
-      "profiles": [
-        "uniterra"
-      ]
+      "profiles": ["uniterra"]
     },
     {
       "id": "market",
@@ -126,11 +90,7 @@
       "origin": "third-party",
       "source": "https://github.com/dsh-market/dsh-market",
       "order": 60,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "tui",
@@ -139,9 +99,7 @@
       "origin": "third-party",
       "source": "https://github.com/ccch1mneyyy/dsh-TUI",
       "order": 70,
-      "profiles": [
-        "uniterra"
-      ]
+      "profiles": ["uniterra"]
     },
     {
       "id": "ds-bot",
@@ -150,11 +108,7 @@
       "origin": "third-party",
       "source": "https://github.com/Fei-Craft/DS-Bot",
       "order": 80,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "context-insight",
@@ -163,11 +117,7 @@
       "origin": "third-party",
       "source": "https://github.com/bowenliang123/dsh-context",
       "order": 90,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "desktop-pet",
@@ -176,11 +126,7 @@
       "origin": "third-party",
       "source": "https://github.com/PC2005-cloud/dsh-pet",
       "order": 100,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "skill-pdd-software-development",
@@ -190,11 +136,7 @@
       "source": "https://github.com/Uniterra-Solutions/pdd-software-development",
       "spec": "github:Uniterra-Solutions/pdd-software-development#c213da3380c50a32cd184a9d9bbe979af439be44",
       "order": 120,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     },
     {
       "id": "skill-tidy-up-your-thoughts",
@@ -204,11 +146,7 @@
       "source": "https://github.com/Uniterra-Solutions/tidy-up-your-thoughts",
       "spec": "github:Uniterra-Solutions/tidy-up-your-thoughts#340518162ea3e9ed94b7c8d472f615e0f36d15e3",
       "order": 130,
-      "profiles": [
-        "uniterra",
-        "desktop",
-        "gateway"
-      ]
+      "profiles": ["uniterra", "desktop", "gateway"]
     }
   ]
 }

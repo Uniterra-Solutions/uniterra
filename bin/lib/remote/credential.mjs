@@ -25,10 +25,10 @@
  * to that question.
  */
 
-import { dirname } from 'node:path'
+import { dirname } from 'node:path';
 
 /** The prefix every stored secret is filed under, so the product's are findable. */
-const NAME_PREFIX = 'uniterra-remote-'
+const NAME_PREFIX = 'uniterra-remote-';
 
 /**
  * The name a machine's secret is filed under.
@@ -40,7 +40,7 @@ const NAME_PREFIX = 'uniterra-remote-'
  * @returns the credential name.
  */
 export function credentialNameOf(name) {
-  return `${NAME_PREFIX}${name}`
+  return `${NAME_PREFIX}${name}`;
 }
 
 /**
@@ -55,11 +55,11 @@ export function credentialNameOf(name) {
  * @returns the secret, or undefined.
  */
 export async function readStored({ store, ref }) {
-  if (store === undefined) return undefined
+  if (store === undefined) return undefined;
   try {
-    return await store.readCredential({ ref })
+    return await store.readCredential({ ref });
   } catch {
-    return undefined
+    return undefined;
   }
 }
 
@@ -80,10 +80,10 @@ export async function readStored({ store, ref }) {
  * @returns the secret, or undefined when none is stored or needed.
  */
 export async function resolveStored({ store, entry, supplied }) {
-  if (typeof supplied === 'string' && supplied !== '') return supplied
-  const ref = entry?.auth?.credentialRef
-  if (typeof ref !== 'string' || ref === '') return undefined
-  return await readStored({ store, ref })
+  if (typeof supplied === 'string' && supplied !== '') return supplied;
+  const ref = entry?.auth?.credentialRef;
+  if (typeof ref !== 'string' || ref === '') return undefined;
+  return await readStored({ store, ref });
 }
 
 /**
@@ -98,10 +98,10 @@ export async function resolveStored({ store, entry, supplied }) {
  * @returns whether a passphrase is needed to read it.
  */
 export function keyIsProtected({ listKeys, expandKeyPath }, keyPath) {
-  if (typeof keyPath !== 'string' || keyPath === '') return false
-  const path = expandKeyPath(keyPath)
-  const found = listKeys({ directory: dirname(path) }).keys.find(key => key.path === path)
-  return found !== undefined && found.needsPassphrase === true
+  if (typeof keyPath !== 'string' || keyPath === '') return false;
+  const path = expandKeyPath(keyPath);
+  const found = listKeys({ directory: dirname(path) }).keys.find((key) => key.path === path);
+  return found !== undefined && found.needsPassphrase === true;
 }
 
 /**
@@ -130,27 +130,38 @@ export function keyIsProtected({ listKeys, expandKeyPath }, keyPath) {
  * @param options.hasFlag - whether a flag was given.
  * @returns `{ password }` with the secret, or `{}` when nothing is needed.
  */
-export async function typedSecretFor({ store, keyIsProtected, askSecret, args, entry, input, wantsJson, hasFlag }) {
-  if (hasFlag(args, 'no-prompt')) return {}
-  if (wantsJson(args)) return {}
-  if (entry.auth.kind === 'agent') return {}
+export async function typedSecretFor({
+  store,
+  keyIsProtected,
+  askSecret,
+  args,
+  entry,
+  input,
+  wantsJson,
+  hasFlag,
+}) {
+  if (hasFlag(args, 'no-prompt')) return {};
+  if (wantsJson(args)) return {};
+  if (entry.auth.kind === 'agent') return {};
   if (entry.auth.kind === 'password') {
-    const stored = entry.auth.credentialRef === null
-      ? undefined
-      : await readStored({ store, ref: entry.auth.credentialRef })
-    if (stored !== undefined && stored !== '') return {}
-    const typed = await askSecret(`Password for ${entry.user}@${entry.host}: `, input)
-    return typed === undefined ? {} : { password: typed }
+    const stored =
+      entry.auth.credentialRef === null
+        ? undefined
+        : await readStored({ store, ref: entry.auth.credentialRef });
+    if (stored !== undefined && stored !== '') return {};
+    const typed = await askSecret(`Password for ${entry.user}@${entry.host}: `, input);
+    return typed === undefined ? {} : { password: typed };
   }
   // A key: only a protected one needs a passphrase, and only the key's own file
   // can say which it is.
-  if (!keyIsProtected(entry.auth.keyPath)) return {}
-  const stored = entry.auth.credentialRef === null
-    ? undefined
-    : await readStored({ store, ref: entry.auth.credentialRef })
-  if (stored !== undefined && stored !== '') return {}
-  const typed = await askSecret(`Passphrase for ${entry.auth.keyPath}: `, input)
-  return typed === undefined ? {} : { password: typed }
+  if (!keyIsProtected(entry.auth.keyPath)) return {};
+  const stored =
+    entry.auth.credentialRef === null
+      ? undefined
+      : await readStored({ store, ref: entry.auth.credentialRef });
+  if (stored !== undefined && stored !== '') return {};
+  const typed = await askSecret(`Passphrase for ${entry.auth.keyPath}: `, input);
+  return typed === undefined ? {} : { password: typed };
 }
 
 /**
@@ -169,40 +180,42 @@ export async function typedSecretFor({ store, keyIsProtected, askSecret, args, e
  * @returns whether the secret is gone, whether there was one, and why not.
  */
 export async function deleteStored({ store, ref }) {
-  if (typeof ref !== 'string' || ref === '') return { ok: true, deleted: false, missing: true, detail: '' }
-  if (store === undefined) return { ok: false, detail: 'the credential store module could not be loaded' }
+  if (typeof ref !== 'string' || ref === '')
+    return { ok: true, deleted: false, missing: true, detail: '' };
+  if (store === undefined)
+    return { ok: false, detail: 'the credential store module could not be loaded' };
   // What the store answered is the fact; the delete's own exit status is not.
   // A store that says "not found" and a store that deleted a secret are two
   // different outcomes, and only the second one is a deletion worth reporting.
-  let existed
+  let existed;
   try {
-    existed = (await store.readCredential({ ref })) !== undefined
+    existed = (await store.readCredential({ ref })) !== undefined;
   } catch (error) {
-    return { ok: false, detail: String(error?.message ?? error) }
+    return { ok: false, detail: String(error?.message ?? error) };
   }
-  const deleted = await store.deleteCredential({ ref })
+  const deleted = await store.deleteCredential({ ref });
   if (!deleted) {
     // The store refused. That is only a failure if there was something to
     // delete: a secret someone already removed by hand leaves the store with
     // nothing to refuse, and calling that a failure would send the person to
     // delete a secret that is already gone.
-    let stillThere
+    let stillThere;
     try {
-      stillThere = (await store.readCredential({ ref })) !== undefined
+      stillThere = (await store.readCredential({ ref })) !== undefined;
     } catch (error) {
-      return { ok: false, detail: String(error?.message ?? error) }
+      return { ok: false, detail: String(error?.message ?? error) };
     }
-    if (!stillThere) return { ok: true, deleted: existed, missing: false }
-    return { ok: false, detail: 'the system did not confirm that the secret was deleted' }
+    if (!stillThere) return { ok: true, deleted: existed, missing: false };
+    return { ok: false, detail: 'the system did not confirm that the secret was deleted' };
   }
-  let left
+  let left;
   try {
-    left = (await store.readCredential({ ref })) !== undefined
+    left = (await store.readCredential({ ref })) !== undefined;
   } catch (error) {
-    return { ok: false, detail: String(error?.message ?? error) }
+    return { ok: false, detail: String(error?.message ?? error) };
   }
-  if (left) return { ok: false, detail: 'the secret is still there after the delete' }
-  return { ok: true, deleted: existed, missing: false }
+  if (left) return { ok: false, detail: 'the secret is still there after the delete' };
+  return { ok: true, deleted: existed, missing: false };
 }
 
 /**
@@ -219,12 +232,18 @@ export async function deleteStored({ store, ref }) {
  * @returns whether it is there, and why not.
  */
 export async function storeStored({ store, ref, secret }) {
-  if (store === undefined) return { ok: false, detail: 'the credential store module could not be loaded' }
-  const written = await store.storeCredential({ ref, secret })
-  if (!written.stored) return { ok: false, detail: written.detail === '' ? 'the system refused to store it' : written.detail }
-  const held = await store.readCredential({ ref })
-  if (held === undefined || held === '') return { ok: false, detail: 'the system did not keep the secret it was given' }
-  return { ok: true, detail: '' }
+  if (store === undefined)
+    return { ok: false, detail: 'the credential store module could not be loaded' };
+  const written = await store.storeCredential({ ref, secret });
+  if (!written.stored)
+    return {
+      ok: false,
+      detail: written.detail === '' ? 'the system refused to store it' : written.detail,
+    };
+  const held = await store.readCredential({ ref });
+  if (held === undefined || held === '')
+    return { ok: false, detail: 'the system did not keep the secret it was given' };
+  return { ok: true, detail: '' };
 }
 
 /**
@@ -241,19 +260,20 @@ export async function storeStored({ store, ref, secret }) {
 export function assembleCredentialAccess(store) {
   return {
     resolve: async ({ entry, supplied }) => await resolveStored({ store, entry, supplied }),
-    typedSecretFor: async (options) => await typedSecretFor({
-      store,
-      keyIsProtected: options.keyIsProtected,
-      askSecret: options.askSecret,
-      args: options.args,
-      entry: options.entry,
-      input: options.input,
-      wantsJson: options.wantsJson,
-      hasFlag: options.hasFlag,
-    }),
+    typedSecretFor: async (options) =>
+      await typedSecretFor({
+        store,
+        keyIsProtected: options.keyIsProtected,
+        askSecret: options.askSecret,
+        args: options.args,
+        entry: options.entry,
+        input: options.input,
+        wantsJson: options.wantsJson,
+        hasFlag: options.hasFlag,
+      }),
     readStored: async ({ ref }) => await readStored({ store, ref }),
     deleteStored: async ({ ref }) => await deleteStored({ store, ref }),
     storeStored: async ({ ref, secret }) => await storeStored({ store, ref, secret }),
     nameOf: credentialNameOf,
-  }
+  };
 }

@@ -70,12 +70,13 @@ export function readSessions(home) {
     return [];
   }
   if (!Array.isArray(parsed?.sessions)) return [];
-  return parsed.sessions.filter(session => (
-    typeof session?.at === 'string'
-    && Number.isSafeInteger(session?.pid)
-    && session.pid > 0
-    && typeof session?.startedBy === 'string'
-  ));
+  return parsed.sessions.filter(
+    (session) =>
+      typeof session?.at === 'string' &&
+      Number.isSafeInteger(session?.pid) &&
+      session.pid > 0 &&
+      typeof session?.startedBy === 'string',
+  );
 }
 
 /**
@@ -91,12 +92,16 @@ export function writeSessions(home, sessions) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = sessionsPathOf(home);
   const temporary = `${path}.${String(process.pid)}.tmp`;
-  const body = { schemaVersion: 1, sessions: sessions.filter(session => isAlive(session.pid)) };
+  const body = { schemaVersion: 1, sessions: sessions.filter((session) => isAlive(session.pid)) };
   try {
     writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
     renameSync(temporary, path);
   } catch (error) {
-    try { rmSync(temporary, { force: true }); } catch { /* the failure below is the one to report */ }
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      /* the failure below is the one to report */
+    }
     throw error;
   }
 }
@@ -113,7 +118,7 @@ export function writeSessions(home, sessions) {
 export function recordSession(home, facts) {
   const pid = facts.pid ?? process.pid;
   const at = (facts.at ?? new Date()).toISOString();
-  const kept = readSessions(home).filter(session => session.pid !== pid);
+  const kept = readSessions(home).filter((session) => session.pid !== pid);
   kept.push({
     at,
     pid,
@@ -130,7 +135,7 @@ export function recordSession(home, facts) {
  * @param {number} [pid] - the process, this one by default.
  */
 export function forgetSession(home, pid = process.pid) {
-  const kept = readSessions(home).filter(session => session.pid !== pid);
+  const kept = readSessions(home).filter((session) => session.pid !== pid);
   writeSessions(home, kept);
 }
 

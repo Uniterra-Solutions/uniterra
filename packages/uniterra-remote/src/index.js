@@ -13,6 +13,6 @@
  * command and a tunnel, not a service the launcher mounts.
  */
 
-export * from './tunnel.js'
-export * from './remote-lifecycle.js'
-export * from './credentials.js'
+export * from './credentials.js';
+export * from './remote-lifecycle.js';
+export * from './tunnel.js';

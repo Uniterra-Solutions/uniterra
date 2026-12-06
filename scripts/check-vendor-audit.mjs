@@ -122,7 +122,8 @@ const recordedStudyGlobs = [
 const unchangedItem = /^\./;
 
 /** `rsync -v` summary lines, which name no path and report no difference. */
-const rsyncInfoLine = /^(Transfer starting:|sent |total size is |Number of files:|created directory:)/;
+const rsyncInfoLine =
+  /^(Transfer starting:|sent |total size is |Number of files:|created directory:)/;
 
 /** A failure the caller reports as a pass/fail verdict instead of a stack trace. */
 class AuditFailure extends Error {
@@ -196,7 +197,10 @@ function run(command, args) {
  * @returns {string}
  */
 function unquoteCell(cell) {
-  return cell.trim().replace(/^`(.*)`$/, '$1').trim();
+  return cell
+    .trim()
+    .replace(/^`(.*)`$/, '$1')
+    .trim();
 }
 
 /**
@@ -423,7 +427,10 @@ function readDivergenceTable(text, exceptions) {
   for (let index = header + 1; index < lines.length; index += 1) {
     const line = lines[index];
     if (!line.startsWith('|')) break;
-    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim());
     if (cells.length === 0 || cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
     rows.push({ raw: line, cells });
   }
@@ -485,7 +492,10 @@ function readChangedDigests(text) {
   for (let index = header + 1; index < lines.length; index += 1) {
     const line = lines[index];
     if (!line.startsWith('|')) break;
-    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim());
     if (cells.length < 2 || cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
     const file = /^`([^`]+)`$/.exec(cells[0]);
     const digest = /^`([a-f0-9]{64})`$/.exec(cells[1]);
@@ -495,7 +505,9 @@ function readChangedDigests(text) {
       ]);
     }
     if (digests.has(file[1])) {
-      throw instrumentFailure('ledger-unreadable', [`the changed-file digest table names ${file[1]} twice`]);
+      throw instrumentFailure('ledger-unreadable', [
+        `the changed-file digest table names ${file[1]} twice`,
+      ]);
     }
     digests.set(file[1], digest[1]);
   }
@@ -582,11 +594,14 @@ async function obtainArchive(archive, cacheDir) {
   ]);
   if (fetched.code !== 0) {
     rmSync(partial, { force: true });
-    throw instrumentFailure('upstream-unavailable', [
-      `could not fetch ${archive.url} (curl exited ${fetched.code})`,
-      'no verified archive is cached, so the audit cannot run and is not reported as a pass',
-      fetched.stderr.trim(),
-    ].filter((line) => line !== ''));
+    throw instrumentFailure(
+      'upstream-unavailable',
+      [
+        `could not fetch ${archive.url} (curl exited ${fetched.code})`,
+        'no verified archive is cached, so the audit cannot run and is not reported as a pass',
+        fetched.stderr.trim(),
+      ].filter((line) => line !== ''),
+    );
   }
   renameSync(partial, archivePath);
   return { path: archivePath, source: 'network' };
@@ -628,7 +643,14 @@ async function prepareUpstream(ledger) {
       `unpacked: ${readdirSync(extractRoot).join(', ')}`,
     ]);
   }
-  return { archivePath: obtained.path, sha256, bytes, source: obtained.source, extractRoot, srcRoot };
+  return {
+    archivePath: obtained.path,
+    sha256,
+    bytes,
+    source: obtained.source,
+    extractRoot,
+    srcRoot,
+  };
 }
 
 /**
@@ -1161,7 +1183,10 @@ function readOneBytes(upstream, ledger) {
 function readOneJson(upstream, ledger) {
   const changed = ledger.recordedExceptions.filter((entry) => entry.kind === 'changed');
   const digestPaths = [...ledger.digests.keys()].sort();
-  const otherChanged = changed.filter((entry) => entry.path !== 'package.json').map((entry) => entry.path).sort();
+  const otherChanged = changed
+    .filter((entry) => entry.path !== 'package.json')
+    .map((entry) => entry.path)
+    .sort();
   if (digestPaths.join('\n') !== otherChanged.join('\n')) {
     throw instrumentFailure('ledger-divergence-unverifiable', [
       'the changed-file digest table and the fenced exceptions name different files:',
@@ -1171,7 +1196,9 @@ function readOneJson(upstream, ledger) {
     ]);
   }
   for (const entry of changed.filter((candidate) => candidate.path !== 'package.json')) {
-    const actual = createHash('sha256').update(readFileSync(join(vendoredTree, entry.path))).digest('hex');
+    const actual = createHash('sha256')
+      .update(readFileSync(join(vendoredTree, entry.path)))
+      .digest('hex');
     const recorded = ledger.digests.get(entry.path);
     if (actual !== recorded) {
       throw ruleViolation('unrecorded-difference', [

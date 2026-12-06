@@ -14,18 +14,18 @@
  * offered a fifth domain would pass a test the real bundle should fail.
  */
 
-import { appendFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs';
 
 /**
  * The answer the caller is given.
  * @returns the outcome the test set.
  */
 function outcome() {
-  const raw = process.env.UNITERRA_TEST_TRANSPORT_OUTCOME
+  const raw = process.env.UNITERRA_TEST_TRANSPORT_OUTCOME;
   if (typeof raw !== 'string' || raw === '') {
-    throw new Error('the test transport was reached without UNITERRA_TEST_TRANSPORT_OUTCOME set')
+    throw new Error('the test transport was reached without UNITERRA_TEST_TRANSPORT_OUTCOME set');
   }
-  return JSON.parse(raw)
+  return JSON.parse(raw);
 }
 
 /**
@@ -33,8 +33,8 @@ function outcome() {
  * @param call - the method's name.
  */
 function record(call) {
-  const file = process.env.UNITERRA_TEST_TRANSPORT_LOG
-  if (typeof file === 'string' && file !== '') appendFileSync(file, `${call}\n`)
+  const file = process.env.UNITERRA_TEST_TRANSPORT_LOG;
+  if (typeof file === 'string' && file !== '') appendFileSync(file, `${call}\n`);
 }
 
 /**
@@ -52,31 +52,39 @@ function record(call) {
  * @returns the outcome, or the refusal the verifier made.
  */
 function accepted(request, answer) {
-
   // A transport's `test` reports the key under `facts`; a `tunnel` reports it at
   // the top level — the two shapes `commands.js` already answers in.
-  const fingerprint = answer?.facts?.fingerprint ?? answer?.fingerprint
-  if (typeof fingerprint !== 'string') return answer
+  const fingerprint = answer?.facts?.fingerprint ?? answer?.fingerprint;
+  if (typeof fingerprint !== 'string') return answer;
   // The core compares the key the transport reports against the record, so the
   // stand-in behaves the way a real transport does with a key that is not the
   // recorded one: it does not establish the session at all, and says so with the
   // words a refused handshake carries. Returning the answer as if the key had
   // been accepted would make an interception look like a connection.
-  const pinned = request?.entry?.hostKeyFingerprint
+  const pinned = request?.entry?.hostKeyFingerprint;
   if (typeof pinned === 'string' && pinned !== '' && pinned !== fingerprint) {
-    return { ok: false, reason: 'host-unreachable', facts: {} }
+    return { ok: false, reason: 'host-unreachable', facts: {} };
   }
-  return answer
+  return answer;
 }
 
 /** The transport the core is handed in place of the SSH one. */
 export const remoteTransport = Object.freeze({
   test: Object.freeze({
-    connection: async request => { record('test'); return accepted(request, outcome()) },
+    connection: async (request) => {
+      record('test');
+      return accepted(request, outcome());
+    },
   }),
   tunnel: Object.freeze({
-    open: async request => { record('open'); return accepted(request, outcome()) },
-    close: async () => { record('close'); return { closed: true } },
+    open: async (request) => {
+      record('open');
+      return accepted(request, outcome());
+    },
+    close: async () => {
+      record('close');
+      return { closed: true };
+    },
   }),
   backend: Object.freeze({
     request: async () => ({ ok: false }),
@@ -90,6 +98,6 @@ export const remoteTransport = Object.freeze({
     readStored: async () => undefined,
     deleteStored: async () => ({ ok: true, deleted: false }),
     storeStored: async () => ({ ok: true }),
-    nameOf: name => `uniterra-remote-${name}`,
+    nameOf: (name) => `uniterra-remote-${name}`,
   }),
-})
+});

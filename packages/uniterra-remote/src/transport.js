@@ -26,13 +26,14 @@
  * do not change.
  */
 
+import { closeTunnel, connectTunnel, testConnection } from './commands.js';
+import { credentialAccess } from './credentials.js';
 import {
-  closeTunnel,
-  connectTunnel,
-  testConnection,
-} from './commands.js'
-import { execRemote, readRemoteState, requestRemoteStart, verifyPortAgreement } from './remote-lifecycle.js'
-import { credentialAccess } from './credentials.js'
+  execRemote,
+  readRemoteState,
+  requestRemoteStart,
+  verifyPortAgreement,
+} from './remote-lifecycle.js';
 
 /** The transport this bundle offers the core's one door. */
 export const remoteTransport = Object.freeze({
@@ -57,4 +58,4 @@ export const remoteTransport = Object.freeze({
     storeStored: credentialAccess.storeStored,
     nameOf: credentialAccess.nameOf,
   }),
-})
+});

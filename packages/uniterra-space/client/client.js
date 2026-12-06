@@ -22,17 +22,17 @@
 window.__ModuleLoader__.load({
   id: 'uniterra-space',
   factory(require) {
-    const React = require('react')
-    const h = React.createElement
+    const React = require('react');
+    const h = React.createElement;
 
     /** The Host route that answers whether this launch owes a sentence. */
-    const BANNER_PATH = '/uniterra/space/banner'
+    const BANNER_PATH = '/uniterra/space/banner';
     /** The Host route that records "not now". */
-    const DISMISS_PATH = '/uniterra/space/dismiss'
+    const DISMISS_PATH = '/uniterra/space/dismiss';
     /** The slot the frame-wide banner registers into. */
-    const SLOT = 'shell.overlay'
+    const SLOT = 'shell.overlay';
     /** The banner's id inside that slot. */
-    const BANNER_ID = 'uniterra-space.banner'
+    const BANNER_ID = 'uniterra-space.banner';
 
     /**
      * Ask the host whether this launch owes a sentence.
@@ -40,13 +40,13 @@ window.__ModuleLoader__.load({
      */
     async function readBanner() {
       try {
-        const response = await fetch(BANNER_PATH, { headers: { accept: 'application/json' } })
-        if (!response.ok) return { status: 'quiet', show: false }
-        return await response.json()
+        const response = await fetch(BANNER_PATH, { headers: { accept: 'application/json' } });
+        if (!response.ok) return { status: 'quiet', show: false };
+        return await response.json();
       } catch {
         // A window that cannot reach its own host has nothing to report about
         // disk, and must not turn that into a page error.
-        return { status: 'quiet', show: false }
+        return { status: 'quiet', show: false };
       }
     }
 
@@ -56,10 +56,13 @@ window.__ModuleLoader__.load({
      */
     async function dismiss() {
       try {
-        const response = await fetch(DISMISS_PATH, { method: 'POST', headers: { accept: 'application/json' } })
-        return response.ok
+        const response = await fetch(DISMISS_PATH, {
+          method: 'POST',
+          headers: { accept: 'application/json' },
+        });
+        return response.ok;
       } catch {
-        return false
+        return false;
       }
     }
 
@@ -73,11 +76,11 @@ window.__ModuleLoader__.load({
         { limit: 1024 ** 4, suffix: 'TB' },
         { limit: 1024 ** 3, suffix: 'GB' },
         { limit: 1024 ** 2, suffix: 'MB' },
-      ]
+      ];
       for (const unit of units) {
-        if (bytes >= unit.limit) return `${(bytes / unit.limit).toFixed(1)} ${unit.suffix}`
+        if (bytes >= unit.limit) return `${(bytes / unit.limit).toFixed(1)} ${unit.suffix}`;
       }
-      return `${String(bytes)} B`
+      return `${String(bytes)} B`;
     }
 
     /**
@@ -90,36 +93,44 @@ window.__ModuleLoader__.load({
       // The second half of the pair described above: this check and the one in
       // the shell component both keep the banner off, so a single-point removal
       // survives the suite. Both are deliberate.
-      if (model === undefined || model.show !== true) return null
-      return h('div', {
-        role: 'status',
-        'data-uniterra': 'space-banner',
-        style: {
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          padding: '10px 16px',
-          margin: '0',
-          fontSize: '13px',
-          color: 'var(--dsw-alias-text-primary, inherit)',
-          background: 'var(--dsw-alias-surface-raised, rgba(0,0,0,0.04))',
-          borderBottom: '1px solid var(--dsw-alias-line, rgba(0,0,0,0.1))',
-        },
-      }, [
-        h('span', { key: 'title', style: { fontWeight: 600 } }, model.title),
-        h('span', { key: 'body', style: { opacity: 0.8 } }, model.body),
-        h('span', { key: 'spacer', style: { flex: 1 } }),
-        h('button', {
-          key: 'look',
-          type: 'button',
-          onClick: () => {
-            // The overview figures are the host's, and a window that invents its
-            // own would be the second answer this feature exists to prevent.
-            window.open(`/uniterra/space/banner`, '_blank', 'noopener')
+      if (model === undefined || model.show !== true) return null;
+      return h(
+        'div',
+        {
+          role: 'status',
+          'data-uniterra': 'space-banner',
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '10px 16px',
+            margin: '0',
+            fontSize: '13px',
+            color: 'var(--dsw-alias-text-primary, inherit)',
+            background: 'var(--dsw-alias-surface-raised, rgba(0,0,0,0.04))',
+            borderBottom: '1px solid var(--dsw-alias-line, rgba(0,0,0,0.1))',
           },
-        }, model.takeALook),
-        h('button', { key: 'later', type: 'button', onClick: onDismiss }, model.notNow),
-      ])
+        },
+        [
+          h('span', { key: 'title', style: { fontWeight: 600 } }, model.title),
+          h('span', { key: 'body', style: { opacity: 0.8 } }, model.body),
+          h('span', { key: 'spacer', style: { flex: 1 } }),
+          h(
+            'button',
+            {
+              key: 'look',
+              type: 'button',
+              onClick: () => {
+                // The overview figures are the host's, and a window that invents its
+                // own would be the second answer this feature exists to prevent.
+                window.open(`/uniterra/space/banner`, '_blank', 'noopener');
+              },
+            },
+            model.takeALook,
+          ),
+          h('button', { key: 'later', type: 'button', onClick: onDismiss }, model.notNow),
+        ],
+      );
     }
 
     /**
@@ -130,41 +141,48 @@ window.__ModuleLoader__.load({
       // The answer is read once per launch: the banner reports a condition that
       // changes over days, not over seconds, and asking again would be the
       // product interrupting twice for the same fact.
-      ctx.slots.inject(SLOT, () => ctx.slots.register({
-        name: SLOT,
-        id: BANNER_ID,
-      }, () => {
-        // The host's answer arrives asynchronously, so the component waits for
-        // it rather than being handed the promise: a promise carries no
-        // `.show`, and a banner that reads one renders nothing at all, every
-        // time, which is what this used to do.
-        const [model, setModel] = React.useState(undefined)
-        const [visible, setVisible] = React.useState(true)
-        React.useEffect(() => {
-          let live = true
-          readBanner().then(answer => {
-            if (live) setModel(answer)
-          })
-          return () => { live = false }
-        }, [])
-        // The `show` test lives in two places — here and inside SpaceBanner —
-        // because either alone is enough to keep the banner off a machine that
-        // does not owe it, and the outer one also avoids mounting the inner
-        // component at all. That redundancy means removing EITHER one on its own
-        // is not caught by any test in client.test.mjs; only removing both is.
-        // Recorded here so the next reader does not read a green suite as proof
-        // that both are needed.
-        if (model === undefined || model.show !== true || !visible) return null
-        return h(SpaceBanner, {
-          model,
-          onDismiss: () => {
-            setVisible(false)
-            void dismiss()
+      ctx.slots.inject(SLOT, () =>
+        ctx.slots.register(
+          {
+            name: SLOT,
+            id: BANNER_ID,
           },
-        })
-      }))
+          () => {
+            // The host's answer arrives asynchronously, so the component waits for
+            // it rather than being handed the promise: a promise carries no
+            // `.show`, and a banner that reads one renders nothing at all, every
+            // time, which is what this used to do.
+            const [model, setModel] = React.useState(undefined);
+            const [visible, setVisible] = React.useState(true);
+            React.useEffect(() => {
+              let live = true;
+              readBanner().then((answer) => {
+                if (live) setModel(answer);
+              });
+              return () => {
+                live = false;
+              };
+            }, []);
+            // The `show` test lives in two places — here and inside SpaceBanner —
+            // because either alone is enough to keep the banner off a machine that
+            // does not owe it, and the outer one also avoids mounting the inner
+            // component at all. That redundancy means removing EITHER one on its own
+            // is not caught by any test in client.test.mjs; only removing both is.
+            // Recorded here so the next reader does not read a green suite as proof
+            // that both are needed.
+            if (model === undefined || model.show !== true || !visible) return null;
+            return h(SpaceBanner, {
+              model,
+              onDismiss: () => {
+                setVisible(false);
+                void dismiss();
+              },
+            });
+          },
+        ),
+      );
     }
 
-    return { apply, sizeText, BANNER_ID, BANNER_PATH, DISMISS_PATH }
+    return { apply, sizeText, BANNER_ID, BANNER_PATH, DISMISS_PATH };
   },
-})
+});

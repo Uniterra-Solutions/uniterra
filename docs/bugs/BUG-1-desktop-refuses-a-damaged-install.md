@@ -1,16 +1,16 @@
 # BUG-1 — `uniterra desktop` refuses forever when the installed path is a directory but not a bundle
 
-| Field | Value |
-| --- | --- |
-| Bug | `BUG-1` |
-| Plan | `docs/` |
-| Status | `fixed in f41ea0b3` |
-| First seen | 2026-12-05, the owner's terminal transcript after updating 1.0.2 → 1.1.0 (`uniterra desktop`) |
-| Fingerprint | stderr contains `foreign-application: no Info.plist at <dest>/Contents/Info.plist. Nothing was replaced.`; exit 1; no `installed` line and no `opened` line; `<dest>` unchanged |
-| Red commit | `9c6e09f6` — 1.1.0, the release the owner was on |
-| Green commit | `f41ea0b3` — the fix below |
-| Reproducer | `testing/bugs/bug-1-damaged-installation/repro.mjs` — `node …/repro.mjs` exits 1 red, 0 green; `--search` prints the record in `search-red.json` |
-| Search record | `testing/bugs/bug-1-damaged-installation/search-red.json` — enumeration, 8 destination states, no seed, one run each |
+| Field         | Value                                                                                                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bug           | `BUG-1`                                                                                                                                                                                                                                                                           |
+| Plan          | `docs/`                                                                                                                                                                                                                                                                           |
+| Status        | `fixed in f41ea0b3`                                                                                                                                                                                                                                                               |
+| First seen    | 2026-12-05, the owner's terminal transcript after updating 1.0.2 → 1.1.0 (`uniterra desktop`)                                                                                                                                                                                     |
+| Fingerprint   | stderr contains `foreign-application: no Info.plist at <dest>/Contents/Info.plist. Nothing was replaced.`; exit 1; no `installed` line and no `opened` line; `<dest>` unchanged                                                                                                   |
+| Red commit    | `9c6e09f6` — 1.1.0, the release the owner was on                                                                                                                                                                                                                                  |
+| Green commit  | `f41ea0b3` — the fix below                                                                                                                                                                                                                                                        |
+| Reproducer    | `testing/bugs/bug-1-damaged-installation/repro.mjs` at `f41ea0b3` — `node …/repro.mjs` exits 1 red, 0 green; `--search` prints the record in `search-red.json`. The file is gone: the whole `testing/` tree was removed on 2026-12-06, so read it with `git show f41ea0b3:<path>` |
+| Search record | `testing/bugs/bug-1-damaged-installation/search-red.json` at `f41ea0b3` — enumeration, 8 destination states, no seed, one run each (same removal)                                                                                                                                 |
 
 ## 1. What the bug looks like
 
@@ -46,8 +46,8 @@ product's application**, so `ensureApplication` refused instead of repairing it
 (`packages/uniterra/src/install-app.js:94` before the fix; the refusal is
 `packages/uniterra/src/desktop.js:319`).
 
-The invariant the refusal stands for is narrower than the code that enforces it: *a bundle
-that is this product's identifier's peer is never replaced* (D13,
+The invariant the refusal stands for is narrower than the code that enforces it: _a bundle
+that is this product's identifier's peer is never replaced_ (D13,
 `docs/history/eras/14-the-product-is-an-application.md`). A directory with no `Info.plist`
 cannot launch anything, belongs to no application, and is exactly what this product's own
 replacement can leave behind. Reading it as foreign makes the product unable to repair
@@ -58,18 +58,18 @@ The mechanism that produces such a destination is in the replacement path itself
 this fix `installApplication` did
 
 ```js
-rmSync(destination, { recursive: true, force: true })
-renameSync(staging, destination)
+rmSync(destination, { recursive: true, force: true });
+renameSync(staging, destination);
 ```
 
 (`packages/uniterra/src/install-app.js:127`–`:128`; the rename is `:128`). The copy was staged, but the
-*replacement* deleted the installed copy in place first. A delete that fails or is
+_replacement_ deleted the installed copy in place first. A delete that fails or is
 interrupted — a closed terminal, a killed process, a directory the system will not remove —
 leaves the installed copy partially deleted; the catch then removes the staging directory
 and reports `app-missing`. The next run sees a directory, not a bundle, and refuses as
-foreign. That is the state the owner's machine is in. The module's own claim — *"a failed or
+foreign. That is the state the owner's machine is in. The module's own claim — _"a failed or
 interrupted copy leaves the previous installation in place instead of a partial one under
-the name the Finder opens"* — was false for exactly the window between those two lines.
+the name the Finder opens"_ — was false for exactly the window between those two lines.
 
 **On the owner's hypothesis.** The suspicion was that 1.1.0's new deletion-of-old-artifacts
 logic removed the old app before the new desktop was installed. The code does not support
@@ -79,8 +79,8 @@ that: E15's retention removes only delivered version trees under the source root
 application refresh has succeeded (`bin/lib/update.mjs:132`, `:144`–`:145`). The only deletion on
 the product that can consume `~/Applications/uniterra.app` before its replacement exists is
 the installer's in-place `rmSync` above. The two are the same hazard the E15 decision
-rejected for trees — *"deleting in place — an interrupted run leaves a tree that still looks
-complete"* (`docs/history/eras/15-the-product-knows-what-it-occupies.md`, D076) — and it was
+rejected for trees — _"deleting in place — an interrupted run leaves a tree that still looks
+complete"_ (`docs/history/eras/15-the-product-knows-what-it-occupies.md`, D076) — and it was
 never applied to the application.
 
 ## 3. Why it happens
@@ -100,12 +100,12 @@ never applied to the application.
 5. The verb prints the foreign refusal and returns, before any install. The state is stable:
    the refusal does not remove the thing it refuses, and `uninstall` refuses it too.
 
-Why every earlier check lets it through: `publishedAppState` only checks that the *published*
+Why every earlier check lets it through: `publishedAppState` only checks that the _published_
 bundle exists (`packages/uniterra/src/app-record.js:195`); the installed copy's verdict was
 the only place the two cases could be told apart, and it had no state for "our own copy is
 damaged". The flow model could not catch it because its only foreign sample writes a
-readable bundle with another identifier (`testing/bench/samples/desktop-app-foreign.json`),
-and no sample places a directory that is not a bundle at the destination. The search found
+readable bundle with another identifier (`testing/bench/samples/desktop-app-foreign.json`, since removed
+with the rest of `testing/`), and no sample places a directory that is not a bundle at the destination. The search found
 that gap: of the eight destination states it enumerates, four are refused as foreign on the
 red commit and three of them raise this fingerprint, while only one is the case F6 models.
 
@@ -131,20 +131,23 @@ The declarative guard, in two layers:
   foreign; a foreign bundle stays foreign; a damaged destination is replaced; a replacement
   that cannot delete the old copy still installs the new one (an immutable directory makes
   the delete fail deterministically, no race). Four of the five fail at `9c6e09f6`.
-- `testing/bugs/bug-1-damaged-installation/repro.mjs` — the report's machine, rebuilt and
+- `testing/bugs/bug-1-damaged-installation/repro.mjs` (removed 2026-12-06; read it at `f41ea0b3`) — the
+  report's machine, rebuilt and
   driven through the product's own `runDesktopVerb`: exits 1 at `9c6e09f6` with the exact
   sentence above, exits 0 with the fix, and its negative control proves a readable foreign
   bundle is still refused and untouched.
 
-Verification: `node testing/bugs/bug-1-damaged-installation/repro.mjs` (red → green),
-`node --test packages/uniterra/src/install-app.test.mjs`, and the unit suite (360 pass).
+Verification at `f41ea0b3`: the reproducer (red → green),
+`node --test packages/uniterra/src/install-app.test.mjs`, and the unit suite (360 pass). The reproducer no
+longer exists; the two `install-app.test.mjs` layers are what `pnpm test:unit` still runs.
 
 **What it does not cover.** `uninstall` still refuses a non-bundle destination, because
 `removeApplication` keeps its identifier check; a wedged machine is repaired by the next
-`uniterra desktop` / `install --app`, not by `uninstall`. And a *non-bundle* directory at the
+`uniterra desktop` / `install --app`, not by `uninstall`. And a _non-bundle_ directory at the
 destination is now treated as a damaged copy and removed after the replacement succeeds —
 preserving it instead (renaming it to `.damaged-<time>`) would need a policy for what such a
 directory is; it can never be another product's application, but it could be the user's own
 folder that happens to carry the name. The flow model should gain a `damaged` installed
 state in the bench (`testing/bench/lib/desktop-app.mjs`, `desktop-app-foreign.json`'s
-neighbours) so F6 keeps the case after this record is archived.
+neighbours) so F6 keeps the case after this record is archived. That bench was removed on 2026-12-06, so the
+case is carried only by `packages/uniterra/src/install-app.test.mjs` until a replacement suite exists.

@@ -3,15 +3,18 @@
  * desktop verb adopts instead of rebuilding a tree that carries no Git.
  */
 
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
 import { adoptDeliveryBuild, deliveryBuildOf } from './delivery.js';
 
 /** The two artifacts the vendored launch requires. */
-const ARTIFACTS = ['vendor/dsh-harness/apps/desktop/lib/main.js', 'vendor/dsh-harness/apps/desktop-host/lib/index.js'];
+const ARTIFACTS = [
+  'vendor/dsh-harness/apps/desktop/lib/main.js',
+  'vendor/dsh-harness/apps/desktop-host/lib/index.js',
+];
 
 /**
  * One tree with a completion record, and optionally a `.git` or its artifacts.
@@ -22,7 +25,8 @@ function tree(options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'uniterra-delivery-'));
   if (options.git === true) mkdirSync(join(root, '.git'));
   if (options.record !== undefined) {
-    const record = typeof options.record === 'string' ? options.record : JSON.stringify(options.record);
+    const record =
+      typeof options.record === 'string' ? options.record : JSON.stringify(options.record);
     writeFileSync(join(root, '.uniterra-source.json'), record);
   }
   if (options.artifacts !== false) {
@@ -33,7 +37,11 @@ function tree(options = {}) {
   }
   return {
     root,
-    repository: { root, buildEntry: join(root, 'scripts', 'build-vendored-dsh.mjs'), artifacts: ARTIFACTS.map(artifact => join(root, artifact)) },
+    repository: {
+      root,
+      buildEntry: join(root, 'scripts', 'build-vendored-dsh.mjs'),
+      artifacts: ARTIFACTS.map((artifact) => join(root, artifact)),
+    },
   };
 }
 
@@ -59,7 +67,10 @@ test('a delivered tree reports the build its record completed', () => {
 });
 
 test('a checkout is not a delivered tree, even when it carries a record', () => {
-  const { root } = tree({ git: true, record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' } });
+  const { root } = tree({
+    git: true,
+    record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' },
+  });
   try {
     assert.equal(deliveryBuildOf(root), undefined);
   } finally {
@@ -76,21 +87,27 @@ test('a record without a version or a build time is not trusted', () => {
     assert.equal(deliveryBuildOf(missingTime.root), undefined);
     assert.equal(deliveryBuildOf(notJson.root), undefined);
   } finally {
-    for (const { root } of [missingVersion, missingTime, notJson]) rmSync(root, { recursive: true, force: true });
+    for (const { root } of [missingVersion, missingTime, notJson])
+      rmSync(root, { recursive: true, force: true });
   }
 });
 
 test('a record without a commit is still a completed build', () => {
   const { root } = tree({ record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' } });
   try {
-    assert.deepEqual(deliveryBuildOf(root), { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' });
+    assert.deepEqual(deliveryBuildOf(root), {
+      version: '1.2.3',
+      installedAt: '2026-01-02T03:04:05.000Z',
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test('the delivery build is adopted as the home record, dated by the build', () => {
-  const { root, repository } = tree({ record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' } });
+  const { root, repository } = tree({
+    record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' },
+  });
   const home = mkdtempSync(join(tmpdir(), 'uniterra-delivery-home-'));
   const recordPath = join(home, 'uniterra', 'desktop-build.json');
   try {
@@ -106,7 +123,10 @@ test('the delivery build is adopted as the home record, dated by the build', () 
 });
 
 test('a delivered tree whose artifacts are gone is not adopted', () => {
-  const { root, repository } = tree({ record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' }, artifacts: false });
+  const { root, repository } = tree({
+    record: { version: '1.2.3', installedAt: '2026-01-02T03:04:05.000Z' },
+    artifacts: false,
+  });
   const home = mkdtempSync(join(tmpdir(), 'uniterra-delivery-home-'));
   const recordPath = join(home, 'uniterra', 'desktop-build.json');
   try {

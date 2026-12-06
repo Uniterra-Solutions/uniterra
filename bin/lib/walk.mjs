@@ -37,7 +37,7 @@ export function measure(path, { excludes = [] } = {}) {
   // A path inside `path` that another entry already counts is skipped here, so
   // no byte is counted twice and the total stays a partition of the disk
   // (I1, REQ-F-F2-2).
-  const skipped = new Set(excludes.map(excluded => resolve(excluded)));
+  const skipped = new Set(excludes.map((excluded) => resolve(excluded)));
   let bytes = 0;
   let entries = 0;
   const pending = [path];
@@ -53,7 +53,10 @@ export function measure(path, { excludes = [] } = {}) {
       const child = join(current, dirent.name);
       if (skipped.has(resolve(child))) continue;
       entries += 1;
-      if (dirent.isDirectory()) { pending.push(child); continue; }
+      if (dirent.isDirectory()) {
+        pending.push(child);
+        continue;
+      }
       if (!dirent.isFile()) continue;
       let childStats;
       try {

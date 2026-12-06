@@ -14,14 +14,14 @@
  * build of its own is not mistaken for this one.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** The record format this reader understands; another number is another format. */
-const RECORD_SCHEMA_VERSION = 1
+const RECORD_SCHEMA_VERSION = 1;
 
 /** The directory a home keeps this product's own records in. */
-const RECORD_DIRECTORY = 'uniterra'
+const RECORD_DIRECTORY = 'uniterra';
 
 /**
  * The completion record of one checkout's desktop build.
@@ -51,7 +51,7 @@ const RECORD_DIRECTORY = 'uniterra'
  * @returns whether it is a non-null, non-array object.
  */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -62,11 +62,11 @@ function isPlainObject(value) {
  * @throws when the field is not a non-empty string.
  */
 function requireString(record, field) {
-  const value = record[field]
+  const value = record[field];
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`)
+    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`);
   }
-  return value
+  return value;
 }
 
 /**
@@ -75,7 +75,7 @@ function requireString(record, field) {
  * @returns the record's absolute path.
  */
 export function buildRecordPath(home) {
-  return join(home, RECORD_DIRECTORY, 'desktop-build.json')
+  return join(home, RECORD_DIRECTORY, 'desktop-build.json');
 }
 
 /**
@@ -84,23 +84,25 @@ export function buildRecordPath(home) {
  * @returns the read result; a torn or foreign file is unreadable, never trusted.
  */
 export function readBuildRecord(path) {
-  let raw
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'absent' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'absent' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   try {
-    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object')
+    if (!isPlainObject(parsed)) throw new Error('the record must be a JSON object');
     if (parsed.schemaVersion !== RECORD_SCHEMA_VERSION) {
-      throw new Error(`schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`)
+      throw new Error(
+        `schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(parsed.schemaVersion)}`,
+      );
     }
     return {
       kind: 'ok',
@@ -110,9 +112,9 @@ export function readBuildRecord(path) {
         entry: requireString(parsed, 'entry'),
         completedAt: requireString(parsed, 'completedAt'),
       },
-    }
+    };
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not a usable build record: ${error.message}` }
+    return { kind: 'unreadable', detail: `${path} is not a usable build record: ${error.message}` };
   }
 }
 
@@ -127,14 +129,17 @@ export function readBuildRecord(path) {
  *   is removed first.
  */
 export function writeBuildRecord(path, build) {
-  mkdirSync(dirname(path), { recursive: true })
-  const temporary = `${path}.${String(process.pid)}.tmp`
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${String(process.pid)}.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, ...build }, null, 2)}\n`)
-    renameSync(temporary, path)
+    writeFileSync(
+      temporary,
+      `${JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, ...build }, null, 2)}\n`,
+    );
+    renameSync(temporary, path);
   } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }
 
@@ -146,15 +151,23 @@ export function writeBuildRecord(path, build) {
  * @returns the verdict and the sentence the verb prints for it.
  */
 export function judgeBuildState({ recordPath, repository, artifacts }) {
-  const read = readBuildRecord(recordPath)
-  if (read.kind === 'absent') return { built: false, detail: `no completed desktop build is recorded at ${recordPath}` }
-  if (read.kind === 'unreadable') return { built: false, detail: `the desktop build record is unusable (${read.detail})` }
+  const read = readBuildRecord(recordPath);
+  if (read.kind === 'absent')
+    return { built: false, detail: `no completed desktop build is recorded at ${recordPath}` };
+  if (read.kind === 'unreadable')
+    return { built: false, detail: `the desktop build record is unusable (${read.detail})` };
   if (read.record.repository !== repository) {
-    return { built: false, detail: `the desktop build record at ${recordPath} belongs to ${read.record.repository}, not to this checkout (${repository})` }
+    return {
+      built: false,
+      detail: `the desktop build record at ${recordPath} belongs to ${read.record.repository}, not to this checkout (${repository})`,
+    };
   }
-  const missing = artifacts.filter(path => !existsSync(path))
+  const missing = artifacts.filter((path) => !existsSync(path));
   if (missing.length > 0) {
-    return { built: false, detail: `the desktop build recorded at ${recordPath} is no longer on disk; missing ${missing.join(', ')}` }
+    return {
+      built: false,
+      detail: `the desktop build recorded at ${recordPath} is no longer on disk; missing ${missing.join(', ')}`,
+    };
   }
-  return { built: true, detail: `the desktop build recorded at ${recordPath} is present` }
+  return { built: true, detail: `the desktop build recorded at ${recordPath} is present` };
 }

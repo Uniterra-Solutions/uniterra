@@ -91,7 +91,10 @@ export function runningVersionsOf(home) {
   const launches = readLaunches(home);
   for (let index = launches.length - 1; index >= 0; index -= 1) {
     const current = launches[index];
-    const earlier = launches.slice(0, index).reverse().find(launch => launch.source !== current.source);
+    const earlier = launches
+      .slice(0, index)
+      .reverse()
+      .find((launch) => launch.source !== current.source);
     return { current, rollback: earlier };
   }
   return { current: undefined, rollback: undefined };
@@ -148,7 +151,7 @@ export function readUpdates(home, limit = 3) {
   // Every earlier install this home recorded as a launch is a completed update:
   // a version that was started was one that finished installing.
   for (const launch of readLaunches(home).reverse()) {
-    if (entries.some(entry => entry.version === launch.version)) continue;
+    if (entries.some((entry) => entry.version === launch.version)) continue;
     entries.push({ version: launch.version, at: launch.at });
     if (entries.length >= limit) break;
   }
@@ -163,7 +166,7 @@ export function readUpdates(home, limit = 3) {
  */
 export function timelineLineOf(updates, now = new Date()) {
   if (updates.length === 0) return undefined;
-  const parts = updates.map(update => `${update.version} (${whenText(update.at, now)})`);
+  const parts = updates.map((update) => `${update.version} (${whenText(update.at, now)})`);
   return `recent updates: ${parts.join('  <-  ')}`;
 }
 
@@ -177,7 +180,8 @@ function whenText(iso, now) {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return 'at an unknown time';
   const days = Math.floor((Date.parse(now.toISOString()) - at.getTime()) / 86_400_000);
-  if (days <= 0) return `today ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  if (days <= 0)
+    return `today ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
   if (days === 1) return 'yesterday';
   return `${String(days)} days ago`;
 }

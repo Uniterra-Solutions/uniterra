@@ -13,13 +13,16 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { footprintPathOf, readFootprint, writeFootprint } from './footprint.mjs';
-import { commandSpace } from './space.mjs';
 import { measureFootprint } from './footprint-write.mjs';
-import { reclaimItems as reclaimItemsWrite } from './reclaim-space-write.mjs';
 import {
-  RECLAIM_WORD, reclaimListingOf, reclaimPlanOf, reclaimRefusalLinesOf, reclaimVerdictOf,
+  RECLAIM_WORD,
+  reclaimListingOf,
+  reclaimPlanOf,
+  reclaimRefusalLinesOf,
+  reclaimVerdictOf,
 } from './reclaim-space.mjs';
-import { reclaimItems } from './reclaim-space-write.mjs';
+import { reclaimItems, reclaimItems as reclaimItemsWrite } from './reclaim-space-write.mjs';
+import { commandSpace } from './space.mjs';
 
 const MB = 1024 ** 2;
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-reclaim-space-'));
@@ -33,7 +36,13 @@ function machine() {
   const sourceRoot = join(base, 'src');
   mkdirSync(home, { recursive: true });
   mkdirSync(sourceRoot, { recursive: true });
-  return { base, home, sourceRoot, env: { UNITERRA_SOURCE_DIR: sourceRoot }, applicationPath: join(base, 'app') };
+  return {
+    base,
+    home,
+    sourceRoot,
+    env: { UNITERRA_SOURCE_DIR: sourceRoot },
+    applicationPath: join(base, 'app'),
+  };
 }
 
 /**
@@ -48,7 +57,10 @@ function measuredMachine(m) {
   const downloads = join(build, 'downloads');
   for (const path of [build, store, downloads]) mkdirSync(path, { recursive: true });
   mkdirSync(join(tree, 'packages', 'uniterra'), { recursive: true });
-  writeFileSync(join(tree, 'packages', 'uniterra', 'package.json'), JSON.stringify({ version: '1.0.2' }));
+  writeFileSync(
+    join(tree, 'packages', 'uniterra', 'package.json'),
+    JSON.stringify({ version: '1.0.2' }),
+  );
   writeFileSync(join(tree, '.uniterra-source.json'), JSON.stringify({ version: '1.0.2' }));
   writeFileSync(join(store, 'a.bin'), 'x'.repeat(MB));
   writeFileSync(join(downloads, 'b.bin'), 'x'.repeat(MB));
@@ -58,17 +70,32 @@ function measuredMachine(m) {
     measuredAt: '2026-12-05T00:00:00.000Z',
     entries: [
       {
-        id: 'build-output/1.0.2', label: 'Build output', path: join(build, 'pnpm-store'), kind: 'download-cache',
-        bytes: MB, entries: 1, measuredAt: '2026-12-05T00:00:00.000Z',
+        id: 'build-output/1.0.2',
+        label: 'Build output',
+        path: join(build, 'pnpm-store'),
+        kind: 'download-cache',
+        bytes: MB,
+        entries: 1,
+        measuredAt: '2026-12-05T00:00:00.000Z',
       },
       {
-        id: 'download-cache/1.0.2', label: 'Download cache', path: downloads, kind: 'download-cache',
-        bytes: MB, entries: 1, measuredAt: '2026-12-05T00:00:00.000Z',
+        id: 'download-cache/1.0.2',
+        label: 'Download cache',
+        path: downloads,
+        kind: 'download-cache',
+        bytes: MB,
+        entries: 1,
+        measuredAt: '2026-12-05T00:00:00.000Z',
       },
       {
-        id: 'tree/1.0.2', label: 'Source 1.0.2', path: tree, kind: 'in-use',
+        id: 'tree/1.0.2',
+        label: 'Source 1.0.2',
+        path: tree,
+        kind: 'in-use',
         excludes: [join(build, 'pnpm-store'), downloads],
-        bytes: 2 * MB, entries: 3, measuredAt: '2026-12-05T00:00:00.000Z',
+        bytes: 2 * MB,
+        entries: 3,
+        measuredAt: '2026-12-05T00:00:00.000Z',
       },
     ],
   });
@@ -81,15 +108,24 @@ describe('the plan comes from the record', () => {
     measuredMachine(m);
     const plan = reclaimPlanOf({ home: m.home });
     assert.equal(plan.ok, true);
-    assert.deepEqual(plan.items.map(item => item.id).sort(), ['build-output/1.0.2', 'download-cache/1.0.2']);
-    assert.equal(plan.items.some(item => item.id === 'tree/1.0.2'), false);
+    assert.deepEqual(plan.items.map((item) => item.id).sort(), [
+      'build-output/1.0.2',
+      'download-cache/1.0.2',
+    ]);
+    assert.equal(
+      plan.items.some((item) => item.id === 'tree/1.0.2'),
+      false,
+    );
   });
 
   it('takes only the download cache when asked for it (D3)', () => {
     const m = machine();
     measuredMachine(m);
     const plan = reclaimPlanOf({ home: m.home, what: 'download' });
-    assert.deepEqual(plan.items.map(item => item.id).sort(), ['build-output/1.0.2', 'download-cache/1.0.2']);
+    assert.deepEqual(plan.items.map((item) => item.id).sort(), [
+      'build-output/1.0.2',
+      'download-cache/1.0.2',
+    ]);
   });
 
   it('refuses when nothing has ever been measured', () => {
@@ -112,7 +148,7 @@ describe('the listing before anything goes', () => {
     const m = machine();
     measuredMachine(m);
     const plan = reclaimPlanOf({ home: m.home });
-    const text = reclaimListingOf(plan.items, bytes => `${String(bytes / MB)} MB`).join('\n');
+    const text = reclaimListingOf(plan.items, (bytes) => `${String(bytes / MB)} MB`).join('\n');
     for (const item of plan.items) assert.equal(text.includes(item.path), true);
     assert.match(text, /2 MB/u);
     assert.match(text, /no download is needed|234 MB/u);
@@ -122,19 +158,31 @@ describe('the listing before anything goes', () => {
 
 describe('who may remove', () => {
   it('refuses without the word in a terminal', () => {
-    assert.deepEqual(reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: '' }), { proceed: false, reason: 'cancelled' });
+    assert.deepEqual(reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: '' }), {
+      proceed: false,
+      reason: 'cancelled',
+    });
   });
 
   it('refuses a wrong word', () => {
-    assert.deepEqual(reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: 'remove' }), { proceed: false, reason: 'cancelled' });
+    assert.deepEqual(reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: 'remove' }), {
+      proceed: false,
+      reason: 'cancelled',
+    });
   });
 
   it('proceeds on the exact word', () => {
-    assert.deepEqual(reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: `${RECLAIM_WORD}\n` }), { proceed: true });
+    assert.deepEqual(
+      reclaimVerdictOf({ terminal: true, confirmedFlag: false, answer: `${RECLAIM_WORD}\n` }),
+      { proceed: true },
+    );
   });
 
   it('refuses with no terminal and no flag', () => {
-    assert.deepEqual(reclaimVerdictOf({ terminal: false, confirmedFlag: false }), { proceed: false, reason: 'needs-confirmation' });
+    assert.deepEqual(reclaimVerdictOf({ terminal: false, confirmedFlag: false }), {
+      proceed: false,
+      reason: 'needs-confirmation',
+    });
   });
 
   it('says nothing was deleted in both refusal arms', () => {
@@ -165,8 +213,14 @@ describe('removing', () => {
     reclaimItems({ home: m.home, items: plan.items });
     const reading = readFootprint(m.home);
     assert.equal(reading.kind, 'ok');
-    assert.equal(reading.record.entries.some(entry => entry.kind === 'download-cache'), false);
-    assert.equal(reading.record.entries.some(entry => entry.id === 'tree/1.0.2'), true);
+    assert.equal(
+      reading.record.entries.some((entry) => entry.kind === 'download-cache'),
+      false,
+    );
+    assert.equal(
+      reading.record.entries.some((entry) => entry.id === 'tree/1.0.2'),
+      true,
+    );
   });
 
   it('removes nothing when the record stopped being usable', () => {
@@ -188,10 +242,17 @@ describe('removing', () => {
     // the only entry and nothing is removable.
     writeFootprint(m.home, {
       measuredAt: '2026-12-05T00:00:00.000Z',
-      entries: [{
-        id: 'tree/1.0.2', label: 'Source 1.0.2', path: paths.tree, kind: 'in-use',
-        bytes: MB, entries: 1, measuredAt: '2026-12-05T00:00:00.000Z',
-      }],
+      entries: [
+        {
+          id: 'tree/1.0.2',
+          label: 'Source 1.0.2',
+          path: paths.tree,
+          kind: 'in-use',
+          bytes: MB,
+          entries: 1,
+          measuredAt: '2026-12-05T00:00:00.000Z',
+        },
+      ],
     });
     const outcome = reclaimItems({ home: m.home, items: plan.items });
     assert.deepEqual(outcome.removed, []);
@@ -206,9 +267,15 @@ describe('the command a person actually runs', () => {
     const paths = measuredMachine(m);
     const out = [];
     const err = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
-      args: ['--reclaim'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: text => err.push(text),
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems: reclaimItemsWrite,
+      args: ['--reclaim'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: (text) => err.push(text),
     });
     assert.equal(outcome.status, 1);
     assert.match(err.join(''), /Nothing was deleted/u);
@@ -219,9 +286,15 @@ describe('the command a person actually runs', () => {
     const m = machine();
     const paths = measuredMachine(m);
     const out = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
-      args: ['--reclaim', 'all', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: () => {},
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems: reclaimItemsWrite,
+      args: ['--reclaim', 'all', '--yes'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: () => {},
     });
     assert.equal(outcome.status, 0);
     assert.match(out.join(''), /removed 2\.0 MB/u);
@@ -233,9 +306,15 @@ describe('the command a person actually runs', () => {
     const m = machine();
     measuredMachine(m);
     const out = [];
-    commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
-      args: ['--reclaim', 'all', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: () => {},
+    commandSpace({
+      measure: measureFootprint,
+      reclaimItems: reclaimItemsWrite,
+      args: ['--reclaim', 'all', '--yes'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: () => {},
     });
     assert.match(out.join(''), /nothing you are using was changed/u);
   });
@@ -243,9 +322,16 @@ describe('the command a person actually runs', () => {
   it('refuses an unknown target', () => {
     const m = machine();
     assert.throws(
-      () => commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
-        args: ['--reclaim', 'everything'], home: m.home, env: m.env, stdout: () => {}, stderr: () => {},
-      }),
+      () =>
+        commandSpace({
+          measure: measureFootprint,
+          reclaimItems: reclaimItemsWrite,
+          args: ['--reclaim', 'everything'],
+          home: m.home,
+          env: m.env,
+          stdout: () => {},
+          stderr: () => {},
+        }),
       /rebuildable or download/u,
     );
   });
@@ -253,9 +339,15 @@ describe('the command a person actually runs', () => {
   it('says why it refuses when the machine was never measured', () => {
     const m = machine();
     const err = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems: reclaimItemsWrite,
-      args: ['--reclaim', '--yes'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: () => {}, stderr: text => err.push(text),
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems: reclaimItemsWrite,
+      args: ['--reclaim', '--yes'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: () => {},
+      stderr: (text) => err.push(text),
     });
     assert.equal(outcome.status, 1);
     assert.match(err.join(''), /nothing has been measured/u);

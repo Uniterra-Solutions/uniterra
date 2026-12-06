@@ -11,12 +11,12 @@
  * when the prompt asks for it.
  */
 
-import './credential-hook.mjs'
+import './credential-hook.mjs';
 
-const home = process.env.REMEMBER_HOME
-const typed = process.env.REMEMBER_TYPED ?? ''
+const home = process.env.REMEMBER_HOME;
+const typed = process.env.REMEMBER_TYPED ?? '';
 
-const listeners = []
+const listeners = [];
 const terminal = {
   isTTY: true,
   setRawMode: () => {},
@@ -24,17 +24,30 @@ const terminal = {
   pause: () => {},
   setEncoding: () => {},
   on: (event, listener) => {
-    if (event !== 'data') return
-    listeners.push(listener)
+    if (event !== 'data') return;
+    listeners.push(listener);
     // The prompt has asked for input by the time a listener is attached.
-    setImmediate(() => { for (const one of listeners) one(`${typed}\r`) })
+    setImmediate(() => {
+      for (const one of listeners) one(`${typed}\r`);
+    });
   },
   removeListener: () => {},
-}
+};
 
-const { commandRemote } = await import('../../../../bin/lib/remote/index.mjs')
+const { commandRemote } = await import('../../../../bin/lib/remote/index.mjs');
 const status = await commandRemote(
-  ['add', '--name', 'workshop', '--host', 'w.example', '--user', 'op', '--auth', 'password', '--remember'],
+  [
+    'add',
+    '--name',
+    'workshop',
+    '--host',
+    'w.example',
+    '--user',
+    'op',
+    '--auth',
+    'password',
+    '--remember',
+  ],
   { home, stdin: terminal },
-)
-process.exit(status)
+);
+process.exit(status);

@@ -9,13 +9,23 @@
  * right alone, and relinked the own bundle that pointed at the other tree.
  */
 
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestPath = join(repoRoot, 'manifests', 'bundled.json');
@@ -30,7 +40,7 @@ function writePackage(directory, name, version) {
 
 /** The pin the manifest declares for one bundle, or `undefined`. */
 function memberOf(bundle) {
-  return manifest.members.find(member => member.bundle === bundle);
+  return manifest.members.find((member) => member.bundle === bundle);
 }
 
 /** Write one profile manifest declaring every third-party member of that profile. */
@@ -43,12 +53,19 @@ function writeProfile(home, name) {
     writePackage(join(dir, 'node_modules', member.bundle), member.bundle, member.version);
   }
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'package.json'), `${JSON.stringify({
-    name: `dsh-profile-${name}`,
-    private: true,
-    dependencies,
-    dsh: { profile: { bundles: [] } },
-  }, null, 2)}\n`);
+  writeFileSync(
+    join(dir, 'package.json'),
+    `${JSON.stringify(
+      {
+        name: `dsh-profile-${name}`,
+        private: true,
+        dependencies,
+        dsh: { profile: { bundles: [] } },
+      },
+      null,
+      2,
+    )}\n`,
+  );
   writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'packages:\n  - .\n');
   writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n');
   return dir;
@@ -69,7 +86,9 @@ function writePnpmStub(directory) {
   const bins = join(directory, 'bin');
   mkdirSync(bins, { recursive: true });
   const path = join(bins, 'pnpm');
-  writeFileSync(path, `#!${process.execPath}
+  writeFileSync(
+    path,
+    `#!${process.execPath}
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -126,7 +145,8 @@ for (const member of manifest.members) {
 lines.push('', 'packages:', '');
 writeFileSync(join(process.cwd(), 'pnpm-lock.yaml'), lines.join('\\n') + '\\n');
 process.stdout.write('reinstalled\\n');
-`);
+`,
+  );
   chmodSync(path, 0o755);
   return bins;
 }
@@ -134,7 +154,9 @@ process.stdout.write('reinstalled\\n');
 /** The stub launcher: it answers `-V`, and its install writes the pinned packages. */
 function writeStub(directory) {
   const path = join(directory, 'stub.mjs');
-  writeFileSync(path, `import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+  writeFileSync(
+    path,
+    `import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -158,7 +180,8 @@ for (const member of manifest.members) {
   mkdirSync(pkg, { recursive: true });
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: member.bundle, version: member.version }, null, 2) + '\\n');
 }
-`);
+`,
+  );
   return path;
 }
 
@@ -171,10 +194,25 @@ test('an existing profile is reconciled with the manifest, and an own bundle fro
 
     // The two states a home outlives a delivery by.
     const skill = memberOf('pdd-software-development');
-    writePackage(join(home, 'profiles', 'uniterra', 'node_modules', 'pdd-software-development'), 'pdd-software-development', '1.18.2');
+    writePackage(
+      join(home, 'profiles', 'uniterra', 'node_modules', 'pdd-software-development'),
+      'pdd-software-development',
+      '1.18.2',
+    );
     const otherTree = join(root, 'other-tree', 'uniterra');
-    writePackage(otherTree, '@uniterra-solutions/uniterra', memberOf('@uniterra-solutions/uniterra').version);
-    const link = join(home, 'profiles', 'uniterra', 'node_modules', '@uniterra-solutions', 'uniterra');
+    writePackage(
+      otherTree,
+      '@uniterra-solutions/uniterra',
+      memberOf('@uniterra-solutions/uniterra').version,
+    );
+    const link = join(
+      home,
+      'profiles',
+      'uniterra',
+      'node_modules',
+      '@uniterra-solutions',
+      'uniterra',
+    );
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(otherTree, link);
 
@@ -203,18 +241,47 @@ test('an existing profile is reconciled with the manifest, and an own bundle fro
     // the forwarder would have run, with the flag that makes it look at the tree.
     assert.match(
       run.stdout,
-      new RegExp(`pdd-software-development 1\\.18\\.2 -> ${skill.version.replace(/\\./gu, '\\.')}`, 'u'),
+      new RegExp(
+        `pdd-software-development 1\\.18\\.2 -> ${skill.version.replace(/\\./gu, '\\.')}`,
+        'u',
+      ),
     );
-    assert.match(run.stdout, /reconcile finished; every declared bundle resolves at the pinned version/u);
-    assert.equal(existsSync(join(root, 'pnpm-ran')), true, 'no install actually ran for the profile that was behind');
-    assert.match(readFileSync(join(root, 'pnpm-ran'), 'utf8'), /--force/u, 'the install must be able to repair a stale tree');
+    assert.match(
+      run.stdout,
+      /reconcile finished; every declared bundle resolves at the pinned version/u,
+    );
     assert.equal(
-      JSON.parse(readFileSync(join(home, 'profiles', 'uniterra', 'node_modules', 'pdd-software-development', 'package.json'), 'utf8')).version,
+      existsSync(join(root, 'pnpm-ran')),
+      true,
+      'no install actually ran for the profile that was behind',
+    );
+    assert.match(
+      readFileSync(join(root, 'pnpm-ran'), 'utf8'),
+      /--force/u,
+      'the install must be able to repair a stale tree',
+    );
+    assert.equal(
+      JSON.parse(
+        readFileSync(
+          join(
+            home,
+            'profiles',
+            'uniterra',
+            'node_modules',
+            'pdd-software-development',
+            'package.json',
+          ),
+          'utf8',
+        ),
+      ).version,
       skill.version,
     );
 
     // A profile that was already right is not installed again.
-    assert.match(run.stdout, /profiles\/desktop: already installed; declared dependencies present at the pinned versions, no install run/u);
+    assert.match(
+      run.stdout,
+      /profiles\/desktop: already installed; declared dependencies present at the pinned versions, no install run/u,
+    );
 
     // The own bundle now resolves to this delivery, not to the other tree.
     assert.equal(realpathSync(link), realpathSync(join(repoRoot, 'packages', 'uniterra')));
@@ -231,13 +298,18 @@ test('a missing declared bundle is restored with the invocation the launcher for
   try {
     for (const name of manifest.profiles) writeProfile(home, name);
     const missing = memberOf('dshmarket');
-    rmSync(join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket'), { recursive: true, force: true });
+    rmSync(join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket'), {
+      recursive: true,
+      force: true,
+    });
 
     // The launcher refuses to run its forwarder when a declared bundle does not
     // resolve, so this profile must get `pnpm install` itself. The shim below is
     // the pnpm the installer finds on PATH.
     const pnpmStub = join(root, 'pnpm-stub.mjs');
-    writeFileSync(pnpmStub, `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+    writeFileSync(
+      pnpmStub,
+      `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const manifest = JSON.parse(readFileSync(process.env.STUB_MANIFEST, 'utf8'));
 const dir = process.cwd();
@@ -249,10 +321,14 @@ for (const member of manifest.members) {
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: member.bundle, version: member.version }, null, 2) + '\\n');
 }
 writeFileSync(process.env.STUB_MARKER, 'pnpm ' + process.argv.slice(2).join(' '));
-`);
+`,
+    );
     mkdirSync(bin, { recursive: true });
     const pnpmShim = join(bin, 'pnpm');
-    writeFileSync(pnpmShim, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(pnpmStub)} "$@"\n`);
+    writeFileSync(
+      pnpmShim,
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(pnpmStub)} "$@"\n`,
+    );
     chmodSync(pnpmShim, 0o755);
 
     const stub = writeStub(root);
@@ -265,15 +341,25 @@ writeFileSync(process.env.STUB_MARKER, 'pnpm ' + process.argv.slice(2).join(' ')
         UNITERRA_DSH: stub,
         STUB_MARKER: marker,
         STUB_MANIFEST: manifestPath,
-        PATH: [bin, process.env.PATH].filter(entry => typeof entry === 'string' && entry !== '').join(':'),
+        PATH: [bin, process.env.PATH]
+          .filter((entry) => typeof entry === 'string' && entry !== '')
+          .join(':'),
       },
     });
     assert.equal(run.status, 0, run.stderr || run.stdout);
     assert.match(run.stdout, /1 declared bundle\(s\) not installed \(dshmarket\)/u);
     assert.match(run.stdout, /running 'pnpm install'/u);
-    assert.match(readFileSync(marker, 'utf8'), /pnpm install --config\.confirmModulesPurge=false --force/u);
+    assert.match(
+      readFileSync(marker, 'utf8'),
+      /pnpm install --config\.confirmModulesPurge=false --force/u,
+    );
     assert.equal(
-      JSON.parse(readFileSync(join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket', 'package.json'), 'utf8')).version,
+      JSON.parse(
+        readFileSync(
+          join(home, 'profiles', 'uniterra', 'node_modules', 'dshmarket', 'package.json'),
+          'utf8',
+        ),
+      ).version,
       missing.version,
     );
   } finally {
@@ -302,7 +388,11 @@ test('a profile whose bundle sits at an older version is actually brought to the
     const skill = memberOf('pdd-software-development');
     const older = '1.18.2';
     assert.notEqual(older, skill.version, 'the fixture must disagree with the manifest');
-    writePackage(join(home, 'profiles', 'uniterra', 'node_modules', skill.bundle), skill.bundle, older);
+    writePackage(
+      join(home, 'profiles', 'uniterra', 'node_modules', skill.bundle),
+      skill.bundle,
+      older,
+    );
 
     const stub = writeStub(root);
     const bins = writePnpmStub(root);
@@ -320,13 +410,18 @@ test('a profile whose bundle sits at an older version is actually brought to the
       },
     });
     assert.equal(run.status, 0, run.stderr || run.stdout);
-    assert.match(run.stdout, new RegExp(`${skill.bundle} ${older} -> ${skill.version.replaceAll('.', '\\.')}`, 'u'));
+    assert.match(
+      run.stdout,
+      new RegExp(`${skill.bundle} ${older} -> ${skill.version.replaceAll('.', '\\.')}`, 'u'),
+    );
 
     // The assertion the bug was hiding behind: what is on disk afterwards.
-    const installed = JSON.parse(readFileSync(
-      join(home, 'profiles', 'uniterra', 'node_modules', skill.bundle, 'package.json'),
-      'utf8',
-    )).version;
+    const installed = JSON.parse(
+      readFileSync(
+        join(home, 'profiles', 'uniterra', 'node_modules', skill.bundle, 'package.json'),
+        'utf8',
+      ),
+    ).version;
     assert.equal(
       installed,
       skill.version,
@@ -438,7 +533,10 @@ test('a home whose tree is right but whose lockfile records an older pin is repa
     // the tree is already right, so nothing here is "stale" or "missing".
     assert.match(
       run.stdout,
-      new RegExp(`locked at another version \\(${skill.bundle} ${older.replaceAll('.', '\\.')} ->`, 'u'),
+      new RegExp(
+        `locked at another version \\(${skill.bundle} ${older.replaceAll('.', '\\.')} ->`,
+        'u',
+      ),
       `the lockfile disagreement was not reported: ${run.stdout}`,
     );
     // And the lockfile itself no longer records the old pin.
@@ -474,7 +572,9 @@ test('an old home whose lockfile and manifest both lag behind is brought to the 
 
     const run = runInstaller(root, home);
     assert.equal(run.status, 0, run.stderr || run.stdout);
-    const installed = JSON.parse(readFileSync(join(dir, 'node_modules', skill.bundle, 'package.json'), 'utf8')).version;
+    const installed = JSON.parse(
+      readFileSync(join(dir, 'node_modules', skill.bundle, 'package.json'), 'utf8'),
+    ).version;
     assert.equal(installed, skill.version, `the profile still holds ${installed}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -497,8 +597,15 @@ test('a profile whose lockfile already agrees is not made to reinstall', () => {
     }
     const run = runInstaller(root, home);
     assert.equal(run.status, 0, run.stderr || run.stdout);
-    assert.equal(existsSync(join(root, 'pnpm-ran')), false, 'a home that already agrees must not be reinstalled');
-    assert.match(run.stdout, /already installed; declared dependencies present at the pinned versions, no install run/u);
+    assert.equal(
+      existsSync(join(root, 'pnpm-ran')),
+      false,
+      'a home that already agrees must not be reinstalled',
+    );
+    assert.match(
+      run.stdout,
+      /already installed; declared dependencies present at the pinned versions, no install run/u,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

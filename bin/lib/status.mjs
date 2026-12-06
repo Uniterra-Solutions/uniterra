@@ -33,8 +33,10 @@ export function momentTextOf(iso, now = new Date()) {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return 'at an unknown time';
   const clock = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const sameDay = (a, b) => a.getFullYear() === b.getFullYear()
-    && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const sameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
   if (sameDay(at, now)) return `today at ${clock}`;
   const yesterday = new Date(now.getTime() - 86_400_000);
   if (sameDay(at, yesterday)) return `yesterday at ${clock}`;
@@ -63,9 +65,11 @@ export function serviceLinesOf({ services, recordState }) {
   const now = new Date();
   const lines = [];
   if (services.count === 0 && services.unseen.length === 0) {
-    lines.push(recordState === 'stopped'
-      ? 'uniterra is not running a background service'
-      : 'uniterra is not running a background service');
+    lines.push(
+      recordState === 'stopped'
+        ? 'uniterra is not running a background service'
+        : 'uniterra is not running a background service',
+    );
     return lines;
   }
   if (services.count === 1 && services.unseen.length === 0) {
@@ -82,7 +86,9 @@ export function serviceLinesOf({ services, recordState }) {
     lines.push('  another one is known to be running, and this product cannot inspect it');
   }
   if (services.count > 1) {
-    lines.push('  Suggestion: closing an extra one frees memory. This product never closes anything for you.');
+    lines.push(
+      '  Suggestion: closing an extra one frees memory. This product never closes anything for you.',
+    );
   }
   return lines;
 }
@@ -100,14 +106,14 @@ export function statusJsonOf({ status, services }) {
     ...status,
     services: {
       count: services.count,
-      entries: services.services.map(service => ({
+      entries: services.services.map((service) => ({
         pid: service.pid,
         startedAt: service.startedAt,
         startedBy: service.startedBy,
         ...(service.origin === undefined ? {} : { origin: service.origin }),
         ...(service.version === undefined ? {} : { version: service.version }),
       })),
-      unseen: services.unseen.map(missed => ({ pid: missed.pid, reason: missed.reason })),
+      unseen: services.unseen.map((missed) => ({ pid: missed.pid, reason: missed.reason })),
     },
   };
 }

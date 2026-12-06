@@ -8,15 +8,15 @@
  * changes.
  */
 
-import { createRequire } from 'node:module'
+import { createRequire } from 'node:module';
 
-const ssh2 = createRequire(import.meta.url)('ssh2')
+const ssh2 = createRequire(import.meta.url)('ssh2');
 
 /** The far-machine server these tests make connections to. */
-export const Server = ssh2.Server
+export const Server = ssh2.Server;
 
 /** The client these tests measure the far machine with. */
-export const Client = ssh2.Client
+export const Client = ssh2.Client;
 
 /** The key parser, used the way the product uses it. */
-export const utils = ssh2.utils
+export const utils = ssh2.utils;

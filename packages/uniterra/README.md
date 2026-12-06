@@ -28,14 +28,14 @@ snapshot (`@deepseek-ai/dsh-cmdline`'s `cmdlineArgs`). `bin/uniterra` execs
 `dsh --profile uniterra desktop …` for the verb, so the snapshot's first element
 is the word:
 
-| Invocation | Inner arguments | What this bundle does |
-| --- | --- | --- |
-| `uniterra desktop` | `['desktop']` | publishes and installs when needed, opens the installed application, ends the start 0 |
-| `uniterra install --app` | `['install-app']` | publishes and installs when needed, opens nothing |
+| Invocation                    | Inner arguments             | What this bundle does                                                                                |
+| ----------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `uniterra desktop`            | `['desktop']`               | publishes and installs when needed, opens the installed application, ends the start 0                |
+| `uniterra install --app`      | `['install-app']`           | publishes and installs when needed, opens nothing                                                    |
 | `uniterra desktop --anything` | `['desktop', '--anything']` | the same as `desktop`, with one line saying the verb takes no arguments; the flags are not forwarded |
-| `uniterra` | `[]` | nothing |
-| `uniterra plugin …` | `['plugin', '…']` | nothing; the launcher receives those arguments as they stand |
-| `uniterra --version` | `['--version']` | nothing; a flag is not a verb |
+| `uniterra`                    | `[]`                        | nothing                                                                                              |
+| `uniterra plugin …`           | `['plugin', '…']`           | nothing; the launcher receives those arguments as they stand                                         |
+| `uniterra --version`          | `['--version']`             | nothing; a flag is not a verb                                                                        |
 
 Only an exact first word acts. The plugin parses no option, consumes nothing, and
 requests no exit on any other word, so the rows that own those arguments still see
@@ -176,22 +176,22 @@ starts one — so a launch from the Dock, the Finder or Spotlight needs no termi
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `package.json` | The package; `dsh.bundle.patch` points at `cordis.patch.yml`, and `bin` is the remote entry. |
-| `bin/uniterra.js` | The remote entry's command: installs the version, then forwards every other command. |
-| `bootstrap/main.js` | The delivery: source, build, home, registration, and the forwarded command. |
-| `bootstrap/cli.js` | The entry's argument surface and usage text; pure. |
-| `bootstrap/source.js` | The tag archive, the source root, extraction, and the tree's verification. |
-| `bootstrap/build.js` | The tree's pinned pnpm, provisioned into the source root, and the one build entry. |
-| `cordis.patch.yml` | Inserts the verbs' row; the row is disabled outside a profile launcher. |
-| `src/index.js` | The plugin: reads the first inner argument, routes `desktop`/`install-app`, requests the exit, declares its two required services. |
-| `src/desktop.js` | The verbs: the shared ensure path (published → build → publish → install), the open, and the install-app ending. |
-| `src/publish.js` | The packaging run, the bundle verification and the application record. |
-| `src/app-record.js` | The application record, its verdict and its removal. |
-| `src/bundle.js` | The `Info.plist` reader, the executable path and the shell digest. |
-| `src/install-app.js` | The installed copy: verdict, `ditto` install, LaunchServices registration, removal, legacy cleanup, the running check. |
-| `src/brand.js` | The product identity and the packaging environment declared once. |
-| `src/repository.js` | Locates the checkout and names the build entry, the packaging entry and its output. |
-| `src/build-state.js` | The build record and the "built" verdict. |
-| `src/process.js` | Runs one child on this terminal and reports how it ended. |
+| File                  | Role                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`        | The package; `dsh.bundle.patch` points at `cordis.patch.yml`, and `bin` is the remote entry.                                       |
+| `bin/uniterra.js`     | The remote entry's command: installs the version, then forwards every other command.                                               |
+| `bootstrap/main.js`   | The delivery: source, build, home, registration, and the forwarded command.                                                        |
+| `bootstrap/cli.js`    | The entry's argument surface and usage text; pure.                                                                                 |
+| `bootstrap/source.js` | The tag archive, the source root, extraction, and the tree's verification.                                                         |
+| `bootstrap/build.js`  | The tree's pinned pnpm, provisioned into the source root, and the one build entry.                                                 |
+| `cordis.patch.yml`    | Inserts the verbs' row; the row is disabled outside a profile launcher.                                                            |
+| `src/index.js`        | The plugin: reads the first inner argument, routes `desktop`/`install-app`, requests the exit, declares its two required services. |
+| `src/desktop.js`      | The verbs: the shared ensure path (published → build → publish → install), the open, and the install-app ending.                   |
+| `src/publish.js`      | The packaging run, the bundle verification and the application record.                                                             |
+| `src/app-record.js`   | The application record, its verdict and its removal.                                                                               |
+| `src/bundle.js`       | The `Info.plist` reader, the executable path and the shell digest.                                                                 |
+| `src/install-app.js`  | The installed copy: verdict, `ditto` install, LaunchServices registration, removal, legacy cleanup, the running check.             |
+| `src/brand.js`        | The product identity and the packaging environment declared once.                                                                  |
+| `src/repository.js`   | Locates the checkout and names the build entry, the packaging entry and its output.                                                |
+| `src/build-state.js`  | The build record and the "built" verdict.                                                                                          |
+| `src/process.js`      | Runs one child on this terminal and reports how it ended.                                                                          |

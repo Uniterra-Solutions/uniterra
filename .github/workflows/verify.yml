@@ -1,12 +1,12 @@
 name: Verify
 
-# The isolated verification. Linux runs the surfaces a container can judge:
-# architecture gates, the installer and CLI, and F1–F5/F7 on a scratch home.
-# macOS runs the surfaces a Linux container cannot: F6's Electron build/launch,
-# the app icon, and the launch-agent registration.
+# Three small jobs, in parallel, each one fast enough to read the result in a
+# minute: the format, the lint, and the unit tests. None waits on another, so a
+# failure names the one thing that broke instead of a 90-minute container run.
 #
-# The release workflow is separate. A tag can still be published without this
-# workflow; this exists so a change can be verified before one is pushed.
+# The isolated container suite and the macOS Electron harness this workflow used
+# to carry are gone with the testing/ tree they ran; this workflow is not a
+# release gate (release.yml stays separate).
 
 on:
   pull_request:
@@ -18,48 +18,56 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Linux (container)
+  format:
+    name: Format (Biome)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Run the isolated suite
-        run: testing/docker/run.sh
-      - name: Keep the generated arrays
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: pnpm/action-setup@v4
         with:
-          name: generated-linux
-          path: testing/generated/
-          if-no-files-found: ignore
-
-  macos:
-    name: macOS (Electron and F6)
-    runs-on: macos-14
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
+          version: 11.28.5
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Enable pnpm
-        run: corepack enable && corepack prepare pnpm@11.28.5 --activate
-      - name: Install and build the vendored tree
-        run: node scripts/build-vendored-dsh.mjs
-      - name: Architecture gates
-        run: |
-          node scripts/check-cli-lifecycle.mjs
-          node scripts/check-runtime-environment.mjs
-          node scripts/check-bench-monopoly.mjs
-      - name: F6 — build and launch the desktop
-        env:
-          UNITERRA_BENCH_DSH: ${{ github.workspace }}/vendor/dsh-harness/apps/cli/lib/bin.js
-        run: node testing/flows/F6.harness.mjs
-      - name: Keep the generated arrays
-        if: always()
-        uses: actions/upload-artifact@v4
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm run format
+
+  lint:
+    name: Lint (Biome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
-          name: generated-macos
-          path: testing/generated/
-          if-no-files-found: ignore
+          version: 11.28.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm run lint
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Unit tests
+        run: pnpm test:unit

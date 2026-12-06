@@ -14,7 +14,7 @@
 
 ## Why this is its own era
 
-E10 decided *what the application runs on* (ownership); A3 decided *when the environment is made* (trigger). A3
+E10 decided _what the application runs on_ (ownership); A3 decided _when the environment is made_ (trigger). A3
 arrived as its own dated ruling after the flow model measured the eager start, with its own measured cost; merging
 it into E10 would hide that reversal inside the ownership phase. The date is the plan's own, not rounded.
 

@@ -24,12 +24,11 @@
 
 import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-
-import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
-import { measure } from './walk.mjs';
-import { protectedOf } from './launches.mjs';
 import { readSpaceState } from './banner.mjs';
+import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
+import { protectedOf } from './launches.mjs';
 import { TRASH_PREFIX, treesOf } from './locations.mjs';
+import { measure } from './walk.mjs';
 
 /** How many version trees the rule keeps by default: the one in use, plus one. */
 export const DEFAULT_KEEP_VERSIONS = 2;
@@ -61,10 +60,13 @@ function treeRecordOf(treePath) {
  */
 function identityOf(treePath) {
   const record = treeRecordOf(treePath);
-  if (record === undefined || typeof record.version !== 'string' || record.version === '') return undefined;
+  if (record === undefined || typeof record.version !== 'string' || record.version === '')
+    return undefined;
   let manifestVersion;
   try {
-    const manifest = JSON.parse(readFileSync(join(treePath, 'packages', 'uniterra', 'package.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(treePath, 'packages', 'uniterra', 'package.json'), 'utf8'),
+    );
     manifestVersion = typeof manifest.version === 'string' ? manifest.version : undefined;
   } catch {
     manifestVersion = undefined;
@@ -95,7 +97,7 @@ export function tooDangerousToRemove(path, home) {
   if (target === resolve(join(home, '..'))) return true;
   if (removable.includes(target)) return true;
   // The tree must be strictly below a source root, never a root itself.
-  const parts = target.split('/').filter(part => part !== '');
+  const parts = target.split('/').filter((part) => part !== '');
   return parts.length < 3;
 }
 
@@ -118,7 +120,7 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, e
   // number that decided a deletion is never silent.
   const keepCount = keepVersions ?? readSpaceState(home).keepVersions ?? DEFAULT_KEEP_VERSIONS;
   const protectedSet = protectedOf({ home, delivery });
-  const measured = new Map(entries.map(entry => [resolve(entry.path), entry.bytes]));
+  const measured = new Map(entries.map((entry) => [resolve(entry.path), entry.bytes]));
   const found = treesOf(sourceRoot);
   const keep = [];
   const remove = [];
@@ -128,9 +130,11 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, e
   // installed trees. The version number is deliberately not the order (D6): a
   // user can go back to an older version on purpose.
   const candidates = found.versions
-    .map(tree => {
+    .map((tree) => {
       const identity = identityOf(tree.path);
-      const identityByPath = protectedSet.paths.some(path => resolve(path) === resolve(tree.path));
+      const identityByPath = protectedSet.paths.some(
+        (path) => resolve(path) === resolve(tree.path),
+      );
       const identityByVersion = protectedSet.versions.includes(tree.version);
       return { ...tree, identity, isProtected: identityByPath || identityByVersion };
     })
@@ -148,7 +152,11 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, e
       continue;
     }
     if (kept < keepCount) {
-      keep.push({ path: tree.path, version: tree.version, reason: `one of the last ${String(keepCount)}` });
+      keep.push({
+        path: tree.path,
+        version: tree.version,
+        reason: `one of the last ${String(keepCount)}`,
+      });
       kept += 1;
       continue;
     }
@@ -156,7 +164,12 @@ export function planRetention({ home, sourceRoot, delivery = {}, keepVersions, e
       // A tree this product cannot prove anything about is not removed (I7,
       // REQ-A-C-3). It is reported instead, so the user is not charged for a
       // silence either.
-      skipped.push({ path: tree.path, version: tree.version, reason: 'its own record does not agree with its manifest, so it cannot be proven safe to remove' });
+      skipped.push({
+        path: tree.path,
+        version: tree.version,
+        reason:
+          'its own record does not agree with its manifest, so it cannot be proven safe to remove',
+      });
       continue;
     }
     remove.push({
@@ -183,14 +196,22 @@ export function removeTree(treePath, runId) {
   try {
     renameSync(treePath, trashed);
   } catch (error) {
-    return { trashed: treePath, removed: false, detail: `the tree could not be marked for removal (${error?.message ?? String(error)}), so it was left where it is` };
+    return {
+      trashed: treePath,
+      removed: false,
+      detail: `the tree could not be marked for removal (${error?.message ?? String(error)}), so it was left where it is`,
+    };
   }
   try {
     rmSync(trashed, { recursive: true, force: true });
   } catch (error) {
     // It keeps the name that says it is garbage, so nothing will mistake it for
     // an install, and the next maintenance pass finishes the job.
-    return { trashed, removed: false, detail: `the tree was marked for removal but could not be deleted (${error?.message ?? String(error)}); the next maintenance finishes it` };
+    return {
+      trashed,
+      removed: false,
+      detail: `the tree was marked for removal but could not be deleted (${error?.message ?? String(error)}); the next maintenance finishes it`,
+    };
   }
   return { trashed, removed: true };
 }
@@ -235,7 +256,8 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
   try {
     release = acquireFootprintLock(home);
   } catch (error) {
-    if (error?.code === 'busy') return { busy: true, plan: undefined, removed: [], kept: [], log: [] };
+    if (error?.code === 'busy')
+      return { busy: true, plan: undefined, removed: [], kept: [], log: [] };
     throw error;
   }
   try {
@@ -245,9 +267,8 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
     // Finishing an interrupted removal also deletes, so it takes the same gate:
     // a `.trash-*` name is this product's own mark, but the decision to spend a
     // removal is still one that needs a usable record.
-    const interrupted = reading.kind === 'ok'
-      ? finishInterruptedRemovals(sourceRoot)
-      : { finished: [], failed: [] };
+    const interrupted =
+      reading.kind === 'ok' ? finishInterruptedRemovals(sourceRoot) : { finished: [], failed: [] };
     for (const name of interrupted.finished) {
       lines.push(`${now.toISOString()} runId=${runId} removed an interrupted removal (${name})`);
     }
@@ -257,9 +278,10 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
     // not a machine where this product knows enough to delete several gigabytes
     // — so it removes nothing and says why.
     if (reading.kind !== 'ok') {
-      const reason = reading.kind === 'absent'
-        ? 'nothing has been measured on this machine yet, so no version tree could be proven safe to remove'
-        : `the footprint record cannot be used (${reading.detail}), so no version tree could be proven safe to remove`;
+      const reason =
+        reading.kind === 'absent'
+          ? 'nothing has been measured on this machine yet, so no version tree could be proven safe to remove'
+          : `the footprint record cannot be used (${reading.detail}), so no version tree could be proven safe to remove`;
       return {
         busy: false,
         refused: true,
@@ -277,27 +299,36 @@ export function runRetention({ home, sourceRoot, delivery = {}, keepVersions, no
       keepVersions,
       entries: reading.record.entries,
     });
-    const keptText = plan.keep.length === 0
-      ? 'nothing'
-      : plan.keep.map(tree => tree.version).join(', ');
-    const effectiveKeep = keepVersions ?? readSpaceState(home).keepVersions ?? DEFAULT_KEEP_VERSIONS;
+    const keptText =
+      plan.keep.length === 0 ? 'nothing' : plan.keep.map((tree) => tree.version).join(', ');
+    const effectiveKeep =
+      keepVersions ?? readSpaceState(home).keepVersions ?? DEFAULT_KEEP_VERSIONS;
     const keptTextForLog = `keeping the last ${String(effectiveKeep)}`;
     const removed = [];
     for (const tree of plan.remove) {
       const measured = measure(tree.path);
       const outcome = removeTree(tree.path, runId);
-      const line = `${now.toISOString()} runId=${runId} removed ${tree.version} (${bytesText(measured.bytes)}) — not in use; kept ${keptText} (${keptTextForLog})`
-        + (outcome.removed ? '' : ` [not deleted: ${outcome.detail ?? 'unknown reason'}]`);
+      const line =
+        `${now.toISOString()} runId=${runId} removed ${tree.version} (${bytesText(measured.bytes)}) — not in use; kept ${keptText} (${keptTextForLog})` +
+        (outcome.removed ? '' : ` [not deleted: ${outcome.detail ?? 'unknown reason'}]`);
       lines.push(line);
-      removed.push({ ...tree, bytes: measured.bytes, removed: outcome.removed, detail: outcome.detail });
+      removed.push({
+        ...tree,
+        bytes: measured.bytes,
+        removed: outcome.removed,
+        detail: outcome.detail,
+      });
     }
     // The record no longer describes the disk, so it is replaced by one that
     // was taken after the removal. This is the "measure when you write" half of
     // REQ-A-C-1: a removal is a write.
     if (plan.remove.length > 0 && reading.kind === 'ok') {
-      const stillThere = plan.remove.filter(tree => !tree.removed);
-      const survivors = reading.record.entries.filter(entry => stillThere.some(tree => resolve(tree.path) === resolve(entry.path))
-        || !plan.remove.some(tree => resolve(tree.path) === resolve(entry.path)));
+      const stillThere = plan.remove.filter((tree) => !tree.removed);
+      const survivors = reading.record.entries.filter(
+        (entry) =>
+          stillThere.some((tree) => resolve(tree.path) === resolve(entry.path)) ||
+          !plan.remove.some((tree) => resolve(tree.path) === resolve(entry.path)),
+      );
       writeFootprint(home, { measuredAt: now.toISOString(), entries: survivors });
     }
     if (lines.length > 0) {

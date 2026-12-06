@@ -45,7 +45,11 @@ export function notePendingTidy(home, note) {
     writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
     renameSync(temporary, path);
   } catch (error) {
-    try { rmSync(temporary, { force: true }); } catch { /* the failure below is the one to report */ }
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      /* the failure below is the one to report */
+    }
     throw error;
   }
 }
@@ -90,7 +94,11 @@ export function tidyOwedBy({ home, version }) {
   const note = readPendingTidy(home);
   if (note === undefined) return { owes: false, reason: 'nothing was left owed by an update' };
   if (note.version !== version) {
-    return { owes: false, note, reason: `the note belongs to ${note.version}, and ${version} has started` };
+    return {
+      owes: false,
+      note,
+      reason: `the note belongs to ${note.version}, and ${version} has started`,
+    };
   }
   return { owes: true, note };
 }

@@ -27,17 +27,24 @@ export function subtaskKeys(args) {
   const directory = optionValue(args, 'dir') ?? defaultKeyDirectory();
   const listed = listKeys({ directory });
   const missing = noKeysSentence();
-  printResult(args, {
-    ok: true,
-    directory,
-    keys: listed.keys,
-    empty: listed.keys.length === 0,
-    ...(listed.keys.length === 0 ? { message: missing.sentence, hint: missing.hint } : {}),
-  }, listed.keys.length === 0
-    ? [`uniterra: ${missing.sentence}`, `uniterra: ${missing.hint}`]
-    : [
-      ...listed.keys.map(key => `${key.name}  ${key.type}  ${key.fingerprint ?? '需要密碼短語'}${key.needsPassphrase ? '  （需要密碼短語）' : ''}`),
-    ]);
+  printResult(
+    args,
+    {
+      ok: true,
+      directory,
+      keys: listed.keys,
+      empty: listed.keys.length === 0,
+      ...(listed.keys.length === 0 ? { message: missing.sentence, hint: missing.hint } : {}),
+    },
+    listed.keys.length === 0
+      ? [`uniterra: ${missing.sentence}`, `uniterra: ${missing.hint}`]
+      : [
+          ...listed.keys.map(
+            (key) =>
+              `${key.name}  ${key.type}  ${key.fingerprint ?? '需要密碼短語'}${key.needsPassphrase ? '  （需要密碼短語）' : ''}`,
+          ),
+        ],
+  );
   return 0;
 }
 
@@ -55,7 +62,7 @@ export function subtaskKeys(args) {
 function protectedBy({ listKeys, expandKeyPath }, keyPath) {
   if (typeof keyPath !== 'string' || keyPath === '') return false;
   const path = expandKeyPath(keyPath);
-  const found = listKeys({ directory: dirname(path) }).keys.find(key => key.path === path);
+  const found = listKeys({ directory: dirname(path) }).keys.find((key) => key.path === path);
   return found !== undefined && found.needsPassphrase === true;
 }
 
@@ -70,5 +77,5 @@ function protectedBy({ listKeys, expandKeyPath }, keyPath) {
  * @returns a function answering whether a recorded key needs a passphrase.
  */
 export function keyProtectionOf({ expandKeyPath }) {
-  return keyPath => protectedBy({ listKeys, expandKeyPath }, keyPath);
+  return (keyPath) => protectedBy({ listKeys, expandKeyPath }, keyPath);
 }

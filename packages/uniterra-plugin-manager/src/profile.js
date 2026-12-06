@@ -20,14 +20,14 @@
  * Nothing in this module writes the manifest.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The record format `uniterra-startup-check` writes; another number is another format. */
-const RECORD_SCHEMA_VERSION = 1
+const RECORD_SCHEMA_VERSION = 1;
 
 /** Where the check's record lives, under the profile manifest's `uniterra` field. */
-const RECORD_FIELD = 'startupCheck'
+const RECORD_FIELD = 'startupCheck';
 
 /**
  * One plugin row of the record, as the check writes it.
@@ -88,7 +88,7 @@ const RECORD_FIELD = 'startupCheck'
  * @returns whether it is a non-null, non-array object.
  */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -97,22 +97,23 @@ function isPlainObject(value) {
  * @returns the read result; every rejection names the file and the fault.
  */
 export function readProfileManifest(profileDir) {
-  const path = join(profileDir, 'package.json')
-  let raw
+  const path = join(profileDir, 'package.json');
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'missing' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'missing' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let manifest
+  let manifest;
   try {
-    manifest = JSON.parse(raw)
+    manifest = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
-  if (!isPlainObject(manifest)) return { kind: 'unreadable', detail: `${path} must hold a JSON object` }
-  return { kind: 'ok', manifest }
+  if (!isPlainObject(manifest))
+    return { kind: 'unreadable', detail: `${path} must hold a JSON object` };
+  return { kind: 'ok', manifest };
 }
 
 /**
@@ -121,12 +122,15 @@ export function readProfileManifest(profileDir) {
  * @returns whether it is a plugin row.
  */
 function isPluginRow(value) {
-  return isPlainObject(value)
-    && typeof value.name === 'string' && value.name !== ''
-    && typeof value.version === 'string'
-    && (value.source === 'bundled' || value.source === 'user')
-    && typeof value.enabled === 'boolean'
-    && (value.reason === undefined || typeof value.reason === 'string')
+  return (
+    isPlainObject(value) &&
+    typeof value.name === 'string' &&
+    value.name !== '' &&
+    typeof value.version === 'string' &&
+    (value.source === 'bundled' || value.source === 'user') &&
+    typeof value.enabled === 'boolean' &&
+    (value.reason === undefined || typeof value.reason === 'string')
+  );
 }
 
 /**
@@ -135,11 +139,14 @@ function isPluginRow(value) {
  * @returns whether it is a disabled entry.
  */
 function isDisabledEntry(value) {
-  return isPlainObject(value)
-    && typeof value.name === 'string' && value.name !== ''
-    && typeof value.version === 'string'
-    && typeof value.reason === 'string'
-    && typeof value.disabledAt === 'string'
+  return (
+    isPlainObject(value) &&
+    typeof value.name === 'string' &&
+    value.name !== '' &&
+    typeof value.version === 'string' &&
+    typeof value.reason === 'string' &&
+    typeof value.disabledAt === 'string'
+  );
 }
 
 /**
@@ -148,10 +155,12 @@ function isDisabledEntry(value) {
  * @returns whether it is an unsupported entry.
  */
 function isUnsupportedEntry(value) {
-  return isPlainObject(value)
-    && typeof value.subject === 'string'
-    && typeof value.reason === 'string'
-    && typeof value.detail === 'string'
+  return (
+    isPlainObject(value) &&
+    typeof value.subject === 'string' &&
+    typeof value.reason === 'string' &&
+    typeof value.detail === 'string'
+  );
 }
 
 /**
@@ -161,29 +170,42 @@ function isUnsupportedEntry(value) {
  * @returns the record read result.
  */
 export function recordOf(manifest) {
-  const uniterra = manifest.uniterra
-  if (!isPlainObject(uniterra) || uniterra[RECORD_FIELD] === undefined) return { kind: 'absent' }
-  const record = uniterra[RECORD_FIELD]
-  if (!isPlainObject(record)) return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD} must be a JSON object` }
+  const uniterra = manifest.uniterra;
+  if (!isPlainObject(uniterra) || uniterra[RECORD_FIELD] === undefined) return { kind: 'absent' };
+  const record = uniterra[RECORD_FIELD];
+  if (!isPlainObject(record))
+    return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD} must be a JSON object` };
   if (record.schemaVersion !== RECORD_SCHEMA_VERSION) {
     return {
       kind: 'invalid',
       detail: `uniterra.${RECORD_FIELD}.schemaVersion must be ${String(RECORD_SCHEMA_VERSION)}, got ${JSON.stringify(record.schemaVersion)}`,
-    }
+    };
   }
   if (typeof record.profile !== 'string' || record.profile === '') {
-    return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD}.profile must be a non-empty string` }
+    return {
+      kind: 'invalid',
+      detail: `uniterra.${RECORD_FIELD}.profile must be a non-empty string`,
+    };
   }
   if (!Array.isArray(record.plugins) || !record.plugins.every(isPluginRow)) {
-    return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD}.plugins must be a list of plugin rows` }
+    return {
+      kind: 'invalid',
+      detail: `uniterra.${RECORD_FIELD}.plugins must be a list of plugin rows`,
+    };
   }
   if (!Array.isArray(record.disabled) || !record.disabled.every(isDisabledEntry)) {
-    return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD}.disabled must be a list of disabled entries` }
+    return {
+      kind: 'invalid',
+      detail: `uniterra.${RECORD_FIELD}.disabled must be a list of disabled entries`,
+    };
   }
   if (!Array.isArray(record.unsupported) || !record.unsupported.every(isUnsupportedEntry)) {
-    return { kind: 'invalid', detail: `uniterra.${RECORD_FIELD}.unsupported must be a list of unsupported entries` }
+    return {
+      kind: 'invalid',
+      detail: `uniterra.${RECORD_FIELD}.unsupported must be a list of unsupported entries`,
+    };
   }
-  return { kind: 'ok', record }
+  return { kind: 'ok', record };
 }
 
 /**
@@ -192,19 +214,26 @@ export function recordOf(manifest) {
  * @returns the names, or the reason the field cannot be used.
  */
 export function bundledOf(manifest) {
-  const uniterra = manifest.uniterra
-  const bundled = isPlainObject(uniterra) ? uniterra.bundled : undefined
+  const uniterra = manifest.uniterra;
+  const bundled = isPlainObject(uniterra) ? uniterra.bundled : undefined;
   if (!Array.isArray(bundled) || bundled.length === 0) {
-    return { kind: 'invalid', detail: 'the profile manifest declares no non-empty uniterra.bundled list, so no plugin can be classed as brought by Uniterra' }
+    return {
+      kind: 'invalid',
+      detail:
+        'the profile manifest declares no non-empty uniterra.bundled list, so no plugin can be classed as brought by Uniterra',
+    };
   }
-  const names = []
+  const names = [];
   for (const [index, name] of bundled.entries()) {
     if (typeof name !== 'string' || name === '') {
-      return { kind: 'invalid', detail: `uniterra.bundled[${String(index)}] must be a package name, got ${JSON.stringify(name)}` }
+      return {
+        kind: 'invalid',
+        detail: `uniterra.bundled[${String(index)}] must be a package name, got ${JSON.stringify(name)}`,
+      };
     }
-    names.push(name)
+    names.push(name);
   }
-  return { kind: 'ok', names }
+  return { kind: 'ok', names };
 }
 
 /**
@@ -213,9 +242,12 @@ export function bundledOf(manifest) {
  * @returns the dependency table, or the reason it cannot be used.
  */
 export function dependenciesOf(manifest) {
-  const dependencies = Object.hasOwn(manifest, 'dependencies') ? manifest.dependencies : {}
+  const dependencies = Object.hasOwn(manifest, 'dependencies') ? manifest.dependencies : {};
   if (!isPlainObject(dependencies)) {
-    return { kind: 'invalid', detail: `the profile manifest declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object` }
+    return {
+      kind: 'invalid',
+      detail: `the profile manifest declares "dependencies" as ${JSON.stringify(dependencies)} instead of a JSON object`,
+    };
   }
-  return { kind: 'ok', dependencies }
+  return { kind: 'ok', dependencies };
 }

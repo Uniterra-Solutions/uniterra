@@ -13,7 +13,12 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  PURGE_WORD, purgeListingOf, purgePathsOf, purgeRefusalLinesOf, purgeVerdictOf, residualLinesOf,
+  PURGE_WORD,
+  purgeListingOf,
+  purgePathsOf,
+  purgeRefusalLinesOf,
+  purgeVerdictOf,
+  residualLinesOf,
   tooDangerousToRemove,
 } from './uninstall.mjs';
 
@@ -22,10 +27,23 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe('the residual list', () => {
   it('names every remaining path with its size and what it is', () => {
-    const lines = residualLinesOf([
-      { id: 'home', path: '/u/.uniterra', bytes: 1.4 * 1024 ** 3, description: 'your conversations, settings and credentials' },
-      { id: 'source-root', path: '/u/.local/share/uniterra/source', bytes: 5.5 * 1024 ** 3, description: 'the source this was built from' },
-    ], '/u/.uniterra');
+    const lines = residualLinesOf(
+      [
+        {
+          id: 'home',
+          path: '/u/.uniterra',
+          bytes: 1.4 * 1024 ** 3,
+          description: 'your conversations, settings and credentials',
+        },
+        {
+          id: 'source-root',
+          path: '/u/.local/share/uniterra/source',
+          bytes: 5.5 * 1024 ** 3,
+          description: 'the source this was built from',
+        },
+      ],
+      '/u/.uniterra',
+    );
     const text = lines.join('\n');
     assert.match(text, /1\.4 GB/u);
     assert.match(text, /5\.5 GB/u);
@@ -44,7 +62,12 @@ describe('the residual list', () => {
 describe('the purge listing', () => {
   it('lists every path and its size, and how to confirm', () => {
     const lines = purgeListingOf([
-      { id: 'home', path: '/u/.uniterra', bytes: 1024 ** 3, description: 'your conversations, settings and credentials — not recoverable' },
+      {
+        id: 'home',
+        path: '/u/.uniterra',
+        bytes: 1024 ** 3,
+        description: 'your conversations, settings and credentials — not recoverable',
+      },
     ]);
     const text = lines.join('\n');
     assert.match(text, /1\.0 GB/u);
@@ -59,19 +82,31 @@ describe('the purge listing', () => {
 
 describe('who may purge', () => {
   it('refuses an unconfirmed purge in a terminal', () => {
-    assert.deepEqual(purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: '' }), { proceed: false, reason: 'cancelled' });
+    assert.deepEqual(purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: '' }), {
+      proceed: false,
+      reason: 'cancelled',
+    });
   });
 
   it('refuses a wrong word', () => {
-    assert.deepEqual(purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: 'delete' }), { proceed: false, reason: 'cancelled' });
+    assert.deepEqual(purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: 'delete' }), {
+      proceed: false,
+      reason: 'cancelled',
+    });
   });
 
   it('proceeds on the exact word', () => {
-    assert.deepEqual(purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: `${PURGE_WORD}\n` }), { proceed: true });
+    assert.deepEqual(
+      purgeVerdictOf({ terminal: true, confirmedFlag: false, answer: `${PURGE_WORD}\n` }),
+      { proceed: true },
+    );
   });
 
   it('refuses with no terminal and no explicit flag', () => {
-    assert.deepEqual(purgeVerdictOf({ terminal: false, confirmedFlag: false }), { proceed: false, reason: 'needs-confirmation' });
+    assert.deepEqual(purgeVerdictOf({ terminal: false, confirmedFlag: false }), {
+      proceed: false,
+      reason: 'needs-confirmation',
+    });
   });
 
   it('proceeds with the explicit non-interactive flag', () => {
@@ -114,8 +149,14 @@ describe('where a purge looks', () => {
       delivery: { root: '/u/.local/share/uniterra/source' },
       defaultSourceRoot: '/elsewhere',
     });
-    assert.deepEqual(paths.map(path => path.path), ['/u/.uniterra', '/u/.local/share/uniterra/source']);
-    assert.equal(paths.every(path => path.fromRecord), true);
+    assert.deepEqual(
+      paths.map((path) => path.path),
+      ['/u/.uniterra', '/u/.local/share/uniterra/source'],
+    );
+    assert.equal(
+      paths.every((path) => path.fromRecord),
+      true,
+    );
   });
 
   it('marks a guess as a guess when the record cannot be read', () => {

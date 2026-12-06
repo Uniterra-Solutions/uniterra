@@ -19,10 +19,10 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 /** The repository root, from this file's location. */
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -33,7 +33,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
  */
 function cliFiles() {
   const files = [];
-  const walk = directory => {
+  const walk = (directory) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.name === 'node_modules' || entry.name === '.git') continue;
       const path = join(directory, entry.name);
@@ -61,11 +61,17 @@ function cliFiles() {
 function exportsOf(path) {
   const source = readFileSync(path, 'utf8');
   const names = new Set();
-  for (const match of source.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z0-9_$]+)/gmu)) names.add(match[1]);
-  for (const match of source.matchAll(/^export\s+(?:const|let|var|class)\s+([A-Za-z0-9_$]+)/gmu)) names.add(match[1]);
+  for (const match of source.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z0-9_$]+)/gmu))
+    names.add(match[1]);
+  for (const match of source.matchAll(/^export\s+(?:const|let|var|class)\s+([A-Za-z0-9_$]+)/gmu))
+    names.add(match[1]);
   for (const match of source.matchAll(/^export\s*\{([^}]+)\}/gmu)) {
     for (const part of match[1].split(',')) {
-      const name = part.trim().split(/\s+as\s+/u).pop()?.trim();
+      const name = part
+        .trim()
+        .split(/\s+as\s+/u)
+        .pop()
+        ?.trim();
       if (name !== undefined && name !== '') names.add(name);
     }
   }
@@ -83,8 +89,13 @@ function namedImportsOf(path) {
   for (const match of source.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gmu)) {
     const names = match[1]
       .split(',')
-      .map(part => part.trim().split(/\s+as\s+/u)[0]?.trim())
-      .filter(name => name !== undefined && name !== '' && name !== 'type');
+      .map((part) =>
+        part
+          .trim()
+          .split(/\s+as\s+/u)[0]
+          ?.trim(),
+      )
+      .filter((name) => name !== undefined && name !== '' && name !== 'type');
     imports.push({ names, from: match[2] });
   }
   return imports;
@@ -95,7 +106,10 @@ describe('every module the CLI loads resolves', () => {
     // A walk that found nothing would pass every assertion below vacuously.
     const files = cliFiles();
     assert.ok(files.length > 20, `only ${String(files.length)} modules found under bin/`);
-    assert.equal(files.some(path => path.endsWith('/bin/uniterra')), true);
+    assert.equal(
+      files.some((path) => path.endsWith('/bin/uniterra')),
+      true,
+    );
   });
 
   it('every static import names a module that exists', () => {
@@ -117,7 +131,8 @@ describe('every module the CLI loads resolves', () => {
         if (!existsSync(target)) continue;
         const have = exportsOf(target);
         for (const name of names) {
-          if (!have.has(name)) problems.push(`${file}: ${name} is imported from ${from}, which does not export it`);
+          if (!have.has(name))
+            problems.push(`${file}: ${name} is imported from ${from}, which does not export it`);
         }
       }
     }
@@ -142,7 +157,11 @@ describe('every module the CLI loads resolves', () => {
         timeout: 30_000,
       });
       assert.equal(outcome.error, undefined, String(outcome.error));
-      assert.doesNotMatch(outcome.stderr, /SyntaxError|does not provide an export/u, outcome.stderr);
+      assert.doesNotMatch(
+        outcome.stderr,
+        /SyntaxError|does not provide an export/u,
+        outcome.stderr,
+      );
       assert.equal(outcome.status, 0, outcome.stderr);
       assert.match(outcome.stdout, /uniterra — run the product/u);
     } finally {

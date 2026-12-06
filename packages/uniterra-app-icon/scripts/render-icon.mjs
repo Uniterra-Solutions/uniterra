@@ -18,23 +18,23 @@
  * Usage: node scripts/render-icon.mjs        (macOS: sips and iconutil)
  */
 
-import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url))
-const ROOT = join(HERE, '..')
-const SOURCE = join(ROOT, 'assets', 'uniterra-mark.jpg')
-const ICNS = join(ROOT, 'assets', 'uniterra.icns')
-const PLUGIN_ICON = join(ROOT, 'assets', 'icon.png')
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..');
+const SOURCE = join(ROOT, 'assets', 'uniterra-mark.jpg');
+const ICNS = join(ROOT, 'assets', 'uniterra.icns');
+const PLUGIN_ICON = join(ROOT, 'assets', 'icon.png');
 
 /** The source artwork's outer box, measured at 1600×1600 with any channel below 245. */
-const ARTWORK = { x: 227, y: 312, width: 1141, height: 976 }
+const ARTWORK = { x: 227, y: 312, width: 1141, height: 976 };
 /** How much of the square canvas the artwork's outer box occupies (PRD D7). */
-const ARTWORK_SHARE = 0.75
+const ARTWORK_SHARE = 0.75;
 
 /** Every size the iconset carries: the entry name is the file iconutil expects. */
 const ICONSET = [
@@ -48,10 +48,10 @@ const ICONSET = [
   { file: 'icon_256x256@2x.png', size: 512 },
   { file: 'icon_512x512.png', size: 512 },
   { file: 'icon_512x512@2x.png', size: 1024 },
-]
+];
 
 /** The edge of the square canvas the composition targets, from the measured box. */
-const CANVAS = Math.round(Math.max(ARTWORK.width, ARTWORK.height) / ARTWORK_SHARE)
+const CANVAS = Math.round(Math.max(ARTWORK.width, ARTWORK.height) / ARTWORK_SHARE);
 
 /**
  * Run one macOS image tool, mapping its failure to a one-line refusal.
@@ -60,10 +60,10 @@ const CANVAS = Math.round(Math.max(ARTWORK.width, ARTWORK.height) / ARTWORK_SHAR
  */
 function run(tool, args) {
   try {
-    execFileSync(tool, args, { stdio: 'pipe' })
+    execFileSync(tool, args, { stdio: 'pipe' });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new Error(`render-icon: ${tool} failed (${args.join(' ')}): ${reason}`)
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`render-icon: ${tool} failed (${args.join(' ')}): ${reason}`);
   }
 }
 
@@ -73,38 +73,63 @@ function run(tool, args) {
  * @returns its hex digest.
  */
 function sha256(path) {
-  return createHash('sha256').update(readFileSync(path)).digest('hex')
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
-const work = mkdtempSync(join(tmpdir(), 'uniterra-icon-'))
+const work = mkdtempSync(join(tmpdir(), 'uniterra-icon-'));
 try {
   // The source's artwork is centred within a few pixels of the canvas centre, so
   // a centred crop of CANVAS×CANVAS puts the measured box at 3/4 of every edge.
-  const canvas = join(work, 'canvas.png')
-  run('/usr/bin/sips', ['-s', 'format', 'png', '-c', String(CANVAS), String(CANVAS), SOURCE, '--out', canvas])
+  const canvas = join(work, 'canvas.png');
+  run('/usr/bin/sips', [
+    '-s',
+    'format',
+    'png',
+    '-c',
+    String(CANVAS),
+    String(CANVAS),
+    SOURCE,
+    '--out',
+    canvas,
+  ]);
 
-  const iconset = join(work, 'uniterra.iconset')
-  execFileSync('/bin/mkdir', [iconset])
+  const iconset = join(work, 'uniterra.iconset');
+  execFileSync('/bin/mkdir', [iconset]);
   for (const { file, size } of ICONSET) {
-    run('/usr/bin/sips', ['-s', 'format', 'png', '-z', String(size), String(size), canvas, '--out', join(iconset, file)])
+    run('/usr/bin/sips', [
+      '-s',
+      'format',
+      'png',
+      '-z',
+      String(size),
+      String(size),
+      canvas,
+      '--out',
+      join(iconset, file),
+    ]);
   }
-  run('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', ICNS])
-  run('/usr/bin/sips', ['-s', 'format', 'png', '-z', '512', '512', canvas, '--out', PLUGIN_ICON])
+  run('/usr/bin/iconutil', ['-c', 'icns', iconset, '-o', ICNS]);
+  run('/usr/bin/sips', ['-s', 'format', 'png', '-z', '512', '512', canvas, '--out', PLUGIN_ICON]);
 
   // The plugin's own icon is capped at 256 KiB by the plugin surface; a smaller
   // render is the honest fallback when the artwork's gradient will not compress.
   if (statSync(PLUGIN_ICON).size > 256 * 1024) {
-    run('/usr/bin/sips', ['-s', 'format', 'png', '-z', '256', '256', canvas, '--out', PLUGIN_ICON])
+    run('/usr/bin/sips', ['-s', 'format', 'png', '-z', '256', '256', canvas, '--out', PLUGIN_ICON]);
   }
-  writeFileSync(join(ROOT, 'assets', 'artwork.txt'), [
-    `source: ${sha256(SOURCE)}`,
-    `canvas: ${String(CANVAS)}x${String(CANVAS)} (artwork box ${String(ARTWORK.width)}x${String(ARTWORK.height)}, share ${String(ARTWORK_SHARE)})`,
-    `uniterra.icns: ${sha256(ICNS)}`,
-    `icon.png: ${sha256(PLUGIN_ICON)}`,
-    '',
-  ].join('\n'))
+  writeFileSync(
+    join(ROOT, 'assets', 'artwork.txt'),
+    [
+      `source: ${sha256(SOURCE)}`,
+      `canvas: ${String(CANVAS)}x${String(CANVAS)} (artwork box ${String(ARTWORK.width)}x${String(ARTWORK.height)}, share ${String(ARTWORK_SHARE)})`,
+      `uniterra.icns: ${sha256(ICNS)}`,
+      `icon.png: ${sha256(PLUGIN_ICON)}`,
+      '',
+    ].join('\n'),
+  );
 } finally {
-  rmSync(work, { recursive: true, force: true })
+  rmSync(work, { recursive: true, force: true });
 }
 
-console.log(`render-icon: wrote ${ICNS} (${String(statSync(ICNS).size)} bytes) and ${PLUGIN_ICON} (${String(statSync(PLUGIN_ICON).size)} bytes)`)
+console.log(
+  `render-icon: wrote ${ICNS} (${String(statSync(ICNS).size)} bytes) and ${PLUGIN_ICON} (${String(statSync(PLUGIN_ICON).size)} bytes)`,
+);

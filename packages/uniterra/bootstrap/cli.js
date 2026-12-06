@@ -66,8 +66,10 @@ Other commands:
 export function parseArguments(argv) {
   const first = argv[0];
   if (first === undefined) return { kind: 'install', options: defaults() };
-  if (first === '-h' || first === '--help' || first === 'help') return { kind: 'help', options: defaults() };
-  if (first === '-v' || first === '--version' || first === 'version') return { kind: 'version', options: defaults() };
+  if (first === '-h' || first === '--help' || first === 'help')
+    return { kind: 'help', options: defaults() };
+  if (first === '-v' || first === '--version' || first === 'version')
+    return { kind: 'version', options: defaults() };
   const install = first === INSTALL ? argv.slice(1) : first.startsWith('-') ? argv : undefined;
   if (install === undefined) return { kind: 'run', options: defaults(), forwarded: argv };
   return parseInstall(install);
@@ -90,8 +92,10 @@ function parseInstall(argv) {
   const options = defaults();
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '-h' || argument === '--help' || argument === 'help') return { kind: 'help', options };
-    if (argument === '-v' || argument === '--version' || argument === 'version') return { kind: 'version', options };
+    if (argument === '-h' || argument === '--help' || argument === 'help')
+      return { kind: 'help', options };
+    if (argument === '-v' || argument === '--version' || argument === 'version')
+      return { kind: 'version', options };
     if (!argument.startsWith('-')) {
       return { kind: 'error', options, message: `unexpected argument ${argument}` };
     }

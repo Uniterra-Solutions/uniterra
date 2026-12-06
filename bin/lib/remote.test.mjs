@@ -27,15 +27,15 @@
  * way the rest of this repository's structural tests do.
  */
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  DOOR,
   bundleInterface,
+  DOOR,
   declaredInterface,
   doorAddress,
   readRemoteModule,
@@ -63,7 +63,7 @@ test('only the one door names a module of the remote component', () => {
     stray,
     [],
     `a file outside ${DOOR} reaches into the component:\n` +
-      stray.map(one => `  ${one.file}:${String(one.line)}  ${one.text}`).join('\n'),
+      stray.map((one) => `  ${one.file}:${String(one.line)}  ${one.text}`).join('\n'),
   );
 });
 
@@ -126,7 +126,9 @@ test('every module of the feature is scanned for the sentences a person reads', 
   // `probe.mjs` is exempt because it prints nothing a person reads: its strings
   // are the rule's own description and the names of the files it opens.
   const scanned = new Set(
-    [...readUserMessagesSources().matchAll(/'(bin\/lib\/remote\/[^']+)'/gu)].map(match => match[1]),
+    [...readUserMessagesSources().matchAll(/'(bin\/lib\/remote\/[^']+)'/gu)].map(
+      (match) => match[1],
+    ),
   );
   for (const name of remoteModuleNames()) {
     if (name === 'probe.mjs') continue;
@@ -137,20 +139,24 @@ test('every module of the feature is scanned for the sentences a person reads', 
   }
 });
 
-test('listing this computer\'s keys does not ask the component for anything', () => {
+test("listing this computer's keys does not ask the component for anything", () => {
   // The key list is the core's: it reads this computer's files and reaches no
   // machine, so it must answer with the remote component not installed at all.
   // A profile without the remote member is a real user, and this is the one part
   // of the feature they can still use. The failure this catches is a refactor
   // that makes one core module import one more module which asks the door.
   const keys = readRemoteModule('keys.mjs');
-  assert.doesNotMatch(keys, /from '\.\/transport\.mjs'/u, 'keys.mjs asks the component to list this computer\'s keys');
+  assert.doesNotMatch(
+    keys,
+    /from '\.\/transport\.mjs'/u,
+    "keys.mjs asks the component to list this computer's keys",
+  );
   // Its other imports are the core's own (`arguments.mjs` for the output, and
   // the core package's key lister); the directory it shares with the feature is
   // where a module that asks the door could be reached from.
   const sameDirectory = [...keys.matchAll(/from '(\.[^']+)'/gu)]
-    .map(match => match[1])
-    .filter(specifier => !specifier.startsWith('./.') && !specifier.startsWith('../'));
+    .map((match) => match[1])
+    .filter((specifier) => !specifier.startsWith('./.') && !specifier.startsWith('../'));
   assert.deepEqual(
     sameDirectory.sort(),
     ['./arguments.mjs'],
@@ -163,7 +169,19 @@ test('every module of the feature is reachable as itself', () => {
   // module added later is covered by the rule above without anybody remembering
   // to add it here.
   const names = remoteModuleNames();
-  for (const expected of ['arguments.mjs', 'credential.mjs', 'index.mjs', 'keys.mjs', 'machines.mjs', 'probe.mjs', 'secret.mjs', 'seek.mjs', 'test.mjs', 'tunnel.mjs', DOOR]) {
+  for (const expected of [
+    'arguments.mjs',
+    'credential.mjs',
+    'index.mjs',
+    'keys.mjs',
+    'machines.mjs',
+    'probe.mjs',
+    'secret.mjs',
+    'seek.mjs',
+    'test.mjs',
+    'tunnel.mjs',
+    DOOR,
+  ]) {
     assert.ok(names.includes(expected), `${expected} is missing from bin/lib/remote/`);
   }
 });

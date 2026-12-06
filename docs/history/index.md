@@ -33,13 +33,13 @@ Git holds five plan directories that were **already gone from disk** when this a
 `1b1217ca` ("chore: clear the project, keep only CHANGELOG.md"), which deleted them together with the entire
 codebase they described:
 
-| path | files | format |
-| --- | --- | --- |
-| `.plan/13-09-2026/issues-15-27-28` | `ACCEPTANCE.md`, `ISSUE-REFS.md`, `PRD.md` | `current-pdd` |
-| `.plan/15-08-2026/frontend-relayout` | `acceptance.md`, `requirements.md`, `tasks.md` | `legacy-pdd` |
-| `.plan/16-08-2026/real-time-streaming` | `acceptance.md`, `requirements.md`, `tasks.md` | `legacy-pdd` |
-| `.plan/20260816/add-a-new-mode-called-debug` | `clarify.md`, `design.md`, `execution-plan.json`, `prd.md` | `ad-hoc` |
-| `.plan/20260913/dsh-0.1.5-migration-v0.17.0` | `acceptance.md`, `prd.md` | `legacy-pdd` |
+| path                                         | files                                                      | format        |
+| -------------------------------------------- | ---------------------------------------------------------- | ------------- |
+| `.plan/13-09-2026/issues-15-27-28`           | `ACCEPTANCE.md`, `ISSUE-REFS.md`, `PRD.md`                 | `current-pdd` |
+| `.plan/15-08-2026/frontend-relayout`         | `acceptance.md`, `requirements.md`, `tasks.md`             | `legacy-pdd`  |
+| `.plan/16-08-2026/real-time-streaming`       | `acceptance.md`, `requirements.md`, `tasks.md`             | `legacy-pdd`  |
+| `.plan/20260816/add-a-new-mode-called-debug` | `clarify.md`, `design.md`, `execution-plan.json`, `prd.md` | `ad-hoc`      |
+| `.plan/20260913/dsh-0.1.5-migration-v0.17.0` | `acceptance.md`, `prd.md`                                  | `legacy-pdd`  |
 
 They are **excluded, not summarised**: they belong to the product that `1b1217ca` deleted, so every `path:line` they
 cited points into a tree that no longer exists on any ref, and carrying their decisions into this register would
@@ -48,22 +48,22 @@ give one history two subjects. They remain readable at `1b1217ca^` — `git show
 
 ## Coverage
 
-| plan | format | first_commit | last_commit | decisions | status | deleted_in | note |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e` | `869b58ac` | D001–D026 | deleted | `234ebc20` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras |
-| `.plan/02-12-2026/isolated-dependency-environment` | `current-pdd` | `d1f60347` | `d1f60347` | D027–D037 | deleted | `5ec1f5d9` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted |
-| `.plan/02-12-2026/app-icon-plugin` | `current-pdd` | `8981edd9` | `8981edd9` | D038–D047 | deleted | `ae5b0d0c` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted |
-| `.plan/03-12-2026/gateway-split` | `current-pdd` | `6a7975b4` | `6a7975b4` | D048–D060 | deleted | `11903a33` | the desktop's backend becomes a gateway the CLI owns: 10 PRD decisions and 3 defaulted rulings, 1 era (E13); committed with the change it describes |
-| `.plan/04-12-2026/uniterra-desktop-app` | `current-pdd` | `2580ae01` | `2580ae01` | D061–D071 | deleted | `fdb3f383` | the product becomes an installed macOS application: 10 PRD decisions plus the owner's repair criterion, 18 requirements, 1 era (E14); committed ahead of its change, with the verification record and its evidence |
+| plan                                                 | format        | first_commit | last_commit | decisions | status  | deleted_in | note                                                                                                                                                                                                               |
+| ---------------------------------------------------- | ------------- | ------------ | ----------- | --------- | ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.plan/01-12-2026/bundled-vs-user-installed-plugins` | `current-pdd` | `2656cc2e`   | `869b58ac`  | D001–D026 | deleted | `234ebc20` | the uniterra v1 plugin-layer plan: 15 decisions in the PRD, 11 from its amendments, 9 eras                                                                                                                         |
+| `.plan/02-12-2026/isolated-dependency-environment`   | `current-pdd` | `d1f60347`   | `d1f60347`  | D027–D037 | deleted | `5ec1f5d9` | the product's own Node + pnpm in its home: 8 PRD decisions and 3 amendments, 2 eras (E10, E11); the change was uncommitted when the plan was deleted                                                               |
+| `.plan/02-12-2026/app-icon-plugin`                   | `current-pdd` | `8981edd9`   | `8981edd9`  | D038–D047 | deleted | `ae5b0d0c` | the product's mark staged into the desktop application: 10 PRD decisions, no amendments, 1 era (E12); the change was uncommitted when the plan was deleted                                                         |
+| `.plan/03-12-2026/gateway-split`                     | `current-pdd` | `6a7975b4`   | `6a7975b4`  | D048–D060 | deleted | `11903a33` | the desktop's backend becomes a gateway the CLI owns: 10 PRD decisions and 3 defaulted rulings, 1 era (E13); committed with the change it describes                                                                |
+| `.plan/04-12-2026/uniterra-desktop-app`              | `current-pdd` | `2580ae01`   | `2580ae01`  | D061–D071 | deleted | `fdb3f383` | the product becomes an installed macOS application: 10 PRD decisions plus the owner's repair criterion, 18 requirements, 1 era (E14); committed ahead of its change, with the verification record and its evidence |
 
 `status` is one of:
 
-| status | Meaning | Required |
-| --- | --- | --- |
-| `deleted` | summarised and removed | `deleted_in` names the commit, and the path is recoverable there |
-| `archived` | summarised, still on disk | `note` says why it survived |
-| `excluded` | deliberately not summarised | `note` gives the reason (template, vendored, generated, empty) |
-| `in_flight` | current work, not history | `note` names the open task or branch |
+| status      | Meaning                     | Required                                                         |
+| ----------- | --------------------------- | ---------------------------------------------------------------- |
+| `deleted`   | summarised and removed      | `deleted_in` names the commit, and the path is recoverable there |
+| `archived`  | summarised, still on disk   | `note` says why it survived                                      |
+| `excluded`  | deliberately not summarised | `note` gives the reason (template, vendored, generated, empty)   |
+| `in_flight` | current work, not history   | `note` names the open task or branch                             |
 
 `format`: `current-pdd` (a `PRD.md` and/or `TASKS.md`), `legacy-pdd` (an older schema — propositions, proof pairs,
 test sites, freeze files), or `ad-hoc` (a plan in all but name). The format never decides whether a plan is in scope;
@@ -71,35 +71,35 @@ it only decides what the reader should expect inside it.
 
 ## Eras
 
-| era | date | one clause | decisions |
-| --- | --- | --- | --- |
-| E1 | 2026-12-01 | the two plugin layers become a product rule | D003 D004 D005 D006 D007 D008 D010 D011 |
-| E2 | 2026-12-01 | the desktop is the official upstream app, macOS only | D001 D002 D009 |
-| E3 | 2026-12-01 | a profile is an ordered bundle list, not generated rows | D012 D013 D014 D017 |
-| E4 | 2026-12-01 | one bench samples every flow model | D016 |
-| E5 | 2026-12-01 | the market excludes nothing; the requirement follows measured behaviour | D015 D021 D025 |
-| E6 | 2026-12-01 | the two profiles are corrected to what actually boots | D019 D020 |
-| E7 | 2026-12-01 | the install path does its whole job once, and never repairs | D022 D024 |
-| E8 | 2026-12-01 | the shell's two jobs and the word mapping | D018 D023 |
-| E9 | 2026-12-01 | "temporarily disabled" is a bundle-layer state | D026 |
-| E10 | 2026-12-02 | the product provisions the runtime it runs on | D027 D028 D029 D030 D031 D032 D033 D034 D035 D036 |
-| E11 | 2026-12-02 | provisioning moves from mount to first need | D037 |
-| E12 | 2026-12-02 | the product's mark rides a bundled plugin | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047 |
-| E13 | 2026-12-03 | the backend is a gateway the CLI owns | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 |
-| E14 | 2026-12-04 | the product is an installed application | D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071 |
-| E15 | 2026-12-05 | the product knows what it occupies, and reclaims it | D072 D073 D074 D075 D076 D077 D078 D079 D080 D081 D082 D083 D084 |
+| era | date       | one clause                                                              | decisions                                                        |
+| --- | ---------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| E1  | 2026-12-01 | the two plugin layers become a product rule                             | D003 D004 D005 D006 D007 D008 D010 D011                          |
+| E2  | 2026-12-01 | the desktop is the official upstream app, macOS only                    | D001 D002 D009                                                   |
+| E3  | 2026-12-01 | a profile is an ordered bundle list, not generated rows                 | D012 D013 D014 D017                                              |
+| E4  | 2026-12-01 | one bench samples every flow model                                      | D016                                                             |
+| E5  | 2026-12-01 | the market excludes nothing; the requirement follows measured behaviour | D015 D021 D025                                                   |
+| E6  | 2026-12-01 | the two profiles are corrected to what actually boots                   | D019 D020                                                        |
+| E7  | 2026-12-01 | the install path does its whole job once, and never repairs             | D022 D024                                                        |
+| E8  | 2026-12-01 | the shell's two jobs and the word mapping                               | D018 D023                                                        |
+| E9  | 2026-12-01 | "temporarily disabled" is a bundle-layer state                          | D026                                                             |
+| E10 | 2026-12-02 | the product provisions the runtime it runs on                           | D027 D028 D029 D030 D031 D032 D033 D034 D035 D036                |
+| E11 | 2026-12-02 | provisioning moves from mount to first need                             | D037                                                             |
+| E12 | 2026-12-02 | the product's mark rides a bundled plugin                               | D038 D039 D040 D041 D042 D043 D044 D045 D046 D047                |
+| E13 | 2026-12-03 | the backend is a gateway the CLI owns                                   | D048 D049 D050 D051 D052 D053 D054 D055 D056 D057 D058 D059 D060 |
+| E14 | 2026-12-04 | the product is an installed application                                 | D061 D062 D063 D064 D065 D066 D067 D068 D069 D070 D071           |
+| E15 | 2026-12-05 | the product knows what it occupies, and reclaims it                     | D072 D073 D074 D075 D076 D077 D078 D079 D080 D081 D082 D083 D084 |
 
 ## Archive rounds
 
 A batch is the unit one reader summarised, so a batch boundary never separates a decision from its reversal.
 
-| round | date | plans | batch | records |
-| --- | --- | --- | --- | --- |
-| 1 | 2026-12-01 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files) | one plan, one batch | D001–D026, E1–E9 |
-| 2 | 2026-12-02 | `.plan/02-12-2026/isolated-dependency-environment` (13 files) and `.plan/02-12-2026/app-icon-plugin` (6 files) | one batch — the two plans are the same day and neither supersedes the other, so one reader covered both, environment first | D027–D047, E10–E12 |
-| 3 | 2026-12-03 | `.plan/03-12-2026/gateway-split` (2 files) | one plan, one batch | D048–D060, E13 |
-| 4 | 2026-12-05 | `.plan/04-12-2026/uniterra-desktop-app` (12 files) | one plan, one batch | D061–D071, E14 |
-| 5 | 2026-12-05 | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md`, kept outside this repository | one plan, one batch | D072–D084, E15 |
+| round | date       | plans                                                                                                          | batch                                                                                                                      | records            |
+| ----- | ---------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1     | 2026-12-01 | `.plan/01-12-2026/bundled-vs-user-installed-plugins` (27 files)                                                | one plan, one batch                                                                                                        | D001–D026, E1–E9   |
+| 2     | 2026-12-02 | `.plan/02-12-2026/isolated-dependency-environment` (13 files) and `.plan/02-12-2026/app-icon-plugin` (6 files) | one batch — the two plans are the same day and neither supersedes the other, so one reader covered both, environment first | D027–D047, E10–E12 |
+| 3     | 2026-12-03 | `.plan/03-12-2026/gateway-split` (2 files)                                                                     | one plan, one batch                                                                                                        | D048–D060, E13     |
+| 4     | 2026-12-05 | `.plan/04-12-2026/uniterra-desktop-app` (12 files)                                                             | one plan, one batch                                                                                                        | D061–D071, E14     |
+| 5     | 2026-12-05 | `proposals/uniterra/2026-12-05_空間自覺PRD_目標與設計.md`, kept outside this repository                        | one plan, one batch                                                                                                        | D072–D084, E15     |
 
 Round 2's plans were untracked in the working tree; they were committed (`d1f60347`, `8981edd9`) before this
 archive ran, which is what makes their deletion recoverable. The changes they describe were not committed then,
@@ -113,7 +113,6 @@ in four batches (the CLI and its verbs, the vendored shell, the bench and flow m
 plan and the delivered tree are recoverable. Its `VERIFY.md` is the first verification record a plan carried into
 the archive, and its evidence directory is kept with the plan at the same commit.
 Round 5 is the one round whose plan was never committed to this repository. The space-awareness PRD lives in the workspace that produced it (`~/.uniterra/bot/workspace/proposals/uniterra/`), beside the architecture review, the two verification reports and the review report that a five-role pipeline produced around it. It is a **coverage gap in the archive, not a resolution**: no commit can produce the document those decisions were quoted from, so each row's `commit` names the delivery commit where the behaviour can be read, and the era file carries the quotations. A deletion that nobody can trace back is indistinguishable from an accident — the same is true of a citation that resolves to nothing.
-
 
 ## What the plans left open, carried forward
 

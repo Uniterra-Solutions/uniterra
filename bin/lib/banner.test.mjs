@@ -14,8 +14,16 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  bannerOf, bannerVerdictOf, dismissBanner, FREE_FRACTION_THRESHOLD, readSpaceState, recordShown, SHOWN_LIMIT,
-  spaceStatePathOf, thresholdOf, writeSpaceState,
+  bannerOf,
+  bannerVerdictOf,
+  dismissBanner,
+  FREE_FRACTION_THRESHOLD,
+  readSpaceState,
+  recordShown,
+  SHOWN_LIMIT,
+  spaceStatePathOf,
+  thresholdOf,
+  writeSpaceState,
 } from './banner.mjs';
 
 const GB = 1024 ** 3;
@@ -32,11 +40,17 @@ function home() {
 
 describe('when it may speak at all', () => {
   it('stays quiet when too little is removable, however large the footprint', () => {
-    assert.equal(thresholdOf({ totalBytes: 40 * GB, reclaimableBytes: 1 * GB, volume: undefined }).speak, false);
+    assert.equal(
+      thresholdOf({ totalBytes: 40 * GB, reclaimableBytes: 1 * GB, volume: undefined }).speak,
+      false,
+    );
   });
 
   it('speaks when the footprint is large and enough is removable', () => {
-    assert.equal(thresholdOf({ totalBytes: 9 * GB, reclaimableBytes: 3 * GB, volume: undefined }).speak, true);
+    assert.equal(
+      thresholdOf({ totalBytes: 9 * GB, reclaimableBytes: 3 * GB, volume: undefined }).speak,
+      true,
+    );
   });
 
   it('speaks when the disk is nearly full even if the footprint is not large', () => {
@@ -46,15 +60,24 @@ describe('when it may speak at all', () => {
 
   it('stays quiet on a huge disk where 9 GB is nothing', () => {
     const volume = { free: 0.8, total: 1 };
-    assert.equal(thresholdOf({ totalBytes: 6 * GB, reclaimableBytes: 1 * GB, volume }).speak, false);
+    assert.equal(
+      thresholdOf({ totalBytes: 6 * GB, reclaimableBytes: 1 * GB, volume }).speak,
+      false,
+    );
   });
 
   it('uses a free-space fraction of fifteen percent', () => {
     assert.equal(FREE_FRACTION_THRESHOLD, 0.15);
     const justAbove = { free: 0.16, total: 1 };
     const justBelow = { free: 0.14, total: 1 };
-    assert.equal(thresholdOf({ totalBytes: 5 * GB, reclaimableBytes: 3 * GB, volume: justAbove }).speak, false);
-    assert.equal(thresholdOf({ totalBytes: 5 * GB, reclaimableBytes: 3 * GB, volume: justBelow }).speak, true);
+    assert.equal(
+      thresholdOf({ totalBytes: 5 * GB, reclaimableBytes: 3 * GB, volume: justAbove }).speak,
+      false,
+    );
+    assert.equal(
+      thresholdOf({ totalBytes: 5 * GB, reclaimableBytes: 3 * GB, volume: justBelow }).speak,
+      true,
+    );
   });
 });
 
@@ -108,7 +131,11 @@ describe('a person who said not now', () => {
   });
 
   it('is asked when there was no dismissal at all', () => {
-    const verdict = bannerVerdictOf({ ...loud, state: {}, now: new Date('2026-12-05T12:00:00.000Z') });
+    const verdict = bannerVerdictOf({
+      ...loud,
+      state: {},
+      now: new Date('2026-12-05T12:00:00.000Z'),
+    });
     assert.equal(verdict.show, true);
   });
 });
@@ -136,7 +163,7 @@ describe('saying not now', () => {
     const after = readdirSyncSafe(h);
     assert.deepEqual(after, [...before, 'occupancy'].sort());
     // Nothing outside the occupancy directory was created or touched.
-    const created = after.filter(name => !before.includes(name));
+    const created = after.filter((name) => !before.includes(name));
     assert.deepEqual(created, ['occupancy']);
   });
 
@@ -155,7 +182,7 @@ describe('what it says', () => {
   it('states the footprint and the removable part, and offers two choices', () => {
     const banner = bannerOf(
       { totalBytes: 9.4 * GB, reclaimableBytes: 5.2 * GB },
-      bytes => `${(bytes / GB).toFixed(1)} GB`,
+      (bytes) => `${(bytes / GB).toFixed(1)} GB`,
     );
     assert.match(banner.title, /uniterra is using 9\.4 GB/u);
     assert.match(banner.body, /5\.2 GB/u);

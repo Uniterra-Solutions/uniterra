@@ -19,7 +19,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { forgetSession, recordSession, readSessions, servicesOf, sessionsPathOf } from './sessions.mjs';
+import {
+  forgetSession,
+  readSessions,
+  recordSession,
+  servicesOf,
+  sessionsPathOf,
+} from './sessions.mjs';
 import { momentTextOf, serviceLinesOf, statusJsonOf } from './status.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-sessions-'));
@@ -36,7 +42,12 @@ function home() {
 describe('the traces a backend leaves', () => {
   it('records one start and reads it back', () => {
     const h = home();
-    recordSession(h, { pid: process.pid, startedBy: 'cli', origin: 'http://127.0.0.1:1', version: '1.0.2' });
+    recordSession(h, {
+      pid: process.pid,
+      startedBy: 'cli',
+      origin: 'http://127.0.0.1:1',
+      version: '1.0.2',
+    });
     const read = readSessions(h);
     assert.equal(read.length, 1);
     assert.equal(read[0].startedBy, 'cli');
@@ -62,10 +73,13 @@ describe('the traces a backend leaves', () => {
     const h = home();
     const gone = 2 ** 31 - 1;
     mkdirSync(join(h, 'occupancy'), { recursive: true });
-    writeFileSync(sessionsPathOf(h), JSON.stringify({
-      schemaVersion: 1,
-      sessions: [{ at: '2026-12-05T00:00:00.000Z', pid: gone, startedBy: 'cli' }],
-    }));
+    writeFileSync(
+      sessionsPathOf(h),
+      JSON.stringify({
+        schemaVersion: 1,
+        sessions: [{ at: '2026-12-05T00:00:00.000Z', pid: gone, startedBy: 'cli' }],
+      }),
+    );
     recordSession(h, { pid: process.pid, startedBy: 'cli' });
     const read = readSessions(h);
     assert.equal(read.length, 1);
@@ -84,13 +98,16 @@ describe('what the product can see', () => {
   it('counts a live service and not a dead one', () => {
     const h = home();
     mkdirSync(join(h, 'occupancy'), { recursive: true });
-    writeFileSync(sessionsPathOf(h), JSON.stringify({
-      schemaVersion: 1,
-      sessions: [
-        { at: '2026-12-05T08:00:00.000Z', pid: process.pid, startedBy: 'desktop' },
-        { at: '2026-12-05T09:00:00.000Z', pid: 2 ** 31 - 1, startedBy: 'cli' },
-      ],
-    }));
+    writeFileSync(
+      sessionsPathOf(h),
+      JSON.stringify({
+        schemaVersion: 1,
+        sessions: [
+          { at: '2026-12-05T08:00:00.000Z', pid: process.pid, startedBy: 'desktop' },
+          { at: '2026-12-05T09:00:00.000Z', pid: 2 ** 31 - 1, startedBy: 'cli' },
+        ],
+      }),
+    );
     const services = servicesOf({ home: h });
     assert.equal(services.count, 1);
     assert.equal(services.services[0].startedBy, 'desktop');
@@ -116,7 +133,7 @@ describe('what the product can see', () => {
     const h = home();
     // Process 1 exists on any POSIX machine and is not ours to signal; asking
     // whether it is alive must not send it anything.
-    const services = servicesOf({ home: h, alive: pid => pid === 1 });
+    const services = servicesOf({ home: h, alive: (pid) => pid === 1 });
     assert.equal(services.count, 0);
     const reading = servicesOf({
       home: h,
@@ -152,19 +169,32 @@ describe('what a person reads', () => {
       },
     });
     assert.match(lines[0], /running 2 background services/u);
-    assert.equal(lines.filter(line => line.startsWith('  ') && !line.includes('Suggestion')).length, 2);
+    assert.equal(
+      lines.filter((line) => line.startsWith('  ') && !line.includes('Suggestion')).length,
+      2,
+    );
     assert.match(lines.at(-1), /Suggestion/u);
   });
 
   it('does not suggest anything for one service', () => {
     const lines = serviceLinesOf({
-      services: { count: 1, services: [{ pid: 1, startedAt: '2026-12-05T08:15:00.000Z', startedBy: 'cli' }], unseen: [] },
+      services: {
+        count: 1,
+        services: [{ pid: 1, startedAt: '2026-12-05T08:15:00.000Z', startedBy: 'cli' }],
+        unseen: [],
+      },
     });
-    assert.equal(lines.some(line => line.includes('Suggestion')), false);
+    assert.equal(
+      lines.some((line) => line.includes('Suggestion')),
+      false,
+    );
   });
 
   it('says plainly when nothing is running', () => {
-    const lines = serviceLinesOf({ services: { count: 0, services: [], unseen: [] }, recordState: 'stopped' });
+    const lines = serviceLinesOf({
+      services: { count: 0, services: [], unseen: [] },
+      recordState: 'stopped',
+    });
     assert.equal(lines.length, 1);
     assert.match(lines[0], /not running a background service/u);
   });
@@ -173,7 +203,10 @@ describe('what a person reads', () => {
     const lines = serviceLinesOf({
       services: { count: 0, services: [], unseen: [{ pid: 99, reason: 'x' }] },
     });
-    assert.equal(lines.some(line => line.includes('cannot inspect')), true);
+    assert.equal(
+      lines.some((line) => line.includes('cannot inspect')),
+      true,
+    );
   });
 
   it('reads a moment the way a person would say it', () => {
@@ -190,7 +223,14 @@ describe('what an agent reads', () => {
       status: { state: 'running', pid: 7 },
       services: {
         count: 1,
-        services: [{ pid: 7, startedAt: '2026-12-05T08:15:00.000Z', startedBy: 'cli', origin: 'http://127.0.0.1:1' }],
+        services: [
+          {
+            pid: 7,
+            startedAt: '2026-12-05T08:15:00.000Z',
+            startedBy: 'cli',
+            origin: 'http://127.0.0.1:1',
+          },
+        ],
         unseen: [],
       },
     });
@@ -244,7 +284,11 @@ describe('every way of starting a backend says who started it', () => {
     const source = binSource(entry, 'uniterra');
     const call = source.slice(source.indexOf('commandDesktop'), source.indexOf('commandTui'));
     const start = call.slice(call.indexOf('startGateway('), call.indexOf('startGateway(') + 200);
-    assert.match(start, /startedBy: 'desktop'/u, 'a backend the desktop starts must not be recorded as unknown');
+    assert.match(
+      start,
+      /startedBy: 'desktop'/u,
+      'a backend the desktop starts must not be recorded as unknown',
+    );
   });
 
   it('the command-line start records that the command line started it', () => {
@@ -261,7 +305,11 @@ describe('every way of starting a backend says who started it', () => {
 
   it('reads "unknown" as something this product cannot name, not as a real origin', () => {
     const lines = serviceLinesOf({
-      services: { count: 1, services: [{ pid: 1, startedAt: new Date().toISOString(), startedBy: 'unknown' }], unseen: [] },
+      services: {
+        count: 1,
+        services: [{ pid: 1, startedAt: new Date().toISOString(), startedBy: 'unknown' }],
+        unseen: [],
+      },
     });
     assert.match(lines[1], /cannot name/u);
   });

@@ -15,25 +15,25 @@ Node's standard library; the global `fetch` is the whole download mechanism.
 
 The one module that names a version or a layout path is `src/pin.js`:
 
-| Pin | Value | Source |
-| --- | --- | --- |
+| Pin  | Value     | Source                                                             |
+| ---- | --------- | ------------------------------------------------------------------ |
 | Node | `24.21.0` | the repository's `.nvmrc` — the version the repository builds with |
-| pnpm | `11.28.5` | the repository's `packageManager` |
+| pnpm | `11.28.5` | the repository's `packageManager`                                  |
 
 The environment lives in the product home, under a layout no file outside this bundle names
 (the shell repeats only the `runtime/bin` prefix, because it must find the path entry
 without loading a bundle):
 
-| Path | What it is |
-| --- | --- |
-| `runtime/bin/` | the PATH entry: `node`, `npm`, `npx` symlinked to the distribution's own bin, `pnpm` symlinked to the package prefix's bin |
-| `runtime/node/<version>/` | the unpacked Node distribution |
-| `runtime/pnpm/` | the npm prefix holding `pnpm` (`bin/pnpm`, `lib/node_modules/pnpm`) |
-| `runtime/store/` | the package store the package manager is told to use |
-| `runtime/cache/` | the cache the package manager is told to use |
-| `runtime/tmp/` | download and unpack scratch, emptied after use |
-| `runtime/lock` | the provisioning lock; its existence means a provisioning is running |
-| `runtime/record.json` | the record: written last, deleted first, and the only claim that the environment is configured |
+| Path                      | What it is                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `runtime/bin/`            | the PATH entry: `node`, `npm`, `npx` symlinked to the distribution's own bin, `pnpm` symlinked to the package prefix's bin |
+| `runtime/node/<version>/` | the unpacked Node distribution                                                                                             |
+| `runtime/pnpm/`           | the npm prefix holding `pnpm` (`bin/pnpm`, `lib/node_modules/pnpm`)                                                        |
+| `runtime/store/`          | the package store the package manager is told to use                                                                       |
+| `runtime/cache/`          | the cache the package manager is told to use                                                                               |
+| `runtime/tmp/`            | download and unpack scratch, emptied after use                                                                             |
+| `runtime/lock`            | the provisioning lock; its existence means a provisioning is running                                                       |
+| `runtime/record.json`     | the record: written last, deleted first, and the only claim that the environment is configured                             |
 
 ## The record
 
@@ -56,7 +56,7 @@ only after the last one, so a failed step leaves no claim.
 ## The service
 
 ```js
-ctx.get('uniterraRuntime')
+ctx.get('uniterraRuntime');
 // {
 //   home,                    // the product home
 //   ready,                   // Promise<void>: resolves when the environment is configured, rejects otherwise
@@ -113,16 +113,16 @@ store and cache in both spellings, and merges `extra` last.
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `package.json` | The bundle package; `dsh.bundle.patch` points at `cordis.patch.yml`. |
-| `cordis.patch.yml` | Inserts the environment row; the row is disabled outside a profile launcher. |
-| `src/pin.js` | The pinned versions and every home-derived path. |
-| `src/record.js` | Reads, validates, writes and deletes the record; never checks the pieces. |
-| `src/provision.js` | The provisioning steps, the lock, the integrity checks, the configured judgement. |
-| `src/environment.js` | The environment a child receives: scrubbing, PATH, store and cache. |
-| `src/index.js` | The plugin: provides the service, starts the work, refuses the start. |
-| `README.md` | This file. |
+| File                 | Role                                                                              |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `package.json`       | The bundle package; `dsh.bundle.patch` points at `cordis.patch.yml`.              |
+| `cordis.patch.yml`   | Inserts the environment row; the row is disabled outside a profile launcher.      |
+| `src/pin.js`         | The pinned versions and every home-derived path.                                  |
+| `src/record.js`      | Reads, validates, writes and deletes the record; never checks the pieces.         |
+| `src/provision.js`   | The provisioning steps, the lock, the integrity checks, the configured judgement. |
+| `src/environment.js` | The environment a child receives: scrubbing, PATH, store and cache.               |
+| `src/index.js`       | The plugin: provides the service, starts the work, refuses the start.             |
+| `README.md`          | This file.                                                                        |
 
 ## Known limits
 

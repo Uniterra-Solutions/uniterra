@@ -224,25 +224,25 @@
 Verbatim from `PRD.md`. The plan is deleted; every line below resolves at `6a7975b4`:
 `git show 6a7975b4:.plan/03-12-2026/gateway-split/PRD.md`.
 
-| id | statement | line |
-| --- | --- | --- |
-| `REQ-F-F1-1` | 安裝會把命令登記到使用者的 PATH，且重複安裝不產生第二份登記。 | `PRD.md:151` |
-| `REQ-F-F1-2` | `uniterra --help` 與 `uniterra help <command>` 在不寫 home、不啟動程序的前提下，列出所有生命週期命令與用法，退出碼為 0。 | `PRD.md:155` |
-| `REQ-F-F1-3` | 未知命令以非零退出碼拒絕，列出最接近的合法命令，且不轉交給啟動器。 | `PRD.md:159` |
-| `REQ-F-F2-1` | gateway 可以在沒有視窗的情況下啟動，服務 Web GUI 與 agent API，並在 loopback 上印出可用的網址。 | `PRD.md:163` |
-| `REQ-F-F2-2` | 同一個 home 同時最多一個 gateway；第二次啟動以 `already-running` 拒絕並指出既有位址。 | `PRD.md:167` |
-| `REQ-F-F3-1` | 停止會讓 gateway 在期限內 graceful 結束；程序不回應時升級為強制終止，並回報 `stop-forced`。 | `PRD.md:171` |
-| `REQ-F-F3-2` | 狀態與日誌只讀取現況：狀態不啟動 gateway、不寫 home；日誌不存在時說明尚未啟動過。 | `PRD.md:175` |
+| id           | statement                                                                                                                                       | line         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `REQ-F-F1-1` | 安裝會把命令登記到使用者的 PATH，且重複安裝不產生第二份登記。                                                                                   | `PRD.md:151` |
+| `REQ-F-F1-2` | `uniterra --help` 與 `uniterra help <command>` 在不寫 home、不啟動程序的前提下，列出所有生命週期命令與用法，退出碼為 0。                        | `PRD.md:155` |
+| `REQ-F-F1-3` | 未知命令以非零退出碼拒絕，列出最接近的合法命令，且不轉交給啟動器。                                                                              | `PRD.md:159` |
+| `REQ-F-F2-1` | gateway 可以在沒有視窗的情況下啟動，服務 Web GUI 與 agent API，並在 loopback 上印出可用的網址。                                                 | `PRD.md:163` |
+| `REQ-F-F2-2` | 同一個 home 同時最多一個 gateway；第二次啟動以 `already-running` 拒絕並指出既有位址。                                                           | `PRD.md:167` |
+| `REQ-F-F3-1` | 停止會讓 gateway 在期限內 graceful 結束；程序不回應時升級為強制終止，並回報 `stop-forced`。                                                     | `PRD.md:171` |
+| `REQ-F-F3-2` | 狀態與日誌只讀取現況：狀態不啟動 gateway、不寫 home；日誌不存在時說明尚未啟動過。                                                               | `PRD.md:175` |
 | `REQ-F-F4-1` | 在連上 gateway 的模式下，desktop 不啟動自己的後端；關閉視窗不停止 gateway。沒有 gateway 時 desktop 可以維持內嵌模式，但必須先說出它正在那樣做。 | `PRD.md:179` |
-| `REQ-F-F4-2` | 外部模式下無法代理的原生能力（至少檔案拖放、平台帳號內嵌、更新任務、離開前的工作檢查）必須以具名方式降級或拒絕，不得靜默假裝可用。 | `PRD.md:183` |
-| `REQ-F-F5-1` | 裸命令仍進入 TUI，且不啟動 gateway；`uniterra tui` 與裸命令語意相同。 | `PRD.md:187` |
-| `REQ-F-F6-1` | 更新只同步 home 的 bundled 清單與我方成員連結；不替換使用者自裝插件，不在 gateway 服務中時換掉它。 | `PRD.md:191` |
-| `REQ-F-F7-1` | 容器 runner 能跑 Linux 可跑的全部流程模型、installer 與 gates；跑完不寫真實 home。 | `PRD.md:195` |
-| `REQ-A-C-1` | gateway 是 manifest 宣告的 profile 加上我方 bundle；它的能力不來自修改 vendored dsh。 | `PRD.md:201` |
-| `REQ-A-C-2` | gateway 狀態紀錄只有 gateway 寫；CLI 與前端只讀或要求刪除。 | `PRD.md:207` |
-| `REQ-A-C-3` | 預設只綁 loopback；非 loopback 綁定需要使用者明示，且不因預設值意外發生。 | `PRD.md:213` |
-| `REQ-A-C-4` | 測試的每一個 boot 都使用隔離 home；真實 `~/.uniterra` 與 `~/.dsh` 的寫入次數為零。 | `PRD.md:219` |
-| `REQ-A-C-5` | desktop 唯一的 vendored divergence 是「外部 gateway 模式」，且記錄在 `VENDOR.md`。 | `PRD.md:225` |
+| `REQ-F-F4-2` | 外部模式下無法代理的原生能力（至少檔案拖放、平台帳號內嵌、更新任務、離開前的工作檢查）必須以具名方式降級或拒絕，不得靜默假裝可用。              | `PRD.md:183` |
+| `REQ-F-F5-1` | 裸命令仍進入 TUI，且不啟動 gateway；`uniterra tui` 與裸命令語意相同。                                                                           | `PRD.md:187` |
+| `REQ-F-F6-1` | 更新只同步 home 的 bundled 清單與我方成員連結；不替換使用者自裝插件，不在 gateway 服務中時換掉它。                                              | `PRD.md:191` |
+| `REQ-F-F7-1` | 容器 runner 能跑 Linux 可跑的全部流程模型、installer 與 gates；跑完不寫真實 home。                                                              | `PRD.md:195` |
+| `REQ-A-C-1`  | gateway 是 manifest 宣告的 profile 加上我方 bundle；它的能力不來自修改 vendored dsh。                                                           | `PRD.md:201` |
+| `REQ-A-C-2`  | gateway 狀態紀錄只有 gateway 寫；CLI 與前端只讀或要求刪除。                                                                                     | `PRD.md:207` |
+| `REQ-A-C-3`  | 預設只綁 loopback；非 loopback 綁定需要使用者明示，且不因預設值意外發生。                                                                       | `PRD.md:213` |
+| `REQ-A-C-4`  | 測試的每一個 boot 都使用隔離 home；真實 `~/.uniterra` 與 `~/.dsh` 的寫入次數為零。                                                              | `PRD.md:219` |
+| `REQ-A-C-5`  | desktop 唯一的 vendored divergence 是「外部 gateway 模式」，且記錄在 `VENDOR.md`。                                                              | `PRD.md:225` |
 
 ## What the plan did not claim
 

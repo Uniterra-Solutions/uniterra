@@ -30,9 +30,12 @@ export const PURGE_WORD = 'DELETE';
 /** What each thing left on disk is, in the user's words. */
 function descriptionOf(id) {
   switch (id) {
-    case 'home': return 'your conversations, settings and credentials — not recoverable';
-    case 'source-root': return 'the source this was built from — safe to delete once the product is uninstalled';
-    default: return 'left on disk';
+    case 'home':
+      return 'your conversations, settings and credentials — not recoverable';
+    case 'source-root':
+      return 'the source this was built from — safe to delete once the product is uninstalled';
+    default:
+      return 'left on disk';
   }
 }
 
@@ -88,9 +91,11 @@ export function residualLinesOf(residuals, home) {
     return ['uniterra: nothing is left on disk for this product.'];
   }
   const lines = [`uniterra: these remain on disk, ${sizeText(totalOf(residuals))} in total:`];
-  const width = Math.max(...residuals.map(residual => residual.path.length));
+  const width = Math.max(...residuals.map((residual) => residual.path.length));
   for (const residual of residuals) {
-    lines.push(`  ${residual.path.padEnd(width)}  ${sizeText(residual.bytes).padStart(9)}  ${residual.description}`);
+    lines.push(
+      `  ${residual.path.padEnd(width)}  ${sizeText(residual.bytes).padStart(9)}  ${residual.description}`,
+    );
   }
   lines.push(`uniterra: to remove all of it, run \`uniterra uninstall --purge\``);
   void home;
@@ -114,9 +119,11 @@ function totalOf(residuals) {
 export function purgeListingOf(residuals) {
   if (residuals.length === 0) return ['Nothing would be deleted.'];
   const lines = [`This will delete ${sizeText(totalOf(residuals))}:`];
-  const width = Math.max(...residuals.map(residual => residual.path.length));
+  const width = Math.max(...residuals.map((residual) => residual.path.length));
   for (const residual of residuals) {
-    lines.push(`  ${residual.path.padEnd(width)}  ${sizeText(residual.bytes).padStart(9)}  ${residual.description}`);
+    lines.push(
+      `  ${residual.path.padEnd(width)}  ${sizeText(residual.bytes).padStart(9)}  ${residual.description}`,
+    );
   }
   lines.push(`Type the word ${PURGE_WORD} to confirm, or press Enter to cancel.`);
   return lines;
@@ -147,11 +154,16 @@ export function purgeRefusalLinesOf(reason, listing) {
   // Both arms say that nothing was deleted (PRD §3.1: "refuse and print the
   // list; never delete by default"). A refusal that only explains itself leaves
   // the person unsure whether the deletion happened anyway.
-  const head = reason === 'cancelled'
-    ? ['uniterra: cancelled. Nothing was deleted and the product is still registered.']
-    : ['uniterra: this would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted, and the product is still registered.'];
+  const head =
+    reason === 'cancelled'
+      ? ['uniterra: cancelled. Nothing was deleted and the product is still registered.']
+      : [
+          'uniterra: this would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted, and the product is still registered.',
+        ];
   if (reason === 'needs-confirmation') {
-    head.push(`uniterra: run it where you can type the word, or add the non-interactive flag if you are certain.`);
+    head.push(
+      `uniterra: run it where you can type the word, or add the non-interactive flag if you are certain.`,
+    );
   }
   return [...head, ...listing];
 }

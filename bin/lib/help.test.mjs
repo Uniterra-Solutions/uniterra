@@ -4,8 +4,8 @@
  * typo be acted on.
  */
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { COMMANDS, commandHelp, suggestCommands, topLevelHelp } from './help.mjs';
 
 test('the top-level help names every lifecycle command', () => {

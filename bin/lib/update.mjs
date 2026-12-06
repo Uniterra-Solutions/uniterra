@@ -24,17 +24,21 @@
  * and the order without a real home, a real gateway or a real launcher.
  */
 
-import { CliError } from './errors.mjs'
-import { measure } from './walk.mjs'
-import { sizeText } from './footprint.mjs'
+import { CliError } from './errors.mjs';
+import { sizeText } from './footprint.mjs';
+import { measure } from './walk.mjs';
 
 /** What one update costs on disk, as the sentence the user reads. */
 function costTextOf(plan) {
-  const parts = []
-  if (plan.oldBytes > 0) parts.push(`the old version's ${sizeText(plan.oldBytes)} will be removed afterwards`)
-  if (plan.blocking > 0) parts.push(`${String(plan.blocking)} tree${plan.blocking === 1 ? '' : 's'} cannot be proven safe to remove and will be left alone`)
-  if (parts.length === 0) return 'no version tree will be removed by this update'
-  return parts.join('; ')
+  const parts = [];
+  if (plan.oldBytes > 0)
+    parts.push(`the old version's ${sizeText(plan.oldBytes)} will be removed afterwards`);
+  if (plan.blocking > 0)
+    parts.push(
+      `${String(plan.blocking)} tree${plan.blocking === 1 ? '' : 's'} cannot be proven safe to remove and will be left alone`,
+    );
+  if (parts.length === 0) return 'no version tree will be removed by this update';
+  return parts.join('; ');
 }
 
 /**
@@ -60,58 +64,77 @@ function costTextOf(plan) {
  * @returns {Promise<{refreshed: boolean, retention?: object, netChange?: object}>} what the update did.
  */
 export async function updateProduct({
-  home, root, version,
-  runningApplication, installedAppPath,
-  readGateway, prepareHome, stopGateway, startGateway,
-  readAppRecord, appRecordPath,
-  refreshApplication, stdout,
-  planRetention, runRetention,
+  home,
+  root,
+  version,
+  runningApplication,
+  installedAppPath,
+  readGateway,
+  prepareHome,
+  stopGateway,
+  startGateway,
+  readAppRecord,
+  appRecordPath,
+  refreshApplication,
+  stdout,
+  planRetention,
+  runRetention,
   measureAt = measure,
   sourceRoot,
 }) {
   if (runningApplication(installedAppPath())) {
-    throw new CliError('app-running', 'Close the uniterra window before updating. Your work will not be lost.', {
-      hint: 'close the window from its menu, then run `uniterra update` again',
-    })
+    throw new CliError(
+      'app-running',
+      'Close the uniterra window before updating. Your work will not be lost.',
+      {
+        hint: 'close the window from its menu, then run `uniterra update` again',
+      },
+    );
   }
-  const before = await readGateway(home)
+  const before = await readGateway(home);
   if (before.kind === 'unverified') {
-    throw new CliError('gateway-unverified', before.detail)
+    throw new CliError('gateway-unverified', before.detail);
   }
   // What this update will do to the disk, said before anything substantial is
   // written so the user can still stop (REQ-F-F4-1).
-  const beforeBytes = sourceRoot === undefined ? undefined : measureAt(sourceRoot).bytes
-  let plan
+  const beforeBytes = sourceRoot === undefined ? undefined : measureAt(sourceRoot).bytes;
+  let plan;
   if (planRetention !== undefined) {
     try {
-      const planned = planRetention()
-      plan = planned.plan
+      const planned = planRetention();
+      plan = planned.plan;
     } catch {
-      plan = undefined
+      plan = undefined;
     }
   }
   if (plan !== undefined) {
-    const oldBytes = plan.remove.reduce((sum, tree) => sum + (tree.bytes ?? 0), 0)
-    stdout(`uniterra: this update works inside the space it already uses; afterwards ${costTextOf({ oldBytes, blocking: plan.skipped.length })}.`)
+    const oldBytes = plan.remove.reduce((sum, tree) => sum + (tree.bytes ?? 0), 0);
+    stdout(
+      `uniterra: this update works inside the space it already uses; afterwards ${costTextOf({ oldBytes, blocking: plan.skipped.length })}.`,
+    );
   } else {
-    stdout('uniterra: this update replaces the current version in place.')
+    stdout('uniterra: this update replaces the current version in place.');
   }
-  let wasRunning = false
-  let address
+  let wasRunning = false;
+  let address;
   if (before.kind === 'running') {
-    wasRunning = true
-    address = new URL(before.state.origin)
-    await stopGateway({ home })
+    wasRunning = true;
+    address = new URL(before.state.origin);
+    await stopGateway({ home });
   }
-  const prepared = prepareHome(root, home)
+  const prepared = prepareHome(root, home);
   if (prepared !== 0) {
     // A failed update says what it left on disk rather than claiming nothing
     // happened (REQ-F-F4-3).
-    const afterBytes = sourceRoot === undefined ? undefined : measureAt(sourceRoot).bytes
-    const left = beforeBytes === undefined || afterBytes === undefined
-      ? 'the version trees were not measured, so this update cannot say what it left behind'
-      : `the version trees now occupy ${sizeText(afterBytes)}`
-    throw new CliError('update-failed', `uniterra could not finish this update. ${left}. Run \`uniterra update\` again, or \`uniterra doctor\` to see what is wrong. Your conversations and settings are unchanged.`)
+    const afterBytes = sourceRoot === undefined ? undefined : measureAt(sourceRoot).bytes;
+    const left =
+      beforeBytes === undefined || afterBytes === undefined
+        ? 'the version trees were not measured, so this update cannot say what it left behind'
+        : `the version trees now occupy ${sizeText(afterBytes)}`;
+    throw new CliError(
+      'update-failed',
+      `uniterra could not finish this update. ${left}. Run \`uniterra update\` again, or \`uniterra doctor\` to see what is wrong. Your conversations and settings are unchanged.`,
+    );
   }
   // Restart first: a repackage can take minutes, and the backend must not be
   // down for the whole of it.
@@ -122,46 +145,60 @@ export async function updateProduct({
       version,
       host: address.hostname,
       port: Number(address.port || (address.protocol === 'https:' ? 443 : 80)),
-    })
-    stdout(`uniterra: gateway restarted at ${address.origin}`)
+    });
+    stdout(`uniterra: gateway restarted at ${address.origin}`);
   }
   // The first publication belongs to the first desktop start; update replaces
   // only an application that was published before.
-  const refreshed = readAppRecord(appRecordPath(home)).kind === 'ok'
+  const refreshed = readAppRecord(appRecordPath(home)).kind === 'ok';
   if (refreshed) {
-    const code = refreshApplication()
+    const code = refreshApplication();
     if (code !== 0) {
-      throw new CliError('app-update-failed', 'uniterra was updated, but the desktop application could not be replaced. Your conversations and settings are unchanged. Run `uniterra install --app` to retry the application.', {
-        hint: 'run `uniterra install --app` to retry the application',
-      })
+      throw new CliError(
+        'app-update-failed',
+        'uniterra was updated, but the desktop application could not be replaced. Your conversations and settings are unchanged. Run `uniterra install --app` to retry the application.',
+        {
+          hint: 'run `uniterra install --app` to retry the application',
+        },
+      );
     }
-    stdout('uniterra: the desktop application was replaced from this delivery')
+    stdout('uniterra: the desktop application was replaced from this delivery');
   }
-  stdout('uniterra: uniterra is up to date with this delivery')
+  stdout('uniterra: uniterra is up to date with this delivery');
   // Only now, with the new version in place and already started once, does the
   // old tree go (D4, REQ-F-F5-7).
-  let retention
+  let retention;
   if (runRetention !== undefined) {
-    retention = runRetention()
+    retention = runRetention();
     if (retention.busy === true) {
-      stdout('uniterra: another maintenance pass is running, so no old version was removed this time')
+      stdout(
+        'uniterra: another maintenance pass is running, so no old version was removed this time',
+      );
     } else if (Array.isArray(retention.removed) && retention.removed.length > 0) {
       for (const tree of retention.removed) {
-        stdout(tree.removed === true
-          ? `uniterra: removed version ${tree.version} (${sizeText(tree.bytes ?? 0)}) — it was not in use`
-          : `uniterra: could not remove version ${tree.version}: ${tree.detail ?? 'unknown reason'}; it will be finished later`)
+        stdout(
+          tree.removed === true
+            ? `uniterra: removed version ${tree.version} (${sizeText(tree.bytes ?? 0)}) — it was not in use`
+            : `uniterra: could not remove version ${tree.version}: ${tree.detail ?? 'unknown reason'}; it will be finished later`,
+        );
       }
     }
   }
   // The net change, measured on both sides (REQ-F-F4-2).
-  let netChange
+  let netChange;
   if (sourceRoot !== undefined && beforeBytes !== undefined) {
-    const afterBytes = measureAt(sourceRoot).bytes
-    netChange = { before: beforeBytes, after: afterBytes, delta: afterBytes - beforeBytes }
-    const sign = netChange.delta <= 0 ? '-' : '+'
-    stdout(`uniterra: update finished. Net disk change: ${sign}${sizeText(Math.abs(netChange.delta))} (source trees ${sizeText(netChange.before)} before, ${sizeText(netChange.after)} now)`)
+    const afterBytes = measureAt(sourceRoot).bytes;
+    netChange = { before: beforeBytes, after: afterBytes, delta: afterBytes - beforeBytes };
+    const sign = netChange.delta <= 0 ? '-' : '+';
+    stdout(
+      `uniterra: update finished. Net disk change: ${sign}${sizeText(Math.abs(netChange.delta))} (source trees ${sizeText(netChange.before)} before, ${sizeText(netChange.after)} now)`,
+    );
   }
-  return { refreshed, ...(retention === undefined ? {} : { retention }), ...(netChange === undefined ? {} : { netChange }) }
+  return {
+    refreshed,
+    ...(retention === undefined ? {} : { retention }),
+    ...(netChange === undefined ? {} : { netChange }),
+  };
 }
 
 /**
@@ -182,13 +219,13 @@ export function retentionMayRun({ launches, version }) {
     return {
       mayRun: false,
       reason: 'this machine has not been seen to start any version yet',
-    }
+    };
   }
   if (launches.current.version !== version) {
     return {
       mayRun: false,
       reason: `the newest successful start was ${launches.current.version}, not ${version}, so this version has not been started yet`,
-    }
+    };
   }
-  return { mayRun: true, reason: 'the new version has been started' }
+  return { mayRun: true, reason: 'the new version has been started' };
 }

@@ -7,7 +7,7 @@
  * or replayed, so a long build's progress arrives as it happens.
  */
 
-import { spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process';
 
 /**
  * How a child process ended.
@@ -28,6 +28,6 @@ import { spawnSync } from 'node:child_process'
  *   set only when it could not be started at all.
  */
 export function runOnTerminal(command, args, { cwd, env }) {
-  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
-  return { status: result.status, signal: result.signal, error: result.error }
+  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
+  return { status: result.status, signal: result.signal, error: result.error };
 }

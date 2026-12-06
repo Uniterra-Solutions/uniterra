@@ -38,15 +38,26 @@ export function reclaimItems({ home, items, now = new Date() }) {
   try {
     const reading = readFootprint(home);
     if (reading.kind !== 'ok') {
-      return { removed: [], kept: items, bytes: 0, refused: true, reason: 'the record stopped being usable before anything was removed' };
+      return {
+        removed: [],
+        kept: items,
+        bytes: 0,
+        refused: true,
+        reason: 'the record stopped being usable before anything was removed',
+      };
     }
     const removed = [];
     const kept = [];
     const gone = new Set();
     for (const item of items) {
       // Prove it is still what the listing said, from the record (I7).
-      const known = reading.record.entries.find(entry => entry.id === item.id);
-      if (known === undefined || (known.kind !== 'rebuildable' && known.kind !== 'download-cache' && known.kind !== 'archive')) {
+      const known = reading.record.entries.find((entry) => entry.id === item.id);
+      if (
+        known === undefined ||
+        (known.kind !== 'rebuildable' &&
+          known.kind !== 'download-cache' &&
+          known.kind !== 'archive')
+      ) {
         kept.push({ ...item, reason: 'the record no longer lists this as removable' });
         continue;
       }
@@ -58,9 +69,12 @@ export function reclaimItems({ home, items, now = new Date() }) {
         kept.push({ ...item, reason: error?.message ?? String(error) });
       }
     }
-    const survivors = reading.record.entries.filter(entry => !gone.has(entry.id));
-    const remeasured = survivors.map(entry => {
-      const measured = measure(entry.path, entry.excludes === undefined ? {} : { excludes: entry.excludes });
+    const survivors = reading.record.entries.filter((entry) => !gone.has(entry.id));
+    const remeasured = survivors.map((entry) => {
+      const measured = measure(
+        entry.path,
+        entry.excludes === undefined ? {} : { excludes: entry.excludes },
+      );
       return { ...entry, bytes: measured.bytes, entries: measured.entries };
     });
     writeFootprint(home, { measuredAt: now.toISOString(), entries: remeasured });

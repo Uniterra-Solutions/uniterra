@@ -1,5 +1,0 @@
-{
-  "id": "first-start-complete-set",
-  "note": "The machine a first run makes: every bundled member of the profile on disk at the version the manifest pins, all selected, no user-installed plugin. Third-party members and the own member this tree does not carry yet are stand-ins, so the boot can be observed offline.",
-  "set": {}
-}

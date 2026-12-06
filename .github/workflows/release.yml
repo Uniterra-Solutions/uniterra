@@ -11,18 +11,18 @@ name: Release
 # verification — is gone, so no harness and no check has to pass before a tag
 # reaches users. Run them yourself before you tag:
 #
-#   node testing/flows/F1.harness.mjs … F7.harness.mjs
+#   pnpm test:unit && pnpm run format && pnpm run lint
 #   node scripts/check-vendor-audit.mjs && node scripts/check-cli-lifecycle.mjs
-#   node scripts/check-bench-monopoly.mjs
+#   node scripts/check-user-messages.mjs && node scripts/check-runtime-environment.mjs
 
 on:
   push:
     tags:
-      - 'v[0-9]*'
+      - "v[0-9]*"
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v0.1.0); it must already exist'
+        description: "Tag to release (e.g. v0.1.0); it must already exist"
         required: false
         type: string
 

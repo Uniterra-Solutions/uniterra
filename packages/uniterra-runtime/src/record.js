@@ -13,13 +13,13 @@
  * record or the next one, never a half-written file.
  */
 
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute } from 'node:path'
-import { NODE_VERSION, PNPM_VERSION, recordPath } from './pin.js'
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute } from 'node:path';
+import { NODE_VERSION, PNPM_VERSION, recordPath } from './pin.js';
 
 /** The record's schema version; a record with another number is not this record. */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 1;
 
 /**
  * Read the record without deciding what it means.
@@ -28,23 +28,23 @@ export const SCHEMA_VERSION = 1
  *   file exists and has the record's shape.
  */
 export function read(home) {
-  const path = recordPath(home)
-  let text
+  const path = recordPath(home);
+  let text;
   try {
-    text = readFileSync(path, 'utf8')
+    text = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { absent: true }
-    return { invalid: `cannot read ${path}: ${error.message}` }
+    if (error.code === 'ENOENT') return { absent: true };
+    return { invalid: `cannot read ${path}: ${error.message}` };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(text)
+    parsed = JSON.parse(text);
   } catch (error) {
-    return { invalid: `${path} is not JSON: ${error.message}` }
+    return { invalid: `${path} is not JSON: ${error.message}` };
   }
-  const reason = validate(parsed)
-  if (reason !== undefined) return { invalid: `${path} is not an environment record: ${reason}` }
-  return { record: parsed }
+  const reason = validate(parsed);
+  if (reason !== undefined) return { invalid: `${path} is not an environment record: ${reason}` };
+  return { record: parsed };
 }
 
 /**
@@ -55,17 +55,21 @@ export function read(home) {
  * @returns the reason the value is not a record, or `undefined` when it is.
  */
 function validate(value) {
-  if (isPlainObject(value) === false) return 'the file does not hold a JSON object'
-  if (value.schemaVersion !== SCHEMA_VERSION) return `schemaVersion is ${JSON.stringify(value.schemaVersion)}, not ${SCHEMA_VERSION}`
-  if (isPlainObject(value.node) === false) return 'node is not an object'
-  if (nonEmptyString(value.node.version) === false) return 'node.version is not a non-empty string'
-  if (isAbsolutePath(value.node.root) === false) return 'node.root is not an absolute path'
-  if (isPlainObject(value.packageManager) === false) return 'packageManager is not an object'
-  if (nonEmptyString(value.packageManager.name) === false) return 'packageManager.name is not a non-empty string'
-  if (nonEmptyString(value.packageManager.version) === false) return 'packageManager.version is not a non-empty string'
-  if (isAbsolutePath(value.packageManager.command) === false) return 'packageManager.command is not an absolute path'
-  if (nonEmptyString(value.completedAt) === false) return 'completedAt is not a non-empty string'
-  return undefined
+  if (isPlainObject(value) === false) return 'the file does not hold a JSON object';
+  if (value.schemaVersion !== SCHEMA_VERSION)
+    return `schemaVersion is ${JSON.stringify(value.schemaVersion)}, not ${SCHEMA_VERSION}`;
+  if (isPlainObject(value.node) === false) return 'node is not an object';
+  if (nonEmptyString(value.node.version) === false) return 'node.version is not a non-empty string';
+  if (isAbsolutePath(value.node.root) === false) return 'node.root is not an absolute path';
+  if (isPlainObject(value.packageManager) === false) return 'packageManager is not an object';
+  if (nonEmptyString(value.packageManager.name) === false)
+    return 'packageManager.name is not a non-empty string';
+  if (nonEmptyString(value.packageManager.version) === false)
+    return 'packageManager.version is not a non-empty string';
+  if (isAbsolutePath(value.packageManager.command) === false)
+    return 'packageManager.command is not an absolute path';
+  if (nonEmptyString(value.completedAt) === false) return 'completedAt is not a non-empty string';
+  return undefined;
 }
 
 /**
@@ -76,9 +80,11 @@ function validate(value) {
  * @returns true when both versions are the pinned ones.
  */
 export function matchesPins(record) {
-  return record.node.version === NODE_VERSION &&
+  return (
+    record.node.version === NODE_VERSION &&
     record.packageManager.name === 'pnpm' &&
     record.packageManager.version === PNPM_VERSION
+  );
 }
 
 /**
@@ -88,15 +94,15 @@ export function matchesPins(record) {
  * @param record - the complete record.
  */
 export function write(home, record) {
-  const path = recordPath(home)
-  mkdirSync(dirname(path), { recursive: true })
-  const temporary = `${path}.${process.pid}-${randomUUID()}.tmp`
+  const path = recordPath(home);
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}-${randomUUID()}.tmp`;
   try {
-    writeFileSync(temporary, JSON.stringify(record, undefined, 2) + '\n', { mode: 0o600 })
-    renameSync(temporary, path)
+    writeFileSync(temporary, JSON.stringify(record, undefined, 2) + '\n', { mode: 0o600 });
+    renameSync(temporary, path);
   } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }
 
@@ -106,20 +112,20 @@ export function write(home, record) {
  * @param home - the product home.
  */
 export function remove(home) {
-  rmSync(recordPath(home), { force: true })
+  rmSync(recordPath(home), { force: true });
 }
 
 /** @param value - the value. @returns true for a non-null, non-array object. */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && Array.isArray(value) === false
+  return typeof value === 'object' && value !== null && Array.isArray(value) === false;
 }
 
 /** @param value - the value. @returns true for a non-empty string. */
 function nonEmptyString(value) {
-  return typeof value === 'string' && value !== ''
+  return typeof value === 'string' && value !== '';
 }
 
 /** @param value - the value. @returns true for a non-empty absolute path string. */
 function isAbsolutePath(value) {
-  return nonEmptyString(value) && isAbsolute(value)
+  return nonEmptyString(value) && isAbsolute(value);
 }

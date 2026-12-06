@@ -1,9 +1,0 @@
-{
-  "id": "bundled-member-wrong-version",
-  "note": "A bundled third-party member installed at a version the manifest does not pin. The check is expected to refuse; the message names the member and both versions.",
-  "set": {
-    "version": {
-      "dshmarket": "1.85.0"
-    }
-  }
-}

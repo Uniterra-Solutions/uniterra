@@ -213,26 +213,26 @@
 Verbatim from `PRD.md`. The plan is deleted; every line below resolves at `2580ae01`:
 `git show 2580ae01:.plan/04-12-2026/uniterra-desktop-app/PRD.md`.
 
-| id | statement | line |
-| --- | --- | --- |
-| `REQ-F-PUBLISH-1` | On a machine with the product installed and no published application, the first desktop start installs an application in the owner's Applications folder that opens without a terminal. | `PRD.md:103` |
-| `REQ-F-PUBLISH-2` | Once the current version is published, a desktop start opens the application without building or packaging again. | `PRD.md:107` |
-| `REQ-F-COLD-1` | The published application opens from Finder, the Dock or Spotlight with no terminal, resolves the product's own home, and reaches a workspace. | `PRD.md:111` |
-| `REQ-F-COLD-2` | On a cold open with no healthy backend for the home the application starts one before showing the workspace; with a healthy one it attaches and starts no second. | `PRD.md:115` |
-| `REQ-F-BACKEND-1` | Closing the window leaves the backend running, and the product's stop command stops the same backend. | `PRD.md:119` |
-| `REQ-F-DEVTOOLS-1` | The published application exposes no developer tools: no detached tools window at launch, no debugging port, no menu command and no keyboard shortcut that opens one. | `PRD.md:123` |
-| `REQ-F-IDENTITY-1` | The published application is named uniterra, carries the product's mark, has its own identifier and its own user-data location, and is never registered as, nor opens, the separately installed Harness application. | `PRD.md:127` |
-| `REQ-F-IDENTITY-2` | The application answers the product's deep link and the sign-in completion link, bringing its own window forward. | `PRD.md:131` |
-| `REQ-F-UPDATE-1` | An update refuses while the published application is open, naming why; once it is closed the update replaces the application and leaves no second copy. | `PRD.md:135` |
-| `REQ-F-UPDATE-2` | The published application never checks or installs an update from an upstream Harness channel. | `PRD.md:139` |
+| id                  | statement                                                                                                                                                                                                            | line         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `REQ-F-PUBLISH-1`   | On a machine with the product installed and no published application, the first desktop start installs an application in the owner's Applications folder that opens without a terminal.                              | `PRD.md:103` |
+| `REQ-F-PUBLISH-2`   | Once the current version is published, a desktop start opens the application without building or packaging again.                                                                                                    | `PRD.md:107` |
+| `REQ-F-COLD-1`      | The published application opens from Finder, the Dock or Spotlight with no terminal, resolves the product's own home, and reaches a workspace.                                                                       | `PRD.md:111` |
+| `REQ-F-COLD-2`      | On a cold open with no healthy backend for the home the application starts one before showing the workspace; with a healthy one it attaches and starts no second.                                                    | `PRD.md:115` |
+| `REQ-F-BACKEND-1`   | Closing the window leaves the backend running, and the product's stop command stops the same backend.                                                                                                                | `PRD.md:119` |
+| `REQ-F-DEVTOOLS-1`  | The published application exposes no developer tools: no detached tools window at launch, no debugging port, no menu command and no keyboard shortcut that opens one.                                                | `PRD.md:123` |
+| `REQ-F-IDENTITY-1`  | The published application is named uniterra, carries the product's mark, has its own identifier and its own user-data location, and is never registered as, nor opens, the separately installed Harness application. | `PRD.md:127` |
+| `REQ-F-IDENTITY-2`  | The application answers the product's deep link and the sign-in completion link, bringing its own window forward.                                                                                                    | `PRD.md:131` |
+| `REQ-F-UPDATE-1`    | An update refuses while the published application is open, naming why; once it is closed the update replaces the application and leaves no second copy.                                                              | `PRD.md:135` |
+| `REQ-F-UPDATE-2`    | The published application never checks or installs an update from an upstream Harness channel.                                                                                                                       | `PRD.md:139` |
 | `REQ-F-UNINSTALL-1` | Uninstall refuses while the backend runs, and otherwise removes the published application, its registration and its record, leaving data unless purged; an application the product did not publish is never removed. | `PRD.md:143` |
-| `REQ-F-REFUSAL-1` | Every refused publish, launch or backend step prints one named sentence saying what failed and that nothing was opened, and leaves no state a later run would trust. | `PRD.md:147` |
-| `REQ-A-C-1` | The published application is produced by the same vendored build and packaging entry the installation owns; no product code contains a second packaging implementation. | `PRD.md:153` |
-| `REQ-A-C-2` | Every modification to the vendored tree is recorded in the vendor ledger with its hash, and the vendor audit passes with the divergence count this change adds. | `PRD.md:159` |
-| `REQ-A-C-3` | For one product home there is at most one running backend, its record has exactly one writer, and every starter takes the same start lock. | `PRD.md:165` |
-| `REQ-A-C-4` | The application and the CLI resolve the same product home; the application never resolves the home the independently installed Harness owns. | `PRD.md:171` |
-| `REQ-A-C-5` | The application's name, identifier, mark and URL schemes come from one brand source; no second hardcoded product name remains on the published path. | `PRD.md:177` |
-| `REQ-A-J-1` | The application's identity values are the product owner's ruling: name uniterra, identifier com.uniterra.desktop, schemes dsh and uniterra. | `PRD.md:183` |
+| `REQ-F-REFUSAL-1`   | Every refused publish, launch or backend step prints one named sentence saying what failed and that nothing was opened, and leaves no state a later run would trust.                                                 | `PRD.md:147` |
+| `REQ-A-C-1`         | The published application is produced by the same vendored build and packaging entry the installation owns; no product code contains a second packaging implementation.                                              | `PRD.md:153` |
+| `REQ-A-C-2`         | Every modification to the vendored tree is recorded in the vendor ledger with its hash, and the vendor audit passes with the divergence count this change adds.                                                      | `PRD.md:159` |
+| `REQ-A-C-3`         | For one product home there is at most one running backend, its record has exactly one writer, and every starter takes the same start lock.                                                                           | `PRD.md:165` |
+| `REQ-A-C-4`         | The application and the CLI resolve the same product home; the application never resolves the home the independently installed Harness owns.                                                                         | `PRD.md:171` |
+| `REQ-A-C-5`         | The application's name, identifier, mark and URL schemes come from one brand source; no second hardcoded product name remains on the published path.                                                                 | `PRD.md:177` |
+| `REQ-A-J-1`         | The application's identity values are the product owner's ruling: name uniterra, identifier com.uniterra.desktop, schemes dsh and uniterra.                                                                          | `PRD.md:183` |
 
 ## Defects the verification found
 
@@ -240,16 +240,16 @@ The plan's verification ran eighteen requirement cases and recorded eight findin
 were repaired in the same round, and their observations are in `VERIFY.md:255-343`. `D-1`, `D-2` and `D-5`
 were repaired before the owner's criterion was stated, because each broke a numbered requirement.
 
-| id | requirement | status | what it was |
-| --- | --- | --- | --- |
-| `D-1` | `REQ-F-UPDATE-1` | fixed | `uniterra update` never replaced the published application; it only restarted the gateway and synced the home |
-| `D-2` | `REQ-F-PUBLISH-2` | fixed | under an inherited `ELECTRON_RUN_AS_NODE=1` the verb reported success and opened nothing |
-| `D-3` | PRD §8 (unnumbered) | fixed by `D071` | About and the record carried the bundled shell's version, not the product's |
-| `D-4` | out of scope (`N3`) | fixed by `D071` | the shell's copy, the welcome page and the workspace title still named the other product |
-| `D-5` | `REQ-F-UPDATE-2` | fixed | a packaging run could have published a bundle carrying an app-side update feed |
-| `D-6` | PRD §4 F3 refusal path (unnumbered) | fixed by `D071` | an unprepared home waited out the 180 s budget before a generic dialog |
-| `D-7` | PRD §4 F5 wording | accepted | the refusal is `gateway-running` where the prose says `backend-running` |
-| `D-8` | `REQ-A-C-4` scope | fixed by `D071` | an explicit `DSH_HOME=~/.dsh` made the launch write into the other installation's home |
+| id    | requirement                         | status          | what it was                                                                                                   |
+| ----- | ----------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `D-1` | `REQ-F-UPDATE-1`                    | fixed           | `uniterra update` never replaced the published application; it only restarted the gateway and synced the home |
+| `D-2` | `REQ-F-PUBLISH-2`                   | fixed           | under an inherited `ELECTRON_RUN_AS_NODE=1` the verb reported success and opened nothing                      |
+| `D-3` | PRD §8 (unnumbered)                 | fixed by `D071` | About and the record carried the bundled shell's version, not the product's                                   |
+| `D-4` | out of scope (`N3`)                 | fixed by `D071` | the shell's copy, the welcome page and the workspace title still named the other product                      |
+| `D-5` | `REQ-F-UPDATE-2`                    | fixed           | a packaging run could have published a bundle carrying an app-side update feed                                |
+| `D-6` | PRD §4 F3 refusal path (unnumbered) | fixed by `D071` | an unprepared home waited out the 180 s budget before a generic dialog                                        |
+| `D-7` | PRD §4 F5 wording                   | accepted        | the refusal is `gateway-running` where the prose says `backend-running`                                       |
+| `D-8` | `REQ-A-C-4` scope                   | fixed by `D071` | an explicit `DSH_HOME=~/.dsh` made the launch write into the other installation's home                        |
 
 ## What the plan did not claim
 

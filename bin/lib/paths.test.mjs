@@ -8,11 +8,11 @@
  * the caller's explicit choice.
  */
 
+import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
 import { launcherOf } from './paths.mjs';
 
 /**

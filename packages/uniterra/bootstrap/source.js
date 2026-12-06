@@ -9,7 +9,16 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -43,7 +52,8 @@ export function sourceRootOf(env = process.env) {
   const explicit = env.UNITERRA_SOURCE_DIR;
   if (typeof explicit === 'string' && explicit !== '') return resolve(explicit);
   const data = env.XDG_DATA_HOME;
-  const base = typeof data === 'string' && data !== '' ? resolve(data) : join(homedir(), '.local', 'share');
+  const base =
+    typeof data === 'string' && data !== '' ? resolve(data) : join(homedir(), '.local', 'share');
   return join(base, 'uniterra', 'source');
 }
 
@@ -78,14 +88,15 @@ export async function downloadTo(url, target, io = {}) {
   let bytes = 0;
   let nextReport = 5;
   const body = Readable.fromWeb(response.body);
-  body.on('data', chunk => {
+  body.on('data', (chunk) => {
     hash.update(chunk);
     bytes += chunk.length;
     if (total === 0) return;
     const percent = Math.floor((bytes / total) * 100);
     if (percent < nextReport) return;
     nextReport = Math.min(100, Math.ceil((percent + 1) / 5) * 5);
-    if (percent < 100) io.report?.(`downloading ${String(percent)}% (${megabytes(bytes)} of ${megabytes(total)})`);
+    if (percent < 100)
+      io.report?.(`downloading ${String(percent)}% (${megabytes(bytes)} of ${megabytes(total)})`);
   });
   await pipeline(body, createWriteStream(target));
   io.report?.(`downloaded ${megabytes(bytes)}`);
@@ -105,10 +116,14 @@ export function extract(archive, directory) {
   mkdirSync(directory, { recursive: true });
   const result = spawnSync('tar', ['-xzf', archive, '-C', directory], { encoding: 'utf8' });
   if (result.error !== undefined) {
-    throw new Error(`cannot extract the archive with the machine's tar (${result.error.message}); install tar and run again`);
+    throw new Error(
+      `cannot extract the archive with the machine's tar (${result.error.message}); install tar and run again`,
+    );
   }
   if (result.status !== 0) {
-    throw new Error(`tar could not extract the archive (exit ${String(result.status)}): ${(result.stderr ?? '').trim()}`);
+    throw new Error(
+      `tar could not extract the archive (exit ${String(result.status)}): ${(result.stderr ?? '').trim()}`,
+    );
   }
 }
 
@@ -122,7 +137,9 @@ export function extract(archive, directory) {
 export function onlyEntryOf(directory) {
   const entries = readdirSync(directory);
   if (entries.length !== 1) {
-    throw new Error(`the archive extracted ${String(entries.length)} top-level entries, not one; refusing to guess which tree is the product`);
+    throw new Error(
+      `the archive extracted ${String(entries.length)} top-level entries, not one; refusing to guess which tree is the product`,
+    );
   }
   return join(directory, entries[0]);
 }
@@ -134,7 +151,9 @@ export function onlyEntryOf(directory) {
  */
 export function versionOf(root) {
   try {
-    const manifest = JSON.parse(readFileSync(join(root, 'packages', 'uniterra', 'package.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'packages', 'uniterra', 'package.json'), 'utf8'),
+    );
     return typeof manifest.version === 'string' ? manifest.version : undefined;
   } catch {
     return undefined;
@@ -149,11 +168,18 @@ export function versionOf(root) {
  * @returns {{ok: true} | {ok: false, reason: string}} the verdict.
  */
 export function verifies(root, version) {
-  if (!existsSync(join(root, 'bin', 'uniterra'))) return { ok: false, reason: 'it carries no bin/uniterra' };
-  if (!existsSync(join(root, 'manifests', 'bundled.json'))) return { ok: false, reason: 'it carries no manifests/bundled.json' };
-  if (!existsSync(join(root, 'scripts', 'build-vendored-dsh.mjs'))) return { ok: false, reason: 'it carries no scripts/build-vendored-dsh.mjs' };
+  if (!existsSync(join(root, 'bin', 'uniterra')))
+    return { ok: false, reason: 'it carries no bin/uniterra' };
+  if (!existsSync(join(root, 'manifests', 'bundled.json')))
+    return { ok: false, reason: 'it carries no manifests/bundled.json' };
+  if (!existsSync(join(root, 'scripts', 'build-vendored-dsh.mjs')))
+    return { ok: false, reason: 'it carries no scripts/build-vendored-dsh.mjs' };
   const declared = versionOf(root);
-  if (declared !== version) return { ok: false, reason: `its packages/uniterra/package.json declares ${String(declared)}, not ${version}` };
+  if (declared !== version)
+    return {
+      ok: false,
+      reason: `its packages/uniterra/package.json declares ${String(declared)}, not ${version}`,
+    };
   return { ok: true };
 }
 
@@ -195,7 +221,8 @@ export function writeRecord(root, record) {
  */
 export function reusable(root, version) {
   if (!existsSync(root)) return { reusable: false, reason: 'the source tree is absent' };
-  if (readRecord(root) === undefined) return { reusable: false, reason: 'the source tree has no completion record' };
+  if (readRecord(root) === undefined)
+    return { reusable: false, reason: 'the source tree has no completion record' };
   const verified = verifies(root, version);
   if (!verified.ok) return { reusable: false, reason: verified.reason };
   if (!existsSync(join(root, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js'))) {

@@ -32,8 +32,9 @@
  * `transport.mjs`.
  */
 
-import { CliError } from '../errors.mjs';
 import { MUTABLE_FIELDS, PORT_RANGE } from '../../../packages/uniterra/src/remote-record.js';
+import { CliError } from '../errors.mjs';
+import { subtaskKeys } from './keys.mjs';
 import {
   subtaskAdd,
   subtaskCurrent,
@@ -42,13 +43,21 @@ import {
   subtaskRemove,
   subtaskUse,
 } from './machines.mjs';
-import { subtaskKeys } from './keys.mjs';
 import { subtaskTest } from './test.mjs';
 import { subtaskConnect, subtaskDisconnect } from './tunnel.mjs';
 
 /** The subcommands, in the order `help remote` presents them. */
 export const REMOTE_SUBCOMMANDS = [
-  'list', 'keys', 'add', 'edit', 'test', 'use', 'current', 'connect', 'disconnect', 'remove',
+  'list',
+  'keys',
+  'add',
+  'edit',
+  'test',
+  'use',
+  'current',
+  'connect',
+  'disconnect',
+  'remove',
 ];
 
 /**
@@ -80,23 +89,38 @@ export async function commandRemote(args, { home, stdin }) {
     return 0;
   }
   switch (first) {
-    case 'list': return subtaskList(home, rest);
-    case 'keys': return subtaskKeys(rest);
-    case 'current': return subtaskCurrent(home, rest);
-    case 'add': return subtaskAdd(home, rest, stdin);
-    case 'edit': return subtaskEdit(home, rest);
-    case 'remove': return subtaskRemove(home, rest);
-    case 'use': return subtaskUse(home, rest);
-    case 'test': return subtaskTest(home, rest, stdin);
-    case 'connect': return subtaskConnect(home, rest, stdin);
-    case 'disconnect': return subtaskDisconnect(home, rest);
+    case 'list':
+      return subtaskList(home, rest);
+    case 'keys':
+      return subtaskKeys(rest);
+    case 'current':
+      return subtaskCurrent(home, rest);
+    case 'add':
+      return subtaskAdd(home, rest, stdin);
+    case 'edit':
+      return subtaskEdit(home, rest);
+    case 'remove':
+      return subtaskRemove(home, rest);
+    case 'use':
+      return subtaskUse(home, rest);
+    case 'test':
+      return subtaskTest(home, rest, stdin);
+    case 'connect':
+      return subtaskConnect(home, rest, stdin);
+    case 'disconnect':
+      return subtaskDisconnect(home, rest);
     default: {
-      const near = REMOTE_SUBCOMMANDS.filter(name => name.startsWith(first.slice(0, 2)));
-      throw new CliError('unknown-subcommand', `unknown remote subcommand ${JSON.stringify(first)}`, {
-        hint: near.length === 0
-          ? 'run `uniterra help remote` for the subcommand list'
-          : `did you mean ${near.map(name => `\`${name}\``).join(', ')}?`,
-      });
+      const near = REMOTE_SUBCOMMANDS.filter((name) => name.startsWith(first.slice(0, 2)));
+      throw new CliError(
+        'unknown-subcommand',
+        `unknown remote subcommand ${JSON.stringify(first)}`,
+        {
+          hint:
+            near.length === 0
+              ? 'run `uniterra help remote` for the subcommand list'
+              : `did you mean ${near.map((name) => `\`${name}\``).join(', ')}?`,
+        },
+      );
     }
   }
 }

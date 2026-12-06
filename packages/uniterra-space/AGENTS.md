@@ -18,23 +18,23 @@ is visible in the profile rather than hidden in a conditional.
 
 ## Entry points
 
-| Entry point | Invocation | Site |
-| --- | --- | --- |
-| Host half, bundle identity | `name`, `inject` | `packages/uniterra-space/src/index.js:31`, `:34` |
-| Host half, mount | `apply(ctx)` | `packages/uniterra-space/src/index.js:122` |
-| Host half, HTTP | `GET /uniterra/space/banner`, `POST /uniterra/space/dismiss` | `packages/uniterra-space/src/index.js:37`, `:40`; routes at `:129`, `:135` |
-| Browser half, mount | the client module's `apply` | `packages/uniterra-space/client/client.js:129` |
-| Browser half, fetch | `fetch(BANNER_PATH)`, `fetch(DISMISS_PATH)` | `packages/uniterra-space/client/client.js:43`, `:59` |
+| Entry point                | Invocation                                                   | Site                                                                       |
+| -------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Host half, bundle identity | `name`, `inject`                                             | `packages/uniterra-space/src/index.js:31`, `:34`                           |
+| Host half, mount           | `apply(ctx)`                                                 | `packages/uniterra-space/src/index.js:122`                                 |
+| Host half, HTTP            | `GET /uniterra/space/banner`, `POST /uniterra/space/dismiss` | `packages/uniterra-space/src/index.js:37`, `:40`; routes at `:129`, `:135` |
+| Browser half, mount        | the client module's `apply`                                  | `packages/uniterra-space/client/client.js:129`                             |
+| Browser half, fetch        | `fetch(BANNER_PATH)`, `fetch(DISMISS_PATH)`                  | `packages/uniterra-space/client/client.js:43`, `:59`                       |
 
 ## Branches
 
-| id | branch | behaviour (observable) | trigger (quoted) | site | example | notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `B01` | quiet | the window renders nothing and no request reaches the host | `bannerVerdictOf` returns nothing to show | `bin/lib/banner.mjs:131` | a machine under both thresholds | the default path |
-| `B02` | show | one banner renders with the total, the reclaimable figure and two buttons | `shownCount < SHOWN_LIMIT` and a threshold crossed | `bin/lib/banner.mjs:131` | 12 GB total with 5.2 GB reclaimable | |
-| `B03` | silent after one | the banner does not render again until the person answers or 30 days pass | `shownCount >= SHOWN_LIMIT` | `bin/lib/banner.mjs:47`, `:131` | a second launch after the first banner | `SHOWN_LIMIT` is asserted directly by a test |
-| `B04` | dismissed | the dismissal is remembered and a 2 GB growth re-opens the question | the person presses "不用了" | `bin/lib/banner.mjs:202` | dismiss, then reclaim 3 GB less | the footprint at dismissal is recorded beside it |
-| `B05` | host unreachable | the window renders nothing and the terminal keeps working | the fetch rejects | `packages/uniterra-space/client/client.js:43` | the gateway stopped between launch and fetch | |
+| id    | branch           | behaviour (observable)                                                    | trigger (quoted)                                   | site                                          | example                                      | notes                                            |
+| ----- | ---------------- | ------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------ |
+| `B01` | quiet            | the window renders nothing and no request reaches the host                | `bannerVerdictOf` returns nothing to show          | `bin/lib/banner.mjs:131`                      | a machine under both thresholds              | the default path                                 |
+| `B02` | show             | one banner renders with the total, the reclaimable figure and two buttons | `shownCount < SHOWN_LIMIT` and a threshold crossed | `bin/lib/banner.mjs:131`                      | 12 GB total with 5.2 GB reclaimable          |                                                  |
+| `B03` | silent after one | the banner does not render again until the person answers or 30 days pass | `shownCount >= SHOWN_LIMIT`                        | `bin/lib/banner.mjs:47`, `:131`               | a second launch after the first banner       | `SHOWN_LIMIT` is asserted directly by a test     |
+| `B04` | dismissed        | the dismissal is remembered and a 2 GB growth re-opens the question       | the person presses "不用了"                        | `bin/lib/banner.mjs:202`                      | dismiss, then reclaim 3 GB less              | the footprint at dismissal is recorded beside it |
+| `B05` | host unreachable | the window renders nothing and the terminal keeps working                 | the fetch rejects                                  | `packages/uniterra-space/client/client.js:43` | the gateway stopped between launch and fetch |                                                  |
 
 ## Invariants and traps
 
@@ -62,7 +62,7 @@ pnpm run test:unit
 
 The client test is the one that matters: it loads the shipped module, gives it a React stub that actually
 holds state, answers the fetch, and asserts that something was drawn — a title, a body and two buttons. A
-test that asserts the component *declares* a banner is not evidence that a banner appears.
+test that asserts the component _declares_ a banner is not evidence that a banner appears.
 
 ## Nested package roots
 

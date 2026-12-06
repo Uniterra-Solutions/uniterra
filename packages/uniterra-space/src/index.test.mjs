@@ -12,11 +12,10 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, describe, it } from 'node:test';
-
-import { writeFootprint } from '../../../bin/lib/footprint.mjs';
+import { fileURLToPath } from 'node:url';
 import { writeSpaceState } from '../../../bin/lib/banner.mjs';
+import { writeFootprint } from '../../../bin/lib/footprint.mjs';
 import { apply } from './index.js';
 
 const GB = 1024 ** 3;
@@ -44,13 +43,27 @@ function measured(path, total, reclaimable) {
     measuredAt: new Date().toISOString(),
     entries: [
       {
-        id: 'application', label: 'Application', path: join(path, 'app'), kind: 'in-use',
-        bytes: total, entries: 1, measuredAt: new Date().toISOString(),
+        id: 'application',
+        label: 'Application',
+        path: join(path, 'app'),
+        kind: 'in-use',
+        bytes: total,
+        entries: 1,
+        measuredAt: new Date().toISOString(),
       },
-      ...(reclaimable === 0 ? [] : [{
-        id: 'build-output/1.0.2', label: 'Build output', path: join(path, 'build'), kind: 'rebuildable',
-        bytes: reclaimable, entries: 1, measuredAt: new Date().toISOString(),
-      }]),
+      ...(reclaimable === 0
+        ? []
+        : [
+            {
+              id: 'build-output/1.0.2',
+              label: 'Build output',
+              path: join(path, 'build'),
+              kind: 'rebuildable',
+              bytes: reclaimable,
+              entries: 1,
+              measuredAt: new Date().toISOString(),
+            },
+          ]),
     ],
   });
 }
@@ -110,27 +123,34 @@ describe('the bundle mounts where a window exists', () => {
     let injected = false;
     apply({
       profileContext: undefined,
-      inject() { injected = true; return () => {}; },
+      inject() {
+        injected = true;
+        return () => {};
+      },
     });
     assert.equal(injected, false, 'without a home there is nothing to read');
   });
 
   it('is declared in the manifest, and so reaches the profiles that serve a window', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'manifests', 'bundled.json'), 'utf8'));
-    const member = manifest.members.find(entry => entry.id === 'space');
+    const member = manifest.members.find((entry) => entry.id === 'space');
     assert.notEqual(member, undefined, 'the bundle must be a manifest member');
     assert.equal(member.bundle, 'uniterra-space');
     assert.deepEqual(member.profiles.sort(), ['desktop', 'gateway']);
   });
 
   it('declares a browser half, so the window can load it', () => {
-    const manifest = JSON.parse(readFileSync(join(repoRoot, 'packages', 'uniterra-space', 'package.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(repoRoot, 'packages', 'uniterra-space', 'package.json'), 'utf8'),
+    );
     assert.equal(manifest.dsh?.client?.platform, 'web');
     assert.equal(manifest.exports['./client'], './client/client.js');
   });
 
   it('is in the generated desktop profile, which is the window a person opens', () => {
-    const profile = JSON.parse(readFileSync(join(repoRoot, 'profiles', 'desktop', 'package.json'), 'utf8'));
+    const profile = JSON.parse(
+      readFileSync(join(repoRoot, 'profiles', 'desktop', 'package.json'), 'utf8'),
+    );
     const bundles = JSON.stringify(profile);
     assert.equal(bundles.includes('uniterra-space'), true);
   });
@@ -167,7 +187,10 @@ describe('what the window is told', () => {
   it('says the record is from another version rather than that nothing was measured', async () => {
     const h = home();
     mkdirSync(join(h, 'occupancy'), { recursive: true });
-    writeFileSync(join(h, 'occupancy', 'footprint.json'), '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}');
+    writeFileSync(
+      join(h, 'occupancy', 'footprint.json'),
+      '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}',
+    );
     const { routes } = mount(h);
     const answer = await askBanner(routes);
     assert.equal(answer.show, false);
@@ -201,7 +224,10 @@ describe('what the window is told', () => {
     const { routes } = mount(h);
     const answer = await askBanner(routes);
     assert.equal(answer.totalBytes, 25 * GB);
-    assert.equal(answer.measuredAt, JSON.parse(readFileSync(join(h, 'occupancy', 'footprint.json'), 'utf8')).measuredAt);
+    assert.equal(
+      answer.measuredAt,
+      JSON.parse(readFileSync(join(h, 'occupancy', 'footprint.json'), 'utf8')).measuredAt,
+    );
   });
 
   it('says no again once the person said not now', async () => {

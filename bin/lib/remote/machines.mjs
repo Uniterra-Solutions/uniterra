@@ -37,12 +37,21 @@ import {
   printResult,
   readOrReport,
 } from './arguments.mjs';
-import { transport } from './transport.mjs';
 import { reachFor } from './seek.mjs';
+import { transport } from './transport.mjs';
 
 /** The options `add` and `edit` read a value from. */
 const ENTRY_VALUE_FLAGS = [
-  'name', 'host', 'user', 'auth', 'port', 'local-port', 'remote-port', 'key', 'credential', 'remote-home',
+  'name',
+  'host',
+  'user',
+  'auth',
+  'port',
+  'local-port',
+  'remote-port',
+  'key',
+  'credential',
+  'remote-home',
 ];
 
 /**
@@ -74,17 +83,31 @@ async function credentialAccess() {
 export function subtaskList(home, args) {
   const record = readOrReport(home, args);
   if (record === undefined) return FAILED;
-  printResult(args, {
-    ok: true,
-    current: record.current,
-    connections: record.connections.map(entry => ({
-      name: entry.name, host: entry.host, user: entry.user, port: entry.port,
-      auth: entry.auth.kind, localPort: entry.localPort, remotePort: entry.remotePort,
-      current: entry.name === record.current,
-    })),
-  }, record.connections.length === 0
-    ? ['uniterra: no machines are set up yet. Add one with `uniterra remote add --name <name> --host <host> --user <user> --auth key`.']
-    : record.connections.map(entry => `${entry.name === record.current ? '*' : ' '} ${entry.name}  ${entry.user}@${entry.host}:${entry.port}  (${entry.auth.kind})`));
+  printResult(
+    args,
+    {
+      ok: true,
+      current: record.current,
+      connections: record.connections.map((entry) => ({
+        name: entry.name,
+        host: entry.host,
+        user: entry.user,
+        port: entry.port,
+        auth: entry.auth.kind,
+        localPort: entry.localPort,
+        remotePort: entry.remotePort,
+        current: entry.name === record.current,
+      })),
+    },
+    record.connections.length === 0
+      ? [
+          'uniterra: no machines are set up yet. Add one with `uniterra remote add --name <name> --host <host> --user <user> --auth key`.',
+        ]
+      : record.connections.map(
+          (entry) =>
+            `${entry.name === record.current ? '*' : ' '} ${entry.name}  ${entry.user}@${entry.host}:${entry.port}  (${entry.auth.kind})`,
+        ),
+  );
   return 0;
 }
 
@@ -95,8 +118,9 @@ export function subtaskCurrent(home, args) {
   // "No machine" is a fact, not a failure: a user who only uses this computer
   // is in the ordinary state, and reporting it as an error would be wrong.
   const shown = machines.current;
-  printResult(args, { ok: true, current: shown, local: shown === null },
-    [shown === null ? 'uniterra: this computer' : `uniterra: now showing ${shown}`]);
+  printResult(args, { ok: true, current: shown, local: shown === null }, [
+    shown === null ? 'uniterra: this computer' : `uniterra: now showing ${shown}`,
+  ]);
   return 0;
 }
 
@@ -105,18 +129,25 @@ export function subtaskUse(home, args) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   if (hasFlag(args, 'local')) {
-    updateRemoteRecord({ home, change: record => ({ ...record, current: null }) });
-    printResult(args, { ok: true, current: null, local: true }, ['uniterra: now showing this computer']);
+    updateRemoteRecord({ home, change: (record) => ({ ...record, current: null }) });
+    printResult(args, { ok: true, current: null, local: true }, [
+      'uniterra: now showing this computer',
+    ]);
     return 0;
   }
   const name = positionalsOf(args, [])[0];
-  const existing = read.connections.find(entry => entry.name === name);
+  const existing = read.connections.find((entry) => entry.name === name);
   if (existing === undefined) {
-    fail(args, 'not-found', { name: name ?? '', available: read.connections.map(one => one.name).join(', ') });
+    fail(args, 'not-found', {
+      name: name ?? '',
+      available: read.connections.map((one) => one.name).join(', '),
+    });
     return FAILED;
   }
-  updateRemoteRecord({ home, change: record => ({ ...record, current: existing.name }) });
-  printResult(args, { ok: true, current: existing.name }, [`uniterra: now showing ${existing.name}`]);
+  updateRemoteRecord({ home, change: (record) => ({ ...record, current: existing.name }) });
+  printResult(args, { ok: true, current: existing.name }, [
+    `uniterra: now showing ${existing.name}`,
+  ]);
   return 0;
 }
 
@@ -142,8 +173,14 @@ async function entryFromArgs(args, existing, home, taken) {
     return undefined;
   }
   const port = Number(optionValue(args, 'port') ?? existing?.port ?? 22);
-  const localPort = Number(optionValue(args, 'local-port') ?? existing?.localPort ?? await pickFreeLocalPort({ taken }));
-  const remotePort = Number(optionValue(args, 'remote-port') ?? existing?.remotePort ?? await pickFreeLocalPort({ taken: new Set([...taken, localPort]) }));
+  const localPort = Number(
+    optionValue(args, 'local-port') ?? existing?.localPort ?? (await pickFreeLocalPort({ taken })),
+  );
+  const remotePort = Number(
+    optionValue(args, 'remote-port') ??
+      existing?.remotePort ??
+      (await pickFreeLocalPort({ taken: new Set([...taken, localPort]) })),
+  );
   if (!isPortInRange(localPort)) {
     fail(args, 'local-port-in-use', { port: localPort, name });
     return undefined;
@@ -196,12 +233,15 @@ export function pinHostKey({ home, name, fingerprint }) {
     return { pinned: false, detail: 'the host key was not read, so there was nothing to keep' };
   }
   try {
-    updateRemoteRecord({ home, change: record => ({
-      current: record.current,
-      connections: record.connections.map(entry => (
-        entry.name === name ? { ...entry, hostKeyFingerprint: fingerprint } : entry
-      )),
-    }) });
+    updateRemoteRecord({
+      home,
+      change: (record) => ({
+        current: record.current,
+        connections: record.connections.map((entry) =>
+          entry.name === name ? { ...entry, hostKeyFingerprint: fingerprint } : entry,
+        ),
+      }),
+    });
   } catch (error) {
     return { pinned: false, detail: String(error?.message ?? error) };
   }
@@ -213,11 +253,11 @@ export async function subtaskAdd(home, args, input) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = optionValue(args, 'name');
-  if (name !== undefined && read.connections.some(entry => entry.name === name)) {
+  if (name !== undefined && read.connections.some((entry) => entry.name === name)) {
     fail(args, 'already-added', { name });
     return FAILED;
   }
-  const taken = new Set(read.connections.map(entry => entry.localPort));
+  const taken = new Set(read.connections.map((entry) => entry.localPort));
   const entry = await entryFromArgs(args, undefined, home, taken);
   if (entry === undefined) return FAILED;
   const credentials = await credentialAccess();
@@ -225,18 +265,27 @@ export async function subtaskAdd(home, args, input) {
   // asked for it to be remembered, and the name it is filed under is recorded so
   // the record still names a secret rather than carrying one.
   const remember = hasFlag(args, 'remember');
-  if (remember) entry.auth.credentialRef = entry.auth.credentialRef ?? credentials.nameOf(entry.name);
+  if (remember)
+    entry.auth.credentialRef = entry.auth.credentialRef ?? credentials.nameOf(entry.name);
   try {
-    updateRemoteRecord({ home, change: record => ({
-      current: record.current,
-      connections: [...record.connections, entry],
-    }) });
+    updateRemoteRecord({
+      home,
+      change: (record) => ({
+        current: record.current,
+        connections: [...record.connections, entry],
+      }),
+    });
   } catch (error) {
     return fail(args, 'write-failed', {}, { detail: String(error.message) });
   }
   if (!remember) {
-    printResult(args, { ok: true, added: entry.name, localPort: entry.localPort, remotePort: entry.remotePort },
-      [`uniterra: added ${entry.name} (${entry.user}@${entry.host}:${entry.port}), local port ${String(entry.localPort)}`]);
+    printResult(
+      args,
+      { ok: true, added: entry.name, localPort: entry.localPort, remotePort: entry.remotePort },
+      [
+        `uniterra: added ${entry.name} (${entry.user}@${entry.host}:${entry.port}), local port ${String(entry.localPort)}`,
+      ],
+    );
     return 0;
   }
   const { askSecret } = await import('./secret.mjs');
@@ -244,19 +293,32 @@ export async function subtaskAdd(home, args, input) {
   if (secret === undefined) {
     // The machine is in the list and nothing was stored. Saying so is the truth:
     // "remembered" and "added but asks every time" are different promises.
-    printResult(args, { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: false },
-      [`uniterra: added ${entry.name}; nothing was typed, so no secret was stored`]);
+    printResult(
+      args,
+      { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: false },
+      [`uniterra: added ${entry.name}; nothing was typed, so no secret was stored`],
+    );
     return 0;
   }
   const stored = await credentials.storeStored({ ref: entry.auth.credentialRef, secret });
   if (!stored.ok) {
-    return fail(args, 'credential-store-failed', { name: entry.name }, {
-      added: entry.name,
-      detail: stored.detail,
-    });
+    return fail(
+      args,
+      'credential-store-failed',
+      { name: entry.name },
+      {
+        added: entry.name,
+        detail: stored.detail,
+      },
+    );
   }
-  printResult(args, { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: true },
-    [`uniterra: added ${entry.name}; the secret is in this system's credential store, not in the list of machines`]);
+  printResult(
+    args,
+    { ok: true, added: entry.name, credentialRef: entry.auth.credentialRef, stored: true },
+    [
+      `uniterra: added ${entry.name}; the secret is in this system's credential store, not in the list of machines`,
+    ],
+  );
   return 0;
 }
 
@@ -265,20 +327,31 @@ export async function subtaskEdit(home, args) {
   const read = readOrReport(home, args);
   if (read === undefined) return FAILED;
   const name = optionValue(args, 'name') ?? positionalsOf(args, ENTRY_VALUE_FLAGS)[0];
-  const existing = read.connections.find(entry => entry.name === name);
+  const existing = read.connections.find((entry) => entry.name === name);
   if (existing === undefined) {
-    fail(args, 'not-found', { name: name ?? '', available: read.connections.map(one => one.name).join(', ') });
+    fail(args, 'not-found', {
+      name: name ?? '',
+      available: read.connections.map((one) => one.name).join(', '),
+    });
     return FAILED;
   }
-  const taken = new Set(read.connections.filter(entry => entry.name !== existing.name).map(entry => entry.localPort));
+  const taken = new Set(
+    read.connections
+      .filter((entry) => entry.name !== existing.name)
+      .map((entry) => entry.localPort),
+  );
   const entry = await entryFromArgs(args, existing, home, taken);
   if (entry === undefined) return FAILED;
-  updateRemoteRecord({ home, change: record => ({
-    current: record.current === existing.name ? entry.name : record.current,
-    connections: record.connections.map(one => one.name === existing.name ? entry : one),
-  }) });
-  printResult(args, { ok: true, edited: entry.name },
-    [`uniterra: ${entry.name} updated (${entry.user}@${entry.host}:${entry.port})`]);
+  updateRemoteRecord({
+    home,
+    change: (record) => ({
+      current: record.current === existing.name ? entry.name : record.current,
+      connections: record.connections.map((one) => (one.name === existing.name ? entry : one)),
+    }),
+  });
+  printResult(args, { ok: true, edited: entry.name }, [
+    `uniterra: ${entry.name} updated (${entry.user}@${entry.host}:${entry.port})`,
+  ]);
   return 0;
 }
 
@@ -288,17 +361,23 @@ export async function subtaskRemove(home, args) {
   if (read === undefined) return FAILED;
   const positionals = positionalsOf(args, ['credential']);
   const name = positionals[0];
-  const existing = read.connections.find(entry => entry.name === name);
+  const existing = read.connections.find((entry) => entry.name === name);
   if (existing === undefined) {
-    fail(args, 'not-found', { name: name ?? '', available: read.connections.map(one => one.name).join(', ') });
+    fail(args, 'not-found', {
+      name: name ?? '',
+      available: read.connections.map((one) => one.name).join(', '),
+    });
     return FAILED;
   }
-  updateRemoteRecord({ home, change: record => ({
-    // Removing the machine in use clears `current` in the same write, so no
-    // reader can see a current naming a machine that is gone.
-    current: record.current === name ? null : record.current,
-    connections: record.connections.filter(entry => entry.name !== name),
-  }) });
+  updateRemoteRecord({
+    home,
+    change: (record) => ({
+      // Removing the machine in use clears `current` in the same write, so no
+      // reader can see a current naming a machine that is gone.
+      current: record.current === name ? null : record.current,
+      connections: record.connections.filter((entry) => entry.name !== name),
+    }),
+  });
   const forget = hasFlag(args, 'forget-credential');
   const credentialRef = existing.auth.credentialRef;
 
@@ -313,35 +392,53 @@ export async function subtaskRemove(home, args) {
       // The sentence a person reads comes from the shared table. Whether the
       // machine also left the list is said separately, by `forgotMachine`, so
       // the sentence never has to explain the half that did work.
-      return fail(args, 'credential-delete-failed', { name: name ?? '', credentialRef: credentialRef ?? '' }, {
-        forgotMachine: true,
-        removed: name,
-        credentialRef: credentialRef,
-        detail: deleted.detail,
-      });
+      return fail(
+        args,
+        'credential-delete-failed',
+        { name: name ?? '', credentialRef: credentialRef ?? '' },
+        {
+          forgotMachine: true,
+          removed: name,
+          credentialRef: credentialRef,
+          detail: deleted.detail,
+        },
+      );
     }
-    printResult(args, { ok: true, removed: name, forgotMachine: true, credentialDeleted: deleted.deleted, credentialRef: credentialRef },
+    printResult(
+      args,
+      {
+        ok: true,
+        removed: name,
+        forgotMachine: true,
+        credentialDeleted: deleted.deleted,
+        credentialRef: credentialRef,
+      },
       [
         `uniterra: removed ${name}`,
         deleted.deleted
           ? 'uniterra: the stored credential was deleted too'
           : 'uniterra: nothing had to be deleted, because no credential was stored',
-      ]);
+      ],
+    );
     return 0;
   }
 
-  printResult(args, {
-    ok: true,
-    removed: name,
-    forgotMachine: true,
-    credentialKept: credentialRef !== null,
-    credentialRef: credentialRef,
-  }, [
-    `uniterra: removed ${name}`,
-    credentialRef === null
-      ? 'uniterra: this machine used no stored credential, so there was none to keep'
-      : 'uniterra: any stored credential was kept; pass --forget-credential to delete it',
-  ]);
+  printResult(
+    args,
+    {
+      ok: true,
+      removed: name,
+      forgotMachine: true,
+      credentialKept: credentialRef !== null,
+      credentialRef: credentialRef,
+    },
+    [
+      `uniterra: removed ${name}`,
+      credentialRef === null
+        ? 'uniterra: this machine used no stored credential, so there was none to keep'
+        : 'uniterra: any stored credential was kept; pass --forget-credential to delete it',
+    ],
+  );
   return 0;
 }
 

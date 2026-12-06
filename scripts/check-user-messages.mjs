@@ -20,12 +20,12 @@
  * one is not silently absorbed.
  */
 
-import { readFileSync, existsSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const label = '[user-messages]'
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const label = '[user-messages]';
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * The words a person must never have to read in a failure. Each is a name this
@@ -44,7 +44,7 @@ const FORBIDDEN = [
   'the vendored tree',
   'loopback',
   'profile',
-]
+];
 
 /**
  * The words the requirement names, transcribed from PRD REQ-A-C-2.
@@ -53,9 +53,15 @@ const FORBIDDEN = [
  * compares the two, rather than passing unnoticed.
  */
 export const PRD_FORBIDDEN = [
-  'record', 'home', 'state.json', 'gateway-unverified', 'process <pid>',
-  'the vendored tree', 'loopback', 'profile',
-]
+  'record',
+  'home',
+  'state.json',
+  'gateway-unverified',
+  'process <pid>',
+  'the vendored tree',
+  'loopback',
+  'profile',
+];
 
 /**
  * The files that carry messages a person reads. A failure printed by any of
@@ -95,7 +101,7 @@ const SOURCES = [
   'bin/lib/retired-im.mjs',
   'packages/uniterra/bootstrap/install-report.mjs',
   'packages/uniterra/bootstrap/main.js',
-]
+];
 
 /**
  * The lines that are user-facing sentences rather than code.
@@ -108,21 +114,23 @@ const SOURCES = [
  * @returns {{line: number, text: string}[]} the sentences.
  */
 function sentencesOf(source) {
-  const sentences = []
-  const lines = source.split('\n')
+  const sentences = [];
+  const lines = source.split('\n');
   lines.forEach((text, index) => {
-    const trimmed = text.trim()
-    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return
+    const trimmed = text.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
     // A quoted string that reads like a sentence: it carries a space and enough
     // letters to be prose rather than an identifier.
-    for (const match of text.matchAll(/'([^'\\]*(?:\\.[^'\\]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`|"([^"\\]*(?:\\.[^"\\]*)*)"/gu)) {
-      const value = match[1] ?? match[2] ?? match[3] ?? ''
-      if (!/\s/u.test(value)) continue
-      if (!/[a-z]{3}/iu.test(value)) continue
-      sentences.push({ line: index + 1, text: value })
+    for (const match of text.matchAll(
+      /'([^'\\]*(?:\\.[^'\\]*)*)'|`([^`\\]*(?:\\.[^`\\]*)*)`|"([^"\\]*(?:\\.[^"\\]*)*)"/gu,
+    )) {
+      const value = match[1] ?? match[2] ?? match[3] ?? '';
+      if (!/\s/u.test(value)) continue;
+      if (!/[a-z]{3}/iu.test(value)) continue;
+      sentences.push({ line: index + 1, text: value });
     }
-  })
-  return sentences
+  });
+  return sentences;
 }
 
 /**
@@ -132,59 +140,77 @@ function sentencesOf(source) {
  * @returns {boolean} whether it is prose.
  */
 function isProse(text) {
-  const trimmed = text.trim()
-  if (trimmed === '') return false
-  if (/^[`$]/u.test(trimmed)) return false
-  if (/^[./~]/u.test(trimmed)) return false
+  const trimmed = text.trim();
+  if (trimmed === '') return false;
+  if (/^[`$]/u.test(trimmed)) return false;
+  if (/^[./~]/u.test(trimmed)) return false;
   // A shell command handed to a program is not a sentence a person reads, but
   // "uniterra cannot read ..." is: the product's own name opens most of the
   // sentences it prints, so a prefix rule would have skipped nearly all of them.
   // A command is recognisable by having no sentence punctuation and no capital
   // letter after the command name.
-  if (/^[a-z-]+(?:\s+[a-z-]+)*$/u.test(trimmed)) return false
-  return true
+  if (/^[a-z-]+(?:\s+[a-z-]+)*$/u.test(trimmed)) return false;
+  return true;
 }
 
-const violations = []
-let sentences = 0
+const violations = [];
+let sentences = 0;
 for (const relativePath of SOURCES) {
-  const path = join(repoRoot, relativePath)
+  const path = join(repoRoot, relativePath);
   if (!existsSync(path)) {
-    violations.push({ file: relativePath, line: 0, rule: 'missing-source', message: 'a file this check reads does not exist' })
-    continue
+    violations.push({
+      file: relativePath,
+      line: 0,
+      rule: 'missing-source',
+      message: 'a file this check reads does not exist',
+    });
+    continue;
   }
-  const source = readFileSync(path, 'utf8')
+  const source = readFileSync(path, 'utf8');
   for (const sentence of sentencesOf(source)) {
-    if (!isProse(sentence.text)) continue
-    sentences += 1
+    if (!isProse(sentence.text)) continue;
+    sentences += 1;
     for (const word of FORBIDDEN) {
       // An environment variable is a name the person may have to type, and
       // `DSH_HOME` is not the internal noun "home" — matching inside an
       // upper-case name would make the gate cry wolf about a string the user
       // legitimately needs.
       const haystack = sentence.text.replace(/\b[A-Z][A-Z0-9_]{2,}\b/gu, '');
-      if (!haystack.toLowerCase().includes(word)) continue
+      if (!haystack.toLowerCase().includes(word)) continue;
       violations.push({
         file: relativePath,
         line: sentence.line,
         rule: 'internal-noun',
         message: `a sentence a person reads contains ${JSON.stringify(word)}: ${JSON.stringify(sentence.text)}`,
-      })
+      });
     }
   }
 }
 
 if (sentences === 0) {
-  violations.push({ file: SOURCES[0], line: 0, rule: 'empty-scan', message: 'this check found no user-facing sentence at all, so it proves nothing' })
+  violations.push({
+    file: SOURCES[0],
+    line: 0,
+    rule: 'empty-scan',
+    message: 'this check found no user-facing sentence at all, so it proves nothing',
+  });
 }
 
 if (violations.length > 0) {
   for (const violation of violations) {
-    console.error(`${label} ${violation.file}:${String(violation.line)}: ${violation.rule}: ${violation.message}`)
+    console.error(
+      `${label} ${violation.file}:${String(violation.line)}: ${violation.rule}: ${violation.message}`,
+    );
   }
-  console.error(`${label} FAIL (${String(violations.length)} violation${violations.length === 1 ? '' : 's'})`)
-  process.exit(1)
+  console.error(
+    `${label} FAIL (${String(violations.length)} violation${violations.length === 1 ? '' : 's'})`,
+  );
+  process.exit(1);
 }
 
-console.log(`${label} read ${String(SOURCES.length)} files and ${String(sentences)} user-facing sentences`)
-console.log(`${label} ok — no user-facing sentence uses ${FORBIDDEN.map(word => JSON.stringify(word)).join(', ')}`)
+console.log(
+  `${label} read ${String(SOURCES.length)} files and ${String(sentences)} user-facing sentences`,
+);
+console.log(
+  `${label} ok — no user-facing sentence uses ${FORBIDDEN.map((word) => JSON.stringify(word)).join(', ')}`,
+);

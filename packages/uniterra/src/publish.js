@@ -10,12 +10,17 @@
  * rather than installed and opened.
  */
 
-import { existsSync, statSync } from 'node:fs'
-import { appRecordPath, judgeAppState, writeAppRecord } from './app-record.js'
-import { PRODUCT_IDENTIFIER, PRODUCT_NAME, PRODUCT_VERSION, packagingEnvironment } from './brand.js'
-import { bundleExecutablePath, bundleFacts, hasUpdateFeed, shellDigest } from './bundle.js'
-import { packagedAppPath } from './repository.js'
-import { runOnTerminal } from './process.js'
+import { existsSync, statSync } from 'node:fs';
+import { appRecordPath, judgeAppState, writeAppRecord } from './app-record.js';
+import {
+  PRODUCT_IDENTIFIER,
+  PRODUCT_NAME,
+  PRODUCT_VERSION,
+  packagingEnvironment,
+} from './brand.js';
+import { bundleExecutablePath, bundleFacts, hasUpdateFeed, shellDigest } from './bundle.js';
+import { runOnTerminal } from './process.js';
+import { packagedAppPath } from './repository.js';
 
 /**
  * A thrown value as one line, without losing a message that is not an `Error`.
@@ -23,8 +28,8 @@ import { runOnTerminal } from './process.js'
  * @returns its text.
  */
 function describe(error) {
-  if (error instanceof Error) return error.message
-  return String(error)
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 /**
@@ -33,8 +38,8 @@ function describe(error) {
  * @returns `exit 3`, or `signal SIGINT` when a signal ended it.
  */
 function endedAs(outcome) {
-  if (outcome.signal !== null) return `signal ${outcome.signal}`
-  return `exit ${String(outcome.status)}`
+  if (outcome.signal !== null) return `signal ${outcome.signal}`;
+  return `exit ${String(outcome.status)}`;
 }
 
 /**
@@ -49,12 +54,12 @@ function endedAs(outcome) {
  * @returns the variables that carry the recorded commit, empty for a Git checkout.
  */
 export function buildProvenance(repository) {
-  if (repository.recordedCommit === undefined) return {}
+  if (repository.recordedCommit === undefined) return {};
   return {
     DSH_DESKTOP_BUILD_COMMIT: repository.recordedCommit,
     DSH_DESKTOP_BUILD_DIRTY: '0',
     DSH_CLIENT_COMMIT_HASH: repository.recordedCommit,
-  }
+  };
 }
 
 /**
@@ -71,7 +76,7 @@ export function publishedAppState({ home, repository }) {
     productName: PRODUCT_NAME,
     identifier: PRODUCT_IDENTIFIER,
     shellDigest: shellDigest(repository),
-  })
+  });
 }
 
 /**
@@ -87,44 +92,82 @@ export function publishedAppState({ home, repository }) {
  * @param options.now - the publication timestamp the record carries.
  * @returns the publication, or the named refusal that ended it.
  */
-export function publishApplication({ home, repository, runtime, icon, now = new Date().toISOString() }) {
+export function publishApplication({
+  home,
+  repository,
+  runtime,
+  icon,
+  now = new Date().toISOString(),
+}) {
   if (icon === undefined || typeof icon.assets !== 'function') {
-    return { ok: false, reason: 'app-icon-unavailable', detail: 'the profile supplies no app-icon bundle, so the application cannot be branded' }
+    return {
+      ok: false,
+      reason: 'app-icon-unavailable',
+      detail: 'the profile supplies no app-icon bundle, so the application cannot be branded',
+    };
   }
-  let assets
+  let assets;
   try {
-    assets = icon.assets()
+    assets = icon.assets();
   } catch (error) {
-    return { ok: false, reason: 'app-icon-unavailable', detail: describe(error) }
+    return { ok: false, reason: 'app-icon-unavailable', detail: describe(error) };
   }
   // The packaging tool would refuse an unreadable icon with its own prefix, and only after the
   // build; checking here names the product refusal before anything is packaged.
-  for (const [name, path] of [['macIcon', assets.macIcon], ['smallIcon', assets.smallIcon]]) {
+  for (const [name, path] of [
+    ['macIcon', assets.macIcon],
+    ['smallIcon', assets.smallIcon],
+  ]) {
     try {
-      if (typeof path !== 'string' || !statSync(path).isFile()) throw new Error('not a file')
+      if (typeof path !== 'string' || !statSync(path).isFile()) throw new Error('not a file');
     } catch {
-      return { ok: false, reason: 'app-icon-unavailable', detail: `the app-icon service names no readable ${name} (${String(path)})` }
+      return {
+        ok: false,
+        reason: 'app-icon-unavailable',
+        detail: `the app-icon service names no readable ${name} (${String(path)})`,
+      };
     }
   }
-  const appPath = packagedAppPath(repository, PRODUCT_NAME)
-  const launcher = runtime.packageManager
-  const outcome = runOnTerminal(launcher.command, [
-    ...launcher.args,
-    '--filter', '@deepseek-ai/dsh-desktop',
-    'exec', 'tsx', repository.packagingScript, repository.packagingTarget, '--dir', '--unsigned',
-  ], { cwd: repository.vendoredRoot, env: runtime.environment({ ...packagingEnvironment(assets), ...buildProvenance(repository) }) })
+  const appPath = packagedAppPath(repository, PRODUCT_NAME);
+  const launcher = runtime.packageManager;
+  const outcome = runOnTerminal(
+    launcher.command,
+    [
+      ...launcher.args,
+      '--filter',
+      '@deepseek-ai/dsh-desktop',
+      'exec',
+      'tsx',
+      repository.packagingScript,
+      repository.packagingTarget,
+      '--dir',
+      '--unsigned',
+    ],
+    {
+      cwd: repository.vendoredRoot,
+      env: runtime.environment({ ...packagingEnvironment(assets), ...buildProvenance(repository) }),
+    },
+  );
   if (outcome.error !== undefined) {
-    return { ok: false, reason: 'package-failed', detail: `the packaging run could not start (${launcher.command}): ${describe(outcome.error)}` }
+    return {
+      ok: false,
+      reason: 'package-failed',
+      detail: `the packaging run could not start (${launcher.command}): ${describe(outcome.error)}`,
+    };
   }
   if (outcome.status !== 0) {
-    return { ok: false, reason: 'package-failed', detail: `the packaging run ended with ${endedAs(outcome)}` }
+    return {
+      ok: false,
+      reason: 'package-failed',
+      detail: `the packaging run ended with ${endedAs(outcome)}`,
+    };
   }
-  const read = bundleFacts(appPath)
-  if (!read.ok) return { ok: false, reason: 'package-failed', detail: read.detail }
-  const facts = read.facts
-  const executable = bundleExecutablePath(appPath, facts)
-  const refusal = judgePackagedBundle({ appPath, facts, executable })
-  if (refusal !== undefined) return { ok: false, ...refusal }
+  const read = bundleFacts(appPath);
+  if (!read.ok) return { ok: false, reason: 'package-failed', detail: read.detail };
+  const facts = read.facts;
+  const executable = bundleExecutablePath(appPath, facts);
+  const refusal = judgePackagedBundle({ appPath, facts, executable });
+  if (refusal !== undefined) return { ok: false, ...refusal };
   try {
     writeAppRecord(appRecordPath(home), {
       productName: PRODUCT_NAME,
@@ -136,11 +179,20 @@ export function publishApplication({ home, repository, runtime, icon, now = new 
       publishedAt: now,
       installedPath: '',
       installedFrom: '',
-    })
+    });
   } catch (error) {
-    return { ok: false, reason: 'package-failed', detail: `the packaged application could not be recorded at ${appRecordPath(home)}: ${describe(error)}` }
+    return {
+      ok: false,
+      reason: 'package-failed',
+      detail: `the packaged application could not be recorded at ${appRecordPath(home)}: ${describe(error)}`,
+    };
   }
-  return { ok: true, appPath, facts, detail: `packaged ${PRODUCT_NAME} ${PRODUCT_VERSION} at ${appPath} (application bundle ${facts.version})` }
+  return {
+    ok: true,
+    appPath,
+    facts,
+    detail: `packaged ${PRODUCT_NAME} ${PRODUCT_VERSION} at ${appPath} (application bundle ${facts.version})`,
+  };
 }
 
 /**
@@ -156,17 +208,31 @@ export function publishApplication({ home, repository, runtime, icon, now = new 
  */
 export function judgePackagedBundle({ appPath, facts, executable }) {
   if (facts.identifier !== PRODUCT_IDENTIFIER) {
-    return { reason: 'package-failed', detail: `the packaged application carries ${facts.identifier === '' ? 'no identifier' : facts.identifier}, not ${PRODUCT_IDENTIFIER}` }
+    return {
+      reason: 'package-failed',
+      detail: `the packaged application carries ${facts.identifier === '' ? 'no identifier' : facts.identifier}, not ${PRODUCT_IDENTIFIER}`,
+    };
   }
   if (facts.name !== PRODUCT_NAME && facts.displayName !== PRODUCT_NAME) {
-    return { reason: 'package-failed', detail: `the packaged application is named ${facts.name === '' ? facts.displayName === '' ? 'nothing' : facts.displayName : facts.name}, not ${PRODUCT_NAME}` }
+    return {
+      reason: 'package-failed',
+      detail: `the packaged application is named ${facts.name === '' ? (facts.displayName === '' ? 'nothing' : facts.displayName) : facts.name}, not ${PRODUCT_NAME}`,
+    };
   }
-  if (facts.version === '') return { reason: 'package-failed', detail: 'the packaged application declares no version' }
+  if (facts.version === '')
+    return { reason: 'package-failed', detail: 'the packaged application declares no version' };
   if (facts.executable === '' || !existsSync(executable)) {
-    return { reason: 'package-failed', detail: `the packaged application has no executable at ${executable}` }
+    return {
+      reason: 'package-failed',
+      detail: `the packaged application has no executable at ${executable}`,
+    };
   }
   if (hasUpdateFeed(appPath)) {
-    return { reason: 'app-update-feed', detail: 'the packaged application carries an app-side update feed (Contents/Resources/app-update.yml); this product\'s CLI owns updates' }
+    return {
+      reason: 'app-update-feed',
+      detail:
+        "the packaged application carries an app-side update feed (Contents/Resources/app-update.yml); this product's CLI owns updates",
+    };
   }
-  return undefined
+  return undefined;
 }

@@ -15,7 +15,11 @@ import { after, describe, it } from 'node:test';
 
 import { appendLaunch, readLaunches } from './launches.mjs';
 import {
-  clearPendingTidy, notePendingTidy, pendingTidyPathOf, readPendingTidy, tidyOwedBy,
+  clearPendingTidy,
+  notePendingTidy,
+  pendingTidyPathOf,
+  readPendingTidy,
+  tidyOwedBy,
 } from './pending-tidy.mjs';
 import { retentionMayRun } from './update.mjs';
 
@@ -39,14 +43,20 @@ describe('the update half of D4', () => {
   it('does not remove anything when the new version has not started', () => {
     const h = home();
     start(h, '1.0.1', '2026-12-04T00:00:00.000Z');
-    const verdict = retentionMayRun({ launches: { current: { version: '1.0.1' } }, version: '1.0.2' });
+    const verdict = retentionMayRun({
+      launches: { current: { version: '1.0.1' } },
+      version: '1.0.2',
+    });
     assert.equal(verdict.mayRun, false);
     assert.match(verdict.reason, /has not been started yet/u);
     void h;
   });
 
   it('removes once the new version has started', () => {
-    const verdict = retentionMayRun({ launches: { current: { version: '1.0.2' } }, version: '1.0.2' });
+    const verdict = retentionMayRun({
+      launches: { current: { version: '1.0.2' } },
+      version: '1.0.2',
+    });
     assert.equal(verdict.mayRun, true);
   });
 });
@@ -75,7 +85,11 @@ describe('the note an update leaves behind', () => {
     const owed = tidyOwedBy({ home: h, version: '1.0.1' });
     assert.equal(owed.owes, false);
     assert.match(owed.reason, /belongs to 1\.0\.2/u);
-    assert.equal(existsSync(pendingTidyPathOf(h)), true, 'the note waits for the version that owes it');
+    assert.equal(
+      existsSync(pendingTidyPathOf(h)),
+      true,
+      'the note waits for the version that owes it',
+    );
   });
 
   it('is nothing owed when no update left one', () => {
@@ -109,7 +123,10 @@ describe('the start that pays it', () => {
     assert.equal(tidyOwedBy({ home: h, version: '1.0.2' }).owes, true);
     // And once that start happens, the gate opens.
     start(h, '1.0.2', '2026-12-05T00:00:00.000Z');
-    const after = retentionMayRun({ launches: { current: { version: '1.0.2' } }, version: '1.0.2' });
+    const after = retentionMayRun({
+      launches: { current: { version: '1.0.2' } },
+      version: '1.0.2',
+    });
     assert.equal(after.mayRun, true);
   });
 

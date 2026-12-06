@@ -71,7 +71,7 @@ const COMPONENT_IMPORT = /(?:from|import)\s*\(?\s*['"][^\n]*packages\/uniterra-r
  */
 export function remoteModuleNames() {
   return readdirSync(REMOTE_DIRECTORY)
-    .filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
+    .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
     .sort();
 }
 
@@ -95,9 +95,12 @@ export function strayComponentImports() {
   const stray = [];
   for (const name of remoteModuleNames()) {
     if (name === DOOR) continue;
-    readRemoteModule(name).split('\n').forEach((text, index) => {
-      if (COMPONENT_IMPORT.test(text)) stray.push({ file: name, line: index + 1, text: text.trim() });
-    });
+    readRemoteModule(name)
+      .split('\n')
+      .forEach((text, index) => {
+        if (COMPONENT_IMPORT.test(text))
+          stray.push({ file: name, line: index + 1, text: text.trim() });
+      });
   }
   return stray;
 }
@@ -122,8 +125,8 @@ export function declaredInterface() {
   for (const match of body.matchAll(/^\s{2}([A-Za-z]+):\s*\[([^\]]*)\],/gmu)) {
     shape[match[1]] = match[2]
       .split(',')
-      .map(one => one.trim().replace(/^['"]|['"]$/gu, ''))
-      .filter(one => one !== '');
+      .map((one) => one.trim().replace(/^['"]|['"]$/gu, ''))
+      .filter((one) => one !== '');
   }
   return shape;
 }

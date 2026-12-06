@@ -11,10 +11,13 @@
  * see what is really there.
  */
 
-import { register } from 'node:module'
+import { register } from 'node:module';
 
-const STAND_IN = new URL('../../../uniterra/src/remote-test-support/credential-store.mjs', import.meta.url).href
-const REAL = /\/packages\/uniterra-remote\/src\/credentials\.js$/u
+const STAND_IN = new URL(
+  '../../../uniterra/src/remote-test-support/credential-store.mjs',
+  import.meta.url,
+).href;
+const REAL = /\/packages\/uniterra-remote\/src\/credentials\.js$/u;
 
 const hookSource = `
 const standIn = ${JSON.stringify(STAND_IN)}
@@ -24,6 +27,6 @@ export async function resolve(specifier, context, next) {
   if (real.test(resolved.url)) return { url: standIn, shortCircuit: true, format: 'module' }
   return resolved
 }
-`
+`;
 
-register(`data:text/javascript,${encodeURIComponent(hookSource)}`, import.meta.url)
+register(`data:text/javascript,${encodeURIComponent(hookSource)}`, import.meta.url);

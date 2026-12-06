@@ -15,15 +15,15 @@
  * second answer to a question the core already answered, and the two would drift.
  */
 
-import { assembleCredentialAccess } from '../../../bin/lib/remote/credential.mjs'
-import { deleteCredential, readCredential, storeCredential } from './credential-store.js'
+import { assembleCredentialAccess } from '../../../bin/lib/remote/credential.mjs';
+import { deleteCredential, readCredential, storeCredential } from './credential-store.js';
 
 /** The core's decision, carried out by this system's store. */
 export const credentialAccess = assembleCredentialAccess({
   readCredential,
   storeCredential,
   deleteCredential,
-})
+});
 
 /**
  * The secret a recorded connection needs, if it needs one.
@@ -38,5 +38,5 @@ export const credentialAccess = assembleCredentialAccess({
  * @returns the secret, or undefined when none is stored or needed.
  */
 export async function resolveCredential({ entry, supplied }) {
-  return await credentialAccess.resolve({ entry, supplied })
+  return await credentialAccess.resolve({ entry, supplied });
 }

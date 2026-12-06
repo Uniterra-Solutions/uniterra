@@ -64,7 +64,9 @@ export function readSpaceState(home) {
     if (typeof parsed !== 'object' || parsed === null) return {};
     return {
       ...(typeof parsed.dismissedAt === 'string' ? { dismissedAt: parsed.dismissedAt } : {}),
-      ...(Number.isSafeInteger(parsed.footprintAtDismissal) ? { footprintAtDismissal: parsed.footprintAtDismissal } : {}),
+      ...(Number.isSafeInteger(parsed.footprintAtDismissal)
+        ? { footprintAtDismissal: parsed.footprintAtDismissal }
+        : {}),
       ...(Number.isSafeInteger(parsed.shownCount) ? { shownCount: parsed.shownCount } : {}),
       ...(typeof parsed.lastShownAt === 'string' ? { lastShownAt: parsed.lastShownAt } : {}),
       ...(Number.isSafeInteger(parsed.keepVersions) ? { keepVersions: parsed.keepVersions } : {}),
@@ -85,10 +87,16 @@ export function writeSpaceState(home, state) {
   const path = spaceStatePathOf(home);
   const temporary = `${path}.${String(process.pid)}.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: 1, ...state }, null, 2)}\n`, { mode: 0o600 });
+    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: 1, ...state }, null, 2)}\n`, {
+      mode: 0o600,
+    });
     renameSync(temporary, path);
   } catch (error) {
-    try { rmSync(temporary, { force: true }); } catch { /* the failure below is the one to report */ }
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      /* the failure below is the one to report */
+    }
     throw error;
   }
 }
@@ -129,30 +137,36 @@ export function thresholdOf({ totalBytes, reclaimableBytes, volume }) {
  * @returns {{show: boolean, reason: string}} the verdict.
  */
 export function bannerVerdictOf({ totalBytes, reclaimableBytes, volume, state, now = new Date() }) {
-  const threshold = thresholdOf({ totalBytes, reclaimableBytes, volume })
-  if (!threshold.speak) return { show: false, reason: threshold.reason }
-  const shown = Number.isSafeInteger(state.shownCount) ? state.shownCount : 0
-  const dismissed = state.dismissedAt === undefined ? undefined : Date.parse(state.dismissedAt)
+  const threshold = thresholdOf({ totalBytes, reclaimableBytes, volume });
+  if (!threshold.speak) return { show: false, reason: threshold.reason };
+  const shown = Number.isSafeInteger(state.shownCount) ? state.shownCount : 0;
+  const dismissed = state.dismissedAt === undefined ? undefined : Date.parse(state.dismissedAt);
 
   if (dismissed !== undefined && Number.isFinite(dismissed)) {
     // A person who answered gets three ways back to being asked: the quiet
     // period ends, the footprint grew by another 2 GB, or the threshold was
     // crossed afresh below.
     if (now.getTime() - dismissed > QUIET_PERIOD_MS) {
-      return { show: true, reason: 'thirty days have passed since it was dismissed' }
+      return { show: true, reason: 'thirty days have passed since it was dismissed' };
     }
-    if (state.footprintAtDismissal !== undefined && totalBytes - state.footprintAtDismissal >= GROWTH_THRESHOLD) {
-      return { show: true, reason: 'the footprint grew by another 2 GB since it was dismissed' }
+    if (
+      state.footprintAtDismissal !== undefined &&
+      totalBytes - state.footprintAtDismissal >= GROWTH_THRESHOLD
+    ) {
+      return { show: true, reason: 'the footprint grew by another 2 GB since it was dismissed' };
     }
-    return { show: false, reason: 'it was dismissed recently and the footprint has not grown much' }
+    return {
+      show: false,
+      reason: 'it was dismissed recently and the footprint has not grown much',
+    };
   }
 
   // Nobody answered: it is shown a bounded number of times and then stops, so a
   // person who never presses the button is not asked on every launch (REQ-F-F6-1).
   if (shown >= SHOWN_LIMIT) {
-    return { show: false, reason: 'it has been shown already and was not answered' }
+    return { show: false, reason: 'it has been shown already and was not answered' };
   }
-  return { show: true, reason: threshold.reason }
+  return { show: true, reason: threshold.reason };
 }
 
 /**
@@ -178,7 +192,11 @@ export function bannerOf({ totalBytes, reclaimableBytes }, sizeOf) {
  */
 export function dismissBanner(home, { totalBytes }, now = new Date()) {
   const state = readSpaceState(home);
-  writeSpaceState(home, { ...state, dismissedAt: now.toISOString(), footprintAtDismissal: totalBytes });
+  writeSpaceState(home, {
+    ...state,
+    dismissedAt: now.toISOString(),
+    footprintAtDismissal: totalBytes,
+  });
 }
 
 /**

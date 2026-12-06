@@ -26,27 +26,38 @@
  * store.
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /** The record format this module understands; another number is another format. */
-export const REMOTE_SCHEMA_VERSION = 1
+export const REMOTE_SCHEMA_VERSION = 1;
 
 /** The lowest and highest port this product will hand out or accept. */
-export const PORT_RANGE = { from: 49_152, to: 65_535 }
+export const PORT_RANGE = { from: 49_152, to: 65_535 };
 
 /** The record's file name inside the product home. */
-const RECORD_NAME = 'remote.json'
+const RECORD_NAME = 'remote.json';
 
 /** The lock file taken beside the record while one writer changes it. */
-const LOCK_NAME = 'remote.lock'
+const LOCK_NAME = 'remote.lock';
 
 /** How long a lock may be held before another writer may break it, in ms. */
-const LOCK_STALE_MS = 10_000
+const LOCK_STALE_MS = 10_000;
 
 /** How long a writer waits for a held lock before giving up, in ms. */
-const LOCK_WAIT_MS = 3_000
+const LOCK_WAIT_MS = 3_000;
 
 /**
  * The fields of one connection.
@@ -109,7 +120,7 @@ export const MUTABLE_FIELDS = [
   { field: 'addedAt', changedBy: ['add'] },
   { field: 'current', changedBy: ['use'] },
   { field: 'connections', changedBy: ['add', 'remove'] },
-]
+];
 
 /**
  * Whether a value is a plain JSON object.
@@ -117,7 +128,7 @@ export const MUTABLE_FIELDS = [
  * @returns whether it is a non-null, non-array object.
  */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -129,9 +140,9 @@ function isPlainObject(value) {
  */
 function requireString(value, field) {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`)
+    throw new Error(`"${field}" must be a non-empty string, got ${JSON.stringify(value)}`);
   }
-  return value
+  return value;
 }
 
 /**
@@ -140,7 +151,7 @@ function requireString(value, field) {
  * @returns whether it is usable as a port here.
  */
 export function isPortInRange(value) {
-  return Number.isSafeInteger(value) && value >= PORT_RANGE.from && value <= PORT_RANGE.to
+  return Number.isSafeInteger(value) && value >= PORT_RANGE.from && value <= PORT_RANGE.to;
 }
 
 /**
@@ -161,13 +172,14 @@ export function isPortInRange(value) {
  * @throws when a name appears twice.
  */
 function readEntries(list) {
-  const entries = (list ?? []).map(readEntry)
-  const seen = new Set()
+  const entries = (list ?? []).map(readEntry);
+  const seen = new Set();
   for (const entry of entries) {
-    if (seen.has(entry.name)) throw new Error(`two connections are named ${JSON.stringify(entry.name)}`)
-    seen.add(entry.name)
+    if (seen.has(entry.name))
+      throw new Error(`two connections are named ${JSON.stringify(entry.name)}`);
+    seen.add(entry.name);
   }
-  return entries
+  return entries;
 }
 
 /**
@@ -179,42 +191,49 @@ function readEntries(list) {
  * @throws when the entry is not usable.
  */
 function readEntry(value) {
-  if (!isPlainObject(value)) throw new Error('a connection must be an object')
-  const auth = value.auth
-  if (!isPlainObject(auth)) throw new Error('"auth" must be an object')
-  const kind = auth.kind
+  if (!isPlainObject(value)) throw new Error('a connection must be an object');
+  const auth = value.auth;
+  if (!isPlainObject(auth)) throw new Error('"auth" must be an object');
+  const kind = auth.kind;
   if (kind !== 'key' && kind !== 'agent' && kind !== 'password') {
-    throw new Error(`"auth.kind" must be key, agent or password, got ${JSON.stringify(kind)}`)
+    throw new Error(`"auth.kind" must be key, agent or password, got ${JSON.stringify(kind)}`);
   }
   // A secret is never a credential reference. The system credential store is the
   // only place a password or passphrase may live, and this refusal is the point
   // at which a mistake about that becomes visible instead of shipped.
   if (auth.password !== undefined || auth.passphrase !== undefined) {
-    throw new Error('a credential is referenced by name only; a secret must not be written here')
+    throw new Error('a credential is referenced by name only; a secret must not be written here');
   }
-  const credentialRef = auth.credentialRef ?? null
-  if (credentialRef !== null && (typeof credentialRef !== 'string' || credentialRef.trim() === '')) {
-    throw new Error('"auth.credentialRef" must be a name or null')
+  const credentialRef = auth.credentialRef ?? null;
+  if (
+    credentialRef !== null &&
+    (typeof credentialRef !== 'string' || credentialRef.trim() === '')
+  ) {
+    throw new Error('"auth.credentialRef" must be a name or null');
   }
-  const keyPath = auth.keyPath ?? null
+  const keyPath = auth.keyPath ?? null;
   if (keyPath !== null && typeof keyPath !== 'string') {
-    throw new Error('"auth.keyPath" must be a path or null')
+    throw new Error('"auth.keyPath" must be a path or null');
   }
-  const localPort = value.localPort
-  const remotePort = value.remotePort
+  const localPort = value.localPort;
+  const remotePort = value.remotePort;
   if (!isPortInRange(localPort)) {
-    throw new Error(`"localPort" must be an integer from ${String(PORT_RANGE.from)} to ${String(PORT_RANGE.to)}, got ${JSON.stringify(localPort)}`)
+    throw new Error(
+      `"localPort" must be an integer from ${String(PORT_RANGE.from)} to ${String(PORT_RANGE.to)}, got ${JSON.stringify(localPort)}`,
+    );
   }
   if (!isPortInRange(remotePort)) {
-    throw new Error(`"remotePort" must be an integer from ${String(PORT_RANGE.from)} to ${String(PORT_RANGE.to)}, got ${JSON.stringify(remotePort)}`)
+    throw new Error(
+      `"remotePort" must be an integer from ${String(PORT_RANGE.from)} to ${String(PORT_RANGE.to)}, got ${JSON.stringify(remotePort)}`,
+    );
   }
-  const port = value.port ?? 22
+  const port = value.port ?? 22;
   if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
-    throw new Error(`"port" must be an integer from 1 to 65535, got ${JSON.stringify(port)}`)
+    throw new Error(`"port" must be an integer from 1 to 65535, got ${JSON.stringify(port)}`);
   }
-  const hostKeyFingerprint = value.hostKeyFingerprint ?? null
+  const hostKeyFingerprint = value.hostKeyFingerprint ?? null;
   if (hostKeyFingerprint !== null && typeof hostKeyFingerprint !== 'string') {
-    throw new Error('"hostKeyFingerprint" must be a string or null')
+    throw new Error('"hostKeyFingerprint" must be a string or null');
   }
   return {
     name: requireString(value.name, 'name'),
@@ -227,7 +246,7 @@ function readEntry(value) {
     remoteHome: requireString(value.remoteHome ?? '~/.uniterra', 'remoteHome'),
     hostKeyFingerprint,
     addedAt: requireString(value.addedAt, 'addedAt'),
-  }
+  };
 }
 
 /**
@@ -236,7 +255,7 @@ function readEntry(value) {
  * @returns the record's absolute path.
  */
 export function remoteRecordPath(home) {
-  return join(home, RECORD_NAME)
+  return join(home, RECORD_NAME);
 }
 
 /**
@@ -245,7 +264,7 @@ export function remoteRecordPath(home) {
  * @returns the lock's absolute path.
  */
 function lockPathOf(home) {
-  return join(home, LOCK_NAME)
+  return join(home, LOCK_NAME);
 }
 
 /**
@@ -259,46 +278,53 @@ function lockPathOf(home) {
  * @returns the read result; a torn, foreign or newer file is never trusted.
  */
 export function readRemoteRecord({ home }) {
-  const path = remoteRecordPath(home)
-  let raw
+  const path = remoteRecordPath(home);
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'absent' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'absent' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
   if (!isPlainObject(parsed)) {
-    return { kind: 'unreadable', detail: `${path} must hold a JSON object` }
+    return { kind: 'unreadable', detail: `${path} must hold a JSON object` };
   }
   // A newer format is refused BEFORE any field is inspected: its fields are
   // whatever that version chose, and guessing at them is how data is lost.
   if (parsed.schemaVersion !== REMOTE_SCHEMA_VERSION) {
-    return { kind: 'unsupported', schemaVersion: parsed.schemaVersion }
+    return { kind: 'unsupported', schemaVersion: parsed.schemaVersion };
   }
   try {
-    const connections = parsed.connections ?? []
-    if (!Array.isArray(connections)) throw new Error('"connections" must be an array')
-    const entries = readEntries(connections)
-    const seen = new Set(entries.map(entry => entry.name))
-    const current = parsed.current ?? null
-    if (current !== null && typeof current !== 'string') throw new Error('"current" must be a name or null')
+    const connections = parsed.connections ?? [];
+    if (!Array.isArray(connections)) throw new Error('"connections" must be an array');
+    const entries = readEntries(connections);
+    const seen = new Set(entries.map((entry) => entry.name));
+    const current = parsed.current ?? null;
+    if (current !== null && typeof current !== 'string')
+      throw new Error('"current" must be a name or null');
     if (current !== null && !seen.has(current)) {
       // Not a read failure: a record whose current names a machine that is gone
       // is repaired by the next write rather than held hostage.
       return {
         kind: 'ok',
         record: { schemaVersion: REMOTE_SCHEMA_VERSION, current: null, connections: entries },
-      }
+      };
     }
-    return { kind: 'ok', record: { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections: entries } }
+    return {
+      kind: 'ok',
+      record: { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections: entries },
+    };
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not a usable list of machines: ${error.message}` }
+    return {
+      kind: 'unreadable',
+      detail: `${path} is not a usable list of machines: ${error.message}`,
+    };
   }
 }
 
@@ -308,12 +334,12 @@ export function readRemoteRecord({ home }) {
  * @returns whether the process exists.
  */
 function processAlive(pid) {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
   try {
-    process.kill(pid, 0)
-    return true
+    process.kill(pid, 0);
+    return true;
   } catch (error) {
-    return error?.code === 'EPERM'
+    return error?.code === 'EPERM';
   }
 }
 
@@ -331,36 +357,44 @@ function processAlive(pid) {
  * @throws when the lock cannot be taken within the wait.
  */
 export function acquireRemoteLock(home) {
-  mkdirSync(home, { recursive: true, mode: 0o700 })
-  const path = lockPathOf(home)
-  const started = Date.now()
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const path = lockPathOf(home);
+  const started = Date.now();
   for (;;) {
     try {
-      const fd = openSync(path, 'wx', 0o600)
-      writeFileSync(fd, String(process.pid))
-      closeSync(fd)
+      const fd = openSync(path, 'wx', 0o600);
+      writeFileSync(fd, String(process.pid));
+      closeSync(fd);
       return () => {
-        try { unlinkSync(path) } catch { /* already gone */ }
-      }
+        try {
+          unlinkSync(path);
+        } catch {
+          /* already gone */
+        }
+      };
     } catch (error) {
-      if (error?.code !== 'EEXIST') throw error
-      let holder
+      if (error?.code !== 'EEXIST') throw error;
+      let holder;
       try {
-        holder = Number(readFileSync(path, 'utf8').trim())
+        holder = Number(readFileSync(path, 'utf8').trim());
       } catch {
-        holder = Number.NaN
+        holder = Number.NaN;
       }
-      let age = Number.POSITIVE_INFINITY
-      try { age = Date.now() - statSync(path).mtimeMs } catch { /* vanished; retry */ }
+      let age = Number.POSITIVE_INFINITY;
+      try {
+        age = Date.now() - statSync(path).mtimeMs;
+      } catch {
+        /* vanished; retry */
+      }
       if (!processAlive(holder) || age > LOCK_STALE_MS) {
         // The holder is gone, or has held it far longer than any write needs.
-        rmSync(path, { force: true })
-        continue
+        rmSync(path, { force: true });
+        continue;
       }
       if (Date.now() - started > LOCK_WAIT_MS) {
-        throw new Error(`another change to the list of machines is in progress (${path})`)
+        throw new Error(`another change to the list of machines is in progress (${path})`);
       }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
 }
@@ -377,34 +411,34 @@ export function acquireRemoteLock(home) {
  * @throws when the record is not writable, or when what is on disk is newer.
  */
 export function writeRemoteRecord({ home, record }) {
-  const release = acquireRemoteLock(home)
+  const release = acquireRemoteLock(home);
   try {
-    const path = remoteRecordPath(home)
+    const path = remoteRecordPath(home);
     if (existsSync(path)) {
-      const existing = readRemoteRecord({ home })
+      const existing = readRemoteRecord({ home });
       if (existing.kind === 'unsupported') {
         throw new Error(
           `the list of machines at ${path} was written by a newer version (format ${String(existing.schemaVersion)}) and was left untouched`,
-        )
+        );
       }
     }
-    const connections = readEntries(record.connections)
-    const current = record.current ?? null
-    if (current !== null && !connections.some(entry => entry.name === current)) {
-      throw new Error(`"current" names ${JSON.stringify(current)}, which is not in the list`)
+    const connections = readEntries(record.connections);
+    const current = record.current ?? null;
+    if (current !== null && !connections.some((entry) => entry.name === current)) {
+      throw new Error(`"current" names ${JSON.stringify(current)}, which is not in the list`);
     }
-    const body = { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections }
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-    const temporary = `${path}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`
+    const body = { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections };
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const temporary = `${path}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`;
     try {
-      writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 })
-      renameSync(temporary, path)
+      writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
+      renameSync(temporary, path);
     } catch (error) {
-      rmSync(temporary, { force: true })
-      throw error
+      rmSync(temporary, { force: true });
+      throw error;
     }
   } finally {
-    release()
+    release();
   }
 }
 
@@ -422,38 +456,39 @@ export function writeRemoteRecord({ home, record }) {
  * @throws when the record cannot be read, or the change or write fails.
  */
 export function updateRemoteRecord({ home, change }) {
-  const release = acquireRemoteLock(home)
+  const release = acquireRemoteLock(home);
   try {
-    const read = readRemoteRecord({ home })
-    if (read.kind === 'unreadable') throw new Error(read.detail)
+    const read = readRemoteRecord({ home });
+    if (read.kind === 'unreadable') throw new Error(read.detail);
     if (read.kind === 'unsupported') {
       throw new Error(
         `the list of machines was written by a newer version (format ${String(read.schemaVersion)}) and was left untouched`,
-      )
+      );
     }
-    const base = read.kind === 'ok'
-      ? read.record
-      : { schemaVersion: REMOTE_SCHEMA_VERSION, current: null, connections: [] }
-    const next = change(base)
-    const path = remoteRecordPath(home)
-    const connections = readEntries(next.connections)
-    const current = next.current ?? null
-    if (current !== null && !connections.some(entry => entry.name === current)) {
-      throw new Error(`"current" names ${JSON.stringify(current)}, which is not in the list`)
+    const base =
+      read.kind === 'ok'
+        ? read.record
+        : { schemaVersion: REMOTE_SCHEMA_VERSION, current: null, connections: [] };
+    const next = change(base);
+    const path = remoteRecordPath(home);
+    const connections = readEntries(next.connections);
+    const current = next.current ?? null;
+    if (current !== null && !connections.some((entry) => entry.name === current)) {
+      throw new Error(`"current" names ${JSON.stringify(current)}, which is not in the list`);
     }
-    const body = { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections }
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-    const temporary = `${path}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`
+    const body = { schemaVersion: REMOTE_SCHEMA_VERSION, current, connections };
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const temporary = `${path}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`;
     try {
-      writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 })
-      renameSync(temporary, path)
+      writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
+      renameSync(temporary, path);
     } catch (error) {
-      rmSync(temporary, { force: true })
-      throw error
+      rmSync(temporary, { force: true });
+      throw error;
     }
-    return next
+    return next;
   } finally {
-    release()
+    release();
   }
 }
 
@@ -464,9 +499,9 @@ export function updateRemoteRecord({ home, change }) {
  */
 export function remoteRecordMode(home) {
   try {
-    return statSync(remoteRecordPath(home)).mode & 0o777
+    return statSync(remoteRecordPath(home)).mode & 0o777;
   } catch {
-    return undefined
+    return undefined;
   }
 }
 
@@ -484,20 +519,24 @@ export function remoteRecordMode(home) {
  * @returns the port.
  * @throws when no port in the range is free.
  */
-export async function pickFreeLocalPort({ from = PORT_RANGE.from, to = PORT_RANGE.to, taken = new Set() } = {}) {
-  const { createServer } = await import('node:net')
+export async function pickFreeLocalPort({
+  from = PORT_RANGE.from,
+  to = PORT_RANGE.to,
+  taken = new Set(),
+} = {}) {
+  const { createServer } = await import('node:net');
   for (let port = from; port <= to; port += 1) {
-    if (taken.has(port)) continue
+    if (taken.has(port)) continue;
     const free = await new Promise((resolve) => {
-      const server = createServer()
-      server.once('error', () => resolve(false))
+      const server = createServer();
+      server.once('error', () => resolve(false));
       server.listen(port, '127.0.0.1', () => {
-        server.close(() => resolve(true))
-      })
-    })
-    if (free) return port
+        server.close(() => resolve(true));
+      });
+    });
+    if (free) return port;
   }
-  throw new Error(`no free local port is available between ${String(from)} and ${String(to)}`)
+  throw new Error(`no free local port is available between ${String(from)} and ${String(to)}`);
 }
 
 /**
@@ -510,10 +549,10 @@ export async function pickFreeLocalPort({ from = PORT_RANGE.from, to = PORT_RANG
  * @returns whether it could be bound.
  */
 export async function isLocalPortFree(port) {
-  const { createServer } = await import('node:net')
+  const { createServer } = await import('node:net');
   return new Promise((resolve) => {
-    const server = createServer()
-    server.once('error', () => resolve(false))
-    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)))
-  })
+    const server = createServer();
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
+  });
 }

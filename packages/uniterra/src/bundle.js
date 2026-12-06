@@ -8,13 +8,13 @@
  * present on disk.
  */
 
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Where the system keeps the property-list reader. */
-const PLUTIL = '/usr/bin/plutil'
+const PLUTIL = '/usr/bin/plutil';
 
 /**
  * What a bundle declares about itself.
@@ -33,22 +33,31 @@ const PLUTIL = '/usr/bin/plutil'
  * @returns the facts, or why the bundle could not be read.
  */
 export function bundleFacts(appPath) {
-  const info = join(appPath, 'Contents', 'Info.plist')
-  if (!existsSync(info)) return { ok: false, detail: `no Info.plist at ${info}` }
-  const outcome = spawnSync(PLUTIL, ['-convert', 'json', '-o', '-', info], { encoding: 'utf8' })
+  const info = join(appPath, 'Contents', 'Info.plist');
+  if (!existsSync(info)) return { ok: false, detail: `no Info.plist at ${info}` };
+  const outcome = spawnSync(PLUTIL, ['-convert', 'json', '-o', '-', info], { encoding: 'utf8' });
   if (outcome.error !== undefined) {
-    return { ok: false, detail: `the bundle at ${appPath} could not be read (${outcome.error.message})` }
+    return {
+      ok: false,
+      detail: `the bundle at ${appPath} could not be read (${outcome.error.message})`,
+    };
   }
   if (outcome.status !== 0) {
-    return { ok: false, detail: `the bundle at ${appPath} has an unreadable Info.plist (${outcome.stderr.trim()})` }
+    return {
+      ok: false,
+      detail: `the bundle at ${appPath} has an unreadable Info.plist (${outcome.stderr.trim()})`,
+    };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(outcome.stdout)
+    parsed = JSON.parse(outcome.stdout);
   } catch (error) {
-    return { ok: false, detail: `the bundle at ${appPath} has an Info.plist that is not JSON (${String(error)})` }
+    return {
+      ok: false,
+      detail: `the bundle at ${appPath} has an Info.plist that is not JSON (${String(error)})`,
+    };
   }
-  const text = (field) => (typeof parsed[field] === 'string' ? parsed[field] : '')
+  const text = (field) => (typeof parsed[field] === 'string' ? parsed[field] : '');
   return {
     ok: true,
     facts: {
@@ -58,7 +67,7 @@ export function bundleFacts(appPath) {
       version: text('CFBundleShortVersionString'),
       executable: text('CFBundleExecutable'),
     },
-  }
+  };
 }
 
 /**
@@ -68,7 +77,7 @@ export function bundleFacts(appPath) {
  * @returns the absolute executable path.
  */
 export function bundleExecutablePath(appPath, facts) {
-  return join(appPath, 'Contents', 'MacOS', facts.executable)
+  return join(appPath, 'Contents', 'MacOS', facts.executable);
 }
 
 /**
@@ -82,14 +91,14 @@ export function bundleExecutablePath(appPath, facts) {
  */
 export function shellDigest(repository) {
   try {
-    return createHash('sha256').update(readFileSync(repository.artifacts[0])).digest('hex')
+    return createHash('sha256').update(readFileSync(repository.artifacts[0])).digest('hex');
   } catch {
-    return ''
+    return '';
   }
 }
 
 /** Where an Electron packaging run writes the app-side update feed it found. */
-const UPDATE_FEED = join('Contents', 'Resources', 'app-update.yml')
+const UPDATE_FEED = join('Contents', 'Resources', 'app-update.yml');
 
 /**
  * Whether a packaged bundle carries an app-side update feed.
@@ -102,5 +111,5 @@ const UPDATE_FEED = join('Contents', 'Resources', 'app-update.yml')
  * @returns true when the feed file exists.
  */
 export function hasUpdateFeed(appPath) {
-  return existsSync(join(appPath, UPDATE_FEED))
+  return existsSync(join(appPath, UPDATE_FEED));
 }

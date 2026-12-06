@@ -3,7 +3,6 @@
 .worktrees
 node_modules
 .pnpm-store
-testing/generated
 **/*.log
 vendor/dsh-harness/node_modules
 vendor/dsh-harness/**/node_modules

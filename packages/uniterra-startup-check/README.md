@@ -94,14 +94,34 @@ instead of keeping a second list:
       "schemaVersion": 1,
       "profile": "uniterra",
       "plugins": [
-        { "name": "@deepseek-ai/dsh-base", "version": "0.2.2-rc.5", "source": "bundled", "enabled": true },
-        { "name": "acme-notes", "version": "1.2.0", "source": "user", "enabled": false, "reason": "engines.dsh@>=0.3.0 is not met by the installation at 0.2.2-rc.5" }
+        {
+          "name": "@deepseek-ai/dsh-base",
+          "version": "0.2.2-rc.5",
+          "source": "bundled",
+          "enabled": true
+        },
+        {
+          "name": "acme-notes",
+          "version": "1.2.0",
+          "source": "user",
+          "enabled": false,
+          "reason": "engines.dsh@>=0.3.0 is not met by the installation at 0.2.2-rc.5"
+        }
       ],
       "disabled": [
-        { "name": "acme-notes", "version": "1.2.0", "reason": "engines.dsh@>=0.3.0 is not met by the installation at 0.2.2-rc.5", "disabledAt": "2026-12-01T07:00:00.000Z" }
+        {
+          "name": "acme-notes",
+          "version": "1.2.0",
+          "reason": "engines.dsh@>=0.3.0 is not met by the installation at 0.2.2-rc.5",
+          "disabledAt": "2026-12-01T07:00:00.000Z"
+        }
       ],
       "unsupported": [
-        { "subject": "bundled-file-contents", "reason": "bundled-file-contents-not-checked", "detail": "…" }
+        {
+          "subject": "bundled-file-contents",
+          "reason": "bundled-file-contents-not-checked",
+          "detail": "…"
+        }
       ]
     }
   }
@@ -118,16 +138,16 @@ names every judgement the check did not make.
 
 ## Judgements this check does not make
 
-| reason | meaning |
-| --- | --- |
-| `bundled-file-contents-not-checked` | A bundled file whose **content** changed is not judged. The PRD (§10) leaves that decision open; the check compares presence, the presence of the patch files the package declares, and the pinned version — never a byte — and says so in the record instead of guessing. A patch file that is *gone* is not this branch: it refuses the start. |
-| `range-unsupported: …` | A declared range outside the implemented forms (hyphen ranges, `!=`, wildcards inside a strict bound, protocol specifiers). Reported, never resolved either way. |
-| `workspace-protocol-outside-an-installation` | A `workspace:` dependency, which only an installation checkout can resolve. |
-| `requirement-not-a-string`, `engines-not-an-object`, `peerDependencies-not-an-object`, `dependencies-not-an-object` | A declaration the check cannot read as a range. |
-| `installed-package-missing`, `installed-package-unreadable`, `installed-package-unversioned` | A profile dependency the check cannot inspect. It is never disabled on missing data, and a recorded one stays disabled. |
-| `not-a-bundle` | A profile dependency that declares no `dsh.bundle.patch`; it contributes no plugins. |
-| `state-record-invalid` | The previous record cannot be read. The check does not adopt any plugin from it: nothing is re-enabled on a record it cannot trust, and a newly disabled plugin is still recorded. |
-| `own-versions-unreadable` | `uniterra.ownVersions` is not an object of version strings, so no `origin: "own"` member's version is compared. The condition is recorded rather than read as a mismatch: a version the profile cannot state is not a version that differs. |
+| reason                                                                                                              | meaning                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bundled-file-contents-not-checked`                                                                                 | A bundled file whose **content** changed is not judged. The PRD (§10) leaves that decision open; the check compares presence, the presence of the patch files the package declares, and the pinned version — never a byte — and says so in the record instead of guessing. A patch file that is _gone_ is not this branch: it refuses the start. |
+| `range-unsupported: …`                                                                                              | A declared range outside the implemented forms (hyphen ranges, `!=`, wildcards inside a strict bound, protocol specifiers). Reported, never resolved either way.                                                                                                                                                                                 |
+| `workspace-protocol-outside-an-installation`                                                                        | A `workspace:` dependency, which only an installation checkout can resolve.                                                                                                                                                                                                                                                                      |
+| `requirement-not-a-string`, `engines-not-an-object`, `peerDependencies-not-an-object`, `dependencies-not-an-object` | A declaration the check cannot read as a range.                                                                                                                                                                                                                                                                                                  |
+| `installed-package-missing`, `installed-package-unreadable`, `installed-package-unversioned`                        | A profile dependency the check cannot inspect. It is never disabled on missing data, and a recorded one stays disabled.                                                                                                                                                                                                                          |
+| `not-a-bundle`                                                                                                      | A profile dependency that declares no `dsh.bundle.patch`; it contributes no plugins.                                                                                                                                                                                                                                                             |
+| `state-record-invalid`                                                                                              | The previous record cannot be read. The check does not adopt any plugin from it: nothing is re-enabled on a record it cannot trust, and a newly disabled plugin is still recorded.                                                                                                                                                               |
+| `own-versions-unreadable`                                                                                           | `uniterra.ownVersions` is not an object of version strings, so no `origin: "own"` member's version is compared. The condition is recorded rather than read as a mismatch: a version the profile cannot state is not a version that differs.                                                                                                      |
 
 ## Known limits
 
@@ -159,14 +179,14 @@ names every judgement the check did not make.
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `package.json` | The bundle package; `dsh.bundle.patch` points at `cordis.patch.yml`. |
-| `cordis.patch.yml` | Inserts the check's row; the row is disabled outside a profile launcher. |
-| `src/index.js` | The plugin: runs the check, prints a refusal, requests the exit. |
-| `src/startup-check.js` | The judgement and the one write. |
-| `src/manifest.js` | Reads `manifests/bundled.json` and locates it. |
+| File                      | Role                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `package.json`            | The bundle package; `dsh.bundle.patch` points at `cordis.patch.yml`.                                                  |
+| `cordis.patch.yml`        | Inserts the check's row; the row is disabled outside a profile launcher.                                              |
+| `src/index.js`            | The plugin: runs the check, prints a refusal, requests the exit.                                                      |
+| `src/startup-check.js`    | The judgement and the one write.                                                                                      |
+| `src/manifest.js`         | Reads `manifests/bundled.json` and locates it.                                                                        |
 | `src/profile-manifest.js` | Reads and writes the profile manifest, its `uniterra.startupCheck` record and the generator's `uniterra.ownVersions`. |
-| `src/packages.js` | Resolves a package directory, reads its `package.json`, and reports the patch files its bundle declaration names. |
-| `src/compatibility.js` | Judges one plugin's declared requirements. |
-| `src/semver.js` | The supported version-range forms. |
+| `src/packages.js`         | Resolves a package directory, reads its `package.json`, and reports the patch files its bundle declaration names.     |
+| `src/compatibility.js`    | Judges one plugin's declared requirements.                                                                            |
+| `src/semver.js`           | The supported version-range forms.                                                                                    |

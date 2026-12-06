@@ -4,13 +4,13 @@
  * must have before it is built.
  */
 
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { parseArguments, supports, USAGE } from './cli.js';
 import { buildEnvironment } from './build.js';
+import { parseArguments, supports, USAGE } from './cli.js';
 import { archiveUrlOf, onlyEntryOf, verifies } from './source.js';
 
 test('no arguments install', () => {
@@ -18,7 +18,15 @@ test('no arguments install', () => {
 });
 
 test('the installer options parse, and a bare install is the default command', () => {
-  const decision = parseArguments(['install', '--from', '/tmp/tree', '--force', '--no-build', '--bin-dir', '/tmp/bin']);
+  const decision = parseArguments([
+    'install',
+    '--from',
+    '/tmp/tree',
+    '--force',
+    '--no-build',
+    '--bin-dir',
+    '/tmp/bin',
+  ]);
   assert.equal(decision.kind, 'install');
   assert.equal(decision.options.from, '/tmp/tree');
   assert.equal(decision.options.force, true);

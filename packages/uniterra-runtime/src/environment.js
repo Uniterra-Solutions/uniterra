@@ -16,8 +16,8 @@
  * resolves, and the environment's own value replaces it.
  */
 
-import { delimiter } from 'node:path'
-import { binDir, cacheDir, storeDir } from './pin.js'
+import { delimiter } from 'node:path';
+import { binDir, cacheDir, storeDir } from './pin.js';
 
 /**
  * The ambient variables removed before a child runs, each with what it breaks
@@ -64,7 +64,7 @@ const SCRUBBED = [
     pattern: /^COREPACK_HOME$/,
     breaks: "a machine package manager's download cache on the child's path",
   },
-]
+];
 
 /**
  * Build the environment one child process runs with.
@@ -75,20 +75,21 @@ const SCRUBBED = [
  * @returns the complete environment, every value a string.
  */
 export function environment(home, extra) {
-  const next = {}
+  const next = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (value === undefined) continue
-    if (SCRUBBED.some(entry => entry.pattern.test(name))) continue
-    next[name] = value
+    if (value === undefined) continue;
+    if (SCRUBBED.some((entry) => entry.pattern.test(name))) continue;
+    next[name] = value;
   }
-  const ambientPath = next.PATH
-  next.PATH = ambientPath === undefined ? binDir(home) : `${binDir(home)}${delimiter}${ambientPath}`
+  const ambientPath = next.PATH;
+  next.PATH =
+    ambientPath === undefined ? binDir(home) : `${binDir(home)}${delimiter}${ambientPath}`;
   // The environment's own store and cache, in both spellings: npm's
   // configuration is case-sensitive in the environment, pnpm reads the
   // lower-case form.
-  next.npm_config_store_dir = storeDir(home)
-  next.NPM_CONFIG_STORE_DIR = storeDir(home)
-  next.npm_config_cache = cacheDir(home)
-  next.NPM_CONFIG_CACHE = cacheDir(home)
-  return { ...next, ...extra }
+  next.npm_config_store_dir = storeDir(home);
+  next.NPM_CONFIG_STORE_DIR = storeDir(home);
+  next.npm_config_cache = cacheDir(home);
+  next.NPM_CONFIG_CACHE = cacheDir(home);
+  return { ...next, ...extra };
 }

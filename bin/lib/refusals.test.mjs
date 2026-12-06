@@ -28,13 +28,19 @@ import { OUT_OF_SCOPE, plainRefusalOf, refusalLines } from './refusals.mjs';
 function stepsOf(text) {
   return text
     .split(/;|\.\s+|,\s*then\s+|\s+then\s+/iu)
-    .map(part => part.trim())
-    .filter(part => part !== '');
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
 }
 
 /** The words a person must never have to read in a failure (REQ-A-C-2). */
 const FORBIDDEN = [
-  'record', 'home', 'state.json', 'gateway-unverified', 'the vendored tree', 'loopback', 'profile',
+  'record',
+  'home',
+  'state.json',
+  'gateway-unverified',
+  'the vendored tree',
+  'loopback',
+  'profile',
   'process ',
 ];
 
@@ -42,7 +48,11 @@ const FORBIDDEN = [
 // REQ-F-F8-3: five messages. `gateway-running` was outside the original four and
 // was approved into the scope by the chairman on 2026-12-05, recorded in the PRD.
 const IN_SCOPE = [
-  'gateway-unverified', 'state-unreadable', 'home-unavailable', 'app-running', 'gateway-running',
+  'gateway-unverified',
+  'state-unreadable',
+  'home-unavailable',
+  'app-running',
+  'gateway-running',
 ];
 
 describe('a rewritten refusal', () => {
@@ -52,13 +62,20 @@ describe('a rewritten refusal', () => {
       assert.equal(lines.lines.length, 3);
       const [what, safe, next] = lines.lines;
       assert.ok(what.length > 0);
-      assert.match(safe, /(has been lost|intact|still there|will not be lost|untouched|safe|kept)/u);
+      assert.match(
+        safe,
+        /(has been lost|intact|still there|will not be lost|untouched|safe|kept)/u,
+      );
       assert.ok(next.length > 0);
       // Exactly one next step. `<= 1` would let a message with no next step at
       // all pass, and counting only backticked commands measured the wrong
       // object: "Run doctor; then quit and reopen" is two steps and one command.
       const steps = stepsOf(next);
-      assert.equal(steps.length, 1, `exactly one next step, got ${String(steps.length)}: ${JSON.stringify(next)}`);
+      assert.equal(
+        steps.length,
+        1,
+        `exactly one next step, got ${String(steps.length)}: ${JSON.stringify(next)}`,
+      );
     });
 
     it(`${code}: does not use an internal noun`, () => {
@@ -81,13 +98,19 @@ describe('what this release deliberately did not rewrite', () => {
     assert.equal(plainRefusalOf('foreign-application'), undefined);
     const lines = refusalLines({
       code: 'foreign-application',
-      message: 'foreign-application: the bundle at /x carries com.example.other. Nothing was replaced.',
+      message:
+        'foreign-application: the bundle at /x carries com.example.other. Nothing was replaced.',
     });
-    assert.deepEqual(lines.lines, ['foreign-application: the bundle at /x carries com.example.other. Nothing was replaced.']);
+    assert.deepEqual(lines.lines, [
+      'foreign-application: the bundle at /x carries com.example.other. Nothing was replaced.',
+    ]);
   });
 
   it('leaves a refusal outside the four alone', () => {
-    const lines = refusalLines({ code: 'already-running', message: 'a gateway is already serving this home' });
+    const lines = refusalLines({
+      code: 'already-running',
+      message: 'a gateway is already serving this home',
+    });
     assert.deepEqual(lines.lines, ['a gateway is already serving this home']);
   });
 });
@@ -100,7 +123,9 @@ describe('the shape a script sees does not change', () => {
   });
 
   it('carries whether the data is safe when the raiser knows', () => {
-    const error = new CliError('app-running', 'Close the uniterra window before updating.', { safe: 'Your work will not be lost.' });
+    const error = new CliError('app-running', 'Close the uniterra window before updating.', {
+      safe: 'Your work will not be lost.',
+    });
     assert.equal(error.safe, 'Your work will not be lost.');
   });
 });
@@ -111,14 +136,20 @@ describe('the whole rewritten set', () => {
     // eleven would be asserting a widening the requirement forbids.
     const approved = [...IN_SCOPE];
     for (const code of approved) assert.notEqual(plainRefusalOf(code), undefined, code);
-    const rewritten = [...new Set([...approved, ...OUT_OF_SCOPE])].filter(code => plainRefusalOf(code) !== undefined);
+    const rewritten = [...new Set([...approved, ...OUT_OF_SCOPE])].filter(
+      (code) => plainRefusalOf(code) !== undefined,
+    );
     assert.deepEqual(rewritten.sort(), [...approved].sort());
   });
 
   it('leaves every out-of-scope refusal with the sentence its own code path wrote', () => {
     for (const code of OUT_OF_SCOPE) {
       assert.equal(plainRefusalOf(code), undefined, code);
-      const lines = refusalLines({ code, message: `the original ${code} sentence`, hint: 'the original hint' });
+      const lines = refusalLines({
+        code,
+        message: `the original ${code} sentence`,
+        hint: 'the original hint',
+      });
       assert.deepEqual(lines.lines, [`the original ${code} sentence`, 'the original hint']);
     }
   });

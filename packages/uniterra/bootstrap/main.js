@@ -15,17 +15,41 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import { INSTALL, parseArguments, supports, USAGE } from './cli.js';
-import { archiveUrlOf, downloadTo, extract, onlyEntryOf, remove as removeTree, reusable, sourceRootOf, verifies, writeRecord } from './source.js';
 import { buildSource, ensurePnpm, packageManagerOf, pathWith } from './build.js';
+import { INSTALL, parseArguments, supports, USAGE } from './cli.js';
 import {
-  cleanPartialInstall, costLinesOf, missingToolLinesOf, missingToolsOf, parkArchive, STAGES, stageReporter,
+  cleanPartialInstall,
+  costLinesOf,
+  missingToolLinesOf,
+  missingToolsOf,
+  parkArchive,
+  STAGES,
+  stageReporter,
 } from './install-report.mjs';
+import {
+  archiveUrlOf,
+  downloadTo,
+  extract,
+  onlyEntryOf,
+  remove as removeTree,
+  reusable,
+  sourceRootOf,
+  verifies,
+  writeRecord,
+} from './source.js';
 
 /** The package's own directory: the npm tarball, not a checkout. */
 const PACKAGE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -66,7 +90,8 @@ export async function main(argv) {
   }
   const outcome = await install(decision.options, { announce: decision.kind === 'install' });
   if (outcome.code !== 0) return outcome.code;
-  if (decision.kind === 'run') return runInstalled(outcome.source, decision.forwarded, outcome.home);
+  if (decision.kind === 'run')
+    return runInstalled(outcome.source, decision.forwarded, outcome.home);
   return 0;
 }
 
@@ -84,18 +109,25 @@ async function install(options, { announce = true } = {}) {
     );
     return { code: 1 };
   }
-  const home = options.home === undefined ? process.env.DSH_HOME ?? join(homedir(), '.uniterra') : resolve(options.home);
+  const home =
+    options.home === undefined
+      ? (process.env.DSH_HOME ?? join(homedir(), '.uniterra'))
+      : resolve(options.home);
   const sourceRoot = options.sourceDir === undefined ? sourceRootOf() : resolve(options.sourceDir);
   // What this costs, before the first byte moves (REQ-F-F1-1), and whether this
   // machine can build it at all (REQ-F-F1-2). A missing tool stops the run in
   // seconds instead of at minute eight.
   if (announce) {
     for (const line of costLinesOf()) process.stderr.write(`${line}\n`);
-    if (process.stdin.isTTY === true) await new Promise(doContinue => {
-      const done = () => { process.stdin.pause(); doContinue(); };
-      process.stdin.once('data', done);
-      process.stdin.resume();
-    });
+    if (process.stdin.isTTY === true)
+      await new Promise((doContinue) => {
+        const done = () => {
+          process.stdin.pause();
+          doContinue();
+        };
+        process.stdin.once('data', done);
+        process.stdin.resume();
+      });
   }
   const { missing } = missingToolsOf();
   if (missing.length > 0) {
@@ -106,10 +138,11 @@ async function install(options, { announce = true } = {}) {
   let stage = 0;
   const stages = stageReporter({ interactive: process.stderr.isTTY === true });
   try {
-    if (options.from === undefined) stages.stage(stage = 0);
-    const source = options.from === undefined
-      ? await fetchSource(sourceRoot, options, io)
-      : localSource(options.from);
+    if (options.from === undefined) stages.stage((stage = 0));
+    const source =
+      options.from === undefined
+        ? await fetchSource(sourceRoot, options, io)
+        : localSource(options.from);
     io.end();
     if (options.from === undefined) {
       stages.done(0);
@@ -119,9 +152,10 @@ async function install(options, { announce = true } = {}) {
     }
     const manager = packageManagerOf(source);
     const cache = join(sourceRoot, '.pnpm', manager.version);
-    const pnpm = options.build || options.register
-      ? ensurePnpm({ cache, version: manager.version, report: io.report })
-      : undefined;
+    const pnpm =
+      options.build || options.register
+        ? ensurePnpm({ cache, version: manager.version, report: io.report })
+        : undefined;
     io.end();
     if (options.build) {
       stages.done(2);
@@ -129,22 +163,38 @@ async function install(options, { announce = true } = {}) {
       stages.stage(3);
     }
     if (options.build && !reusable(source, VERSION).reusable) {
-      const commit = typeof PACKAGE.uniterra?.source?.commit === 'string' ? PACKAGE.uniterra.source.commit : undefined;
+      const commit =
+        typeof PACKAGE.uniterra?.source?.commit === 'string'
+          ? PACKAGE.uniterra.source.commit
+          : undefined;
       if (commit === undefined && !existsSync(join(source, '.git'))) {
         throw new Error(
           `this package names no source commit and ${source} carries no Git metadata, so the browser build cannot be stamped. ` +
             'Use a released package, or build from a checkout with --from.',
         );
       }
-      const status = buildSource({ source, pnpmBin: dirname(pnpm), ...(commit === undefined ? {} : { commit }), report: io.report });
+      const status = buildSource({
+        source,
+        pnpmBin: dirname(pnpm),
+        ...(commit === undefined ? {} : { commit }),
+        report: io.report,
+      });
       io.end();
       stages.done(3);
       if (status !== 0) {
-        process.stderr.write(`${LABEL}the vendored build failed (exit ${String(status)}); nothing was registered.\n`);
+        process.stderr.write(
+          `${LABEL}the vendored build failed (exit ${String(status)}); nothing was registered.\n`,
+        );
         return { code: 1, source };
       }
       if (options.from === undefined) {
-        writeRecord(source, { version: VERSION, url: archiveUrlOf(VERSION), sha256: '', installedAt: new Date().toISOString(), ...(commit === undefined ? {} : { commit }) });
+        writeRecord(source, {
+          version: VERSION,
+          url: archiveUrlOf(VERSION),
+          sha256: '',
+          installedAt: new Date().toISOString(),
+          ...(commit === undefined ? {} : { commit }),
+        });
       }
     } else if (!existsSync(join(source, 'vendor', 'dsh-harness', 'apps', 'cli', 'lib', 'bin.js'))) {
       process.stderr.write(
@@ -153,16 +203,25 @@ async function install(options, { announce = true } = {}) {
       return { code: 1, source };
     }
     if (!options.register) {
-      process.stdout.write(`${LABEL}source ready at ${source} (no home was prepared and no command was registered)\n`);
+      process.stdout.write(
+        `${LABEL}source ready at ${source} (no home was prepared and no command was registered)\n`,
+      );
       return { code: 0, source, home };
     }
     const registered = register({ source, sourceRoot, home, pnpmBin: dirname(pnpm), options });
     if (registered !== 0) return { code: registered, source, home };
     try {
-      writeHomeRecord(home, { root: sourceRoot, source, version: VERSION, installedAt: new Date().toISOString() });
+      writeHomeRecord(home, {
+        root: sourceRoot,
+        source,
+        version: VERSION,
+        installedAt: new Date().toISOString(),
+      });
     } catch (error) {
-      process.stderr.write(`${LABEL}installed, but the delivery could not be recorded in ${home} (${describe(error)}); ` +
-        '`uninstall --purge` will not know where the source tree is.\n');
+      process.stderr.write(
+        `${LABEL}installed, but the delivery could not be recorded in ${home} (${describe(error)}); ` +
+          '`uninstall --purge` will not know where the source tree is.\n',
+      );
     }
     if (announce) process.stdout.write(`${LABEL}${VERSION} is installed at ${source}\n`);
     return { code: 0, source, home };
@@ -172,7 +231,10 @@ async function install(options, { announce = true } = {}) {
     // (REQ-F-F1-4): a partial tree would be counted as an install by nothing,
     // but it would sit there taking up a gigabyte that nobody owns.
     const cleaned = cleanPartialInstall(sourceRoot);
-    if (cleaned.length > 0) process.stderr.write(`${LABEL}stopped; removed ${cleaned.join(', ')} and nothing else was written\n`);
+    if (cleaned.length > 0)
+      process.stderr.write(
+        `${LABEL}stopped; removed ${cleaned.join(', ')} and nothing else was written\n`,
+      );
     process.stderr.write(`${LABEL}${error instanceof Error ? error.message : String(error)}\n`);
     return { code: 1 };
   }

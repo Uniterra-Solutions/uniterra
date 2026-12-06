@@ -11,21 +11,34 @@
  */
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { readFootprint } from './footprint.mjs';
-
-import {
-  footprintBytesOf, footnoteOf, groupsOf, offersOf, overviewTextOf, reclaimableBytesOf, unmeasuredTextOf,
-} from './overview.mjs';
-import { commandSpace, spaceModelOf } from './space.mjs';
+import { footprintPathOf, readFootprint, writeFootprint } from './footprint.mjs';
 import { measureFootprint } from './footprint-write.mjs';
-import { reclaimItems } from './reclaim-space-write.mjs';
-import { measure } from './walk.mjs';
 import { boundLocationsOf, coveredPathsOf, TRASH_PREFIX, treesOf } from './locations.mjs';
-import { footprintPathOf, writeFootprint } from './footprint.mjs';
+import {
+  footnoteOf,
+  footprintBytesOf,
+  groupsOf,
+  offersOf,
+  overviewTextOf,
+  reclaimableBytesOf,
+  unmeasuredTextOf,
+} from './overview.mjs';
+import { reclaimItems } from './reclaim-space-write.mjs';
+import { commandSpace, spaceModelOf } from './space.mjs';
+import { measure } from './walk.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-overview-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -57,8 +70,19 @@ function deliver(m, version, bytes, trash = false) {
   const name = trash ? `${TRASH_PREFIX}${version}-run1` : version;
   const tree = join(m.sourceRoot, name);
   mkdirSync(join(tree, 'packages', 'uniterra'), { recursive: true });
-  writeFileSync(join(tree, 'packages', 'uniterra', 'package.json'), JSON.stringify({ name: '@uniterra-solutions/uniterra', version }));
-  const targets = join(tree, 'vendor', 'dsh-harness', 'apps', 'desktop', '.desktop-build', 'targets');
+  writeFileSync(
+    join(tree, 'packages', 'uniterra', 'package.json'),
+    JSON.stringify({ name: '@uniterra-solutions/uniterra', version }),
+  );
+  const targets = join(
+    tree,
+    'vendor',
+    'dsh-harness',
+    'apps',
+    'desktop',
+    '.desktop-build',
+    'targets',
+  );
   mkdirSync(targets, { recursive: true });
   writeFileSync(join(targets, 'payload.bin'), 'x'.repeat(bytes));
   return tree;
@@ -71,7 +95,13 @@ function record(entries) {
 
 function entry(id, kind, bytes) {
   return {
-    id, label: id, path: `/tmp/${id}`, kind, bytes, entries: 1, measuredAt: '2026-12-05T00:00:00.000Z',
+    id,
+    label: id,
+    path: `/tmp/${id}`,
+    kind,
+    bytes,
+    entries: 1,
+    measuredAt: '2026-12-05T00:00:00.000Z',
   };
 }
 
@@ -89,14 +119,23 @@ describe('the three groups', () => {
     const summed = groups.reduce((sum, group) => sum + group.bytes, 0);
     assert.equal(summed, footprintBytesOf(made));
     assert.equal(summed, 215);
-    const placed = groups.flatMap(group => group.entries).map(item => item.id).sort();
+    const placed = groups
+      .flatMap((group) => group.entries)
+      .map((item) => item.id)
+      .sort();
     assert.deepEqual(placed, ['a', 'b', 'c', 'd', 'e', 'f']);
   });
 
   it('always returns all three groups, so a surface never has to invent one', () => {
     const groups = groupsOf(record([]));
-    assert.deepEqual(groups.map(group => group.key), ['in-use', 'reclaimable', 'trash']);
-    assert.equal(groups.every(group => group.bytes === 0), true);
+    assert.deepEqual(
+      groups.map((group) => group.key),
+      ['in-use', 'reclaimable', 'trash'],
+    );
+    assert.equal(
+      groups.every((group) => group.bytes === 0),
+      true,
+    );
   });
 
   it('counts rebuildable, download cache and archives as reclaimable', () => {
@@ -112,19 +151,24 @@ describe('the three groups', () => {
   it('never offers the application for removal', () => {
     const made = record([entry('application', 'in-use', 1075), entry('b', 'rebuildable', 30)]);
     const offers = offersOf(made);
-    const offered = [...offers.rebuildable, ...offers.download, ...offers.archive].map(item => item.id);
+    const offered = [...offers.rebuildable, ...offers.download, ...offers.archive].map(
+      (item) => item.id,
+    );
     assert.deepEqual(offered, ['b']);
     assert.equal(offered.includes('application'), false);
   });
 
   it('offers rebuildable output and download cache separately (D3)', () => {
-    const made = record([
-      entry('build', 'rebuildable', 30),
-      entry('store', 'download-cache', 20),
-    ]);
+    const made = record([entry('build', 'rebuildable', 30), entry('store', 'download-cache', 20)]);
     const offers = offersOf(made);
-    assert.deepEqual(offers.rebuildable.map(item => item.id), ['build']);
-    assert.deepEqual(offers.download.map(item => item.id), ['store']);
+    assert.deepEqual(
+      offers.rebuildable.map((item) => item.id),
+      ['build'],
+    );
+    assert.deepEqual(
+      offers.download.map((item) => item.id),
+      ['store'],
+    );
   });
 });
 
@@ -147,10 +191,22 @@ describe('what an unreadable record says', () => {
 describe('the footnote', () => {
   it('names every covered path and says other homes are not counted', () => {
     const lines = footnoteOf({ paths: ['/a', '/b'], home: '/h' });
-    assert.equal(lines.some(line => line.includes('/a')), true);
-    assert.equal(lines.some(line => line.includes('/b')), true);
-    assert.equal(lines.some(line => line.includes('not counted')), true);
-    assert.equal(lines.some(line => line.includes('never offered for removal')), true);
+    assert.equal(
+      lines.some((line) => line.includes('/a')),
+      true,
+    );
+    assert.equal(
+      lines.some((line) => line.includes('/b')),
+      true,
+    );
+    assert.equal(
+      lines.some((line) => line.includes('not counted')),
+      true,
+    );
+    assert.equal(
+      lines.some((line) => line.includes('never offered for removal')),
+      true,
+    );
   });
 });
 
@@ -160,7 +216,11 @@ describe('a real machine, measured and read', () => {
     deliver(m, '1.0.2', 5000);
     mkdirSync(join(m.home, 'profiles', 'uniterra'), { recursive: true });
     writeFileSync(join(m.home, 'profiles', 'uniterra', 'package.json'), '{}'.repeat(100));
-    const outcome = measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const outcome = measureFootprint({
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+    });
     assert.equal(outcome.written, true);
     const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     assert.equal(model.reading.kind, 'ok');
@@ -189,7 +249,10 @@ describe('a real machine, measured and read', () => {
     writeFileSync(join(tree, 'later.bin'), 'x'.repeat(4096));
     utimesSync(tree, ahead, ahead);
     const model = spaceModelOf({
-      home: m.home, env: m.env, now: new Date(ahead.getTime() + 60_000), applicationPath: m.applicationPath,
+      home: m.home,
+      env: m.env,
+      now: new Date(ahead.getTime() + 60_000),
+      applicationPath: m.applicationPath,
     });
     assert.equal(model.anyStale, true);
   });
@@ -199,7 +262,10 @@ describe('a real machine, measured and read', () => {
     deliver(m, '1.0.2', 1000);
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const model = spaceModelOf({
-      home: m.home, env: m.env, now: new Date(Date.now() + 5_000), applicationPath: m.applicationPath,
+      home: m.home,
+      env: m.env,
+      now: new Date(Date.now() + 5_000),
+      applicationPath: m.applicationPath,
     });
     assert.equal(model.anyStale, false);
   });
@@ -209,7 +275,10 @@ describe('a real machine, measured and read', () => {
     deliver(m, '1.0.1', 500, true);
     deliver(m, '1.0.2', 500);
     const found = treesOf(m.sourceRoot);
-    assert.deepEqual(found.versions.map(tree => tree.version), ['1.0.2']);
+    assert.deepEqual(
+      found.versions.map((tree) => tree.version),
+      ['1.0.2'],
+    );
     assert.equal(found.trash.length, 1);
   });
 
@@ -217,15 +286,20 @@ describe('a real machine, measured and read', () => {
     const m = machine();
     deliver(m, '1.0.1', 500, true);
     const locations = boundLocationsOf(m);
-    const trash = locations.filter(location => location.kind === 'trash');
+    const trash = locations.filter((location) => location.kind === 'trash');
     assert.equal(trash.length, 1);
-    assert.equal(locations.filter(location => location.kind === 'in-use').some(l => l.id.includes('1.0.1')), false);
+    assert.equal(
+      locations
+        .filter((location) => location.kind === 'in-use')
+        .some((l) => l.id.includes('1.0.1')),
+      false,
+    );
   });
 
   it('lists the application as in use', () => {
     const m = machine();
     const locations = boundLocationsOf(m);
-    const app = locations.find(location => location.id === 'application');
+    const app = locations.find((location) => location.id === 'application');
     assert.equal(app.kind, 'in-use');
   });
 
@@ -266,9 +340,15 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const before = fingerprint(m.home);
     const lines = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems,
-      args: [], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => lines.push(text), stderr: () => {},
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems,
+      args: [],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => lines.push(text),
+      stderr: () => {},
     });
     assert.equal(outcome.status, 0);
     assert.equal(fingerprint(m.home), before);
@@ -279,7 +359,16 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
     const m = machine();
     const before = fingerprint(m.home);
     const lines = [];
-    commandSpace({ measure: measureFootprint, reclaimItems, args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    commandSpace({
+      measure: measureFootprint,
+      reclaimItems,
+      args: [],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => lines.push(text),
+      stderr: () => {},
+    });
     assert.equal(fingerprint(m.home), before);
     assert.match(lines.join(''), /has not measured/u);
   });
@@ -287,7 +376,17 @@ describe('looking writes nothing (REQ-F-F2-3)', () => {
   it('refuses an option it does not have', () => {
     const m = machine();
     assert.throws(
-      () => commandSpace({ measure: measureFootprint, reclaimItems, args: ['--nonsense'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: () => {}, stderr: () => {} }),
+      () =>
+        commandSpace({
+          measure: measureFootprint,
+          reclaimItems,
+          args: ['--nonsense'],
+          home: m.home,
+          env: m.env,
+          applicationPath: m.applicationPath,
+          stdout: () => {},
+          stderr: () => {},
+        }),
       /does not take/u,
     );
   });
@@ -300,7 +399,16 @@ describe('the machine-readable form', () => {
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const lines = [];
-    commandSpace({ measure: measureFootprint, reclaimItems, args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    commandSpace({
+      measure: measureFootprint,
+      reclaimItems,
+      args: ['--json'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => lines.push(text),
+      stderr: () => {},
+    });
     const parsed = JSON.parse(lines.join(''));
     assert.equal(parsed.state, 'ok');
     assert.equal(parsed.totalBytes, model.totalBytes);
@@ -312,8 +420,15 @@ describe('the machine-readable form', () => {
   it('says null rather than zero when nothing was measured', () => {
     const m = machine();
     const lines = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems,
-      args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {},
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems,
+      args: ['--json'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => lines.push(text),
+      stderr: () => {},
     });
     const parsed = JSON.parse(lines.join(''));
     assert.equal(outcome.status, 1);
@@ -341,7 +456,9 @@ describe('the text a person reads', () => {
     const m = machine();
     deliver(m, '1.0.2', 100);
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
-    const text = overviewTextOf(spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }));
+    const text = overviewTextOf(
+      spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }),
+    );
     assert.doesNotMatch(text, /Left over from a removal/u);
   });
 
@@ -350,7 +467,9 @@ describe('the text a person reads', () => {
     deliver(m, '1.0.1', 100, true);
     deliver(m, '1.0.2', 100);
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
-    const text = overviewTextOf(spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }));
+    const text = overviewTextOf(
+      spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }),
+    );
     assert.match(text, /Left over from a removal/u);
   });
 });
@@ -363,11 +482,24 @@ describe('a record from another release', () => {
     const body = '{"schemaVersion":42,"measuredAt":"2030-01-01T00:00:00.000Z","entries":[]}';
     writeFileSync(footprintPathOf(m.home), body);
     const lines = [];
-    const outcome = commandSpace({ measure: measureFootprint, reclaimItems, args: [], home: m.home, env: m.env, applicationPath: m.applicationPath, stdout: text => lines.push(text), stderr: () => {} });
+    const outcome = commandSpace({
+      measure: measureFootprint,
+      reclaimItems,
+      args: [],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => lines.push(text),
+      stderr: () => {},
+    });
     assert.equal(outcome.status, 1);
     assert.match(lines.join(''), /cannot read its own disk-use record/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
-    const measured = measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
+    const measured = measureFootprint({
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+    });
     assert.equal(measured.written, false);
     assert.match(measured.reason, /schema 42/u);
     assert.equal(readFileSync(footprintPathOf(m.home), 'utf8'), body);
@@ -439,10 +571,10 @@ describe('the footprint is what is on disk, counted once', () => {
     deliver(m, '1.0.2', 4000);
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const model = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath });
-    const ids = model.record.entries.map(entry => entry.id);
+    const ids = model.record.entries.map((entry) => entry.id);
     assert.equal(new Set(ids).size, ids.length);
-    const treeEntry = model.record.entries.find(entry => entry.id === 'tree/1.0.2');
-    const buildEntry = model.record.entries.find(entry => entry.id === 'build-output/1.0.2');
+    const treeEntry = model.record.entries.find((entry) => entry.id === 'tree/1.0.2');
+    const buildEntry = model.record.entries.find((entry) => entry.id === 'build-output/1.0.2');
     assert.ok(buildEntry.bytes > 0);
     // The two entries must partition the tree: their sum is the tree on disk,
     // which is false the moment the tree entry also counts what is inside it.
@@ -454,7 +586,10 @@ describe('the footprint is what is on disk, counted once', () => {
       while (pending.length > 0) {
         const current = pending.pop();
         const stats = statSync(current);
-        if (!stats.isDirectory()) { total += stats.size; continue; }
+        if (!stats.isDirectory()) {
+          total += stats.size;
+          continue;
+        }
         for (const name of readdirSync(current)) pending.push(join(current, name));
       }
       return total;
@@ -485,8 +620,11 @@ describe('the record remembers what an entry does not count', () => {
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
     const reading = readFootprint(m.home);
     assert.equal(reading.kind, 'ok');
-    const tree = reading.record.entries.find(entry => entry.id === 'tree/1.0.2');
-    assert.ok(Array.isArray(tree.excludes), 'the tree entry must record what it leaves to other entries');
+    const tree = reading.record.entries.find((entry) => entry.id === 'tree/1.0.2');
+    assert.ok(
+      Array.isArray(tree.excludes),
+      'the tree entry must record what it leaves to other entries',
+    );
     assert.ok(tree.excludes.length > 0);
   });
 
@@ -494,9 +632,17 @@ describe('the record remembers what an entry does not count', () => {
     const m = machine();
     deliver(m, '1.0.2', 4000);
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
-    const first = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }).totalBytes;
+    const first = spaceModelOf({
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+    }).totalBytes;
     measureFootprint({ home: m.home, env: m.env, applicationPath: m.applicationPath });
-    const second = spaceModelOf({ home: m.home, env: m.env, applicationPath: m.applicationPath }).totalBytes;
+    const second = spaceModelOf({
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+    }).totalBytes;
     assert.equal(second, first);
   });
 });

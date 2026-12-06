@@ -79,8 +79,19 @@
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync,
-  realpathSync, rmSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -230,7 +241,8 @@ function fail(message) {
 function installFailed(message) {
   console.error(label + ' profile-install-failed: ' + message);
   console.error(
-    label + ' the profile is left in place and incomplete (nothing was rolled back): fix the cause named above, ' +
+    label +
+      ' the profile is left in place and incomplete (nothing was rolled back): fix the cause named above, ' +
       "then finish its install with the host's own install ('dsh plugin --profile <name> install', or 'pnpm " +
       "install' in the launcher-reserved desktop profile directory) — a re-run of this command reconciles a " +
       'profile that already exists, so the same command is the one to run again',
@@ -252,7 +264,8 @@ function rollback() {
       unlinkSync(path);
       links += 1;
     } catch (error) {
-      if (error.code !== 'ENOENT') console.error(label + ' could not remove link ' + path + ' (' + error.code + ')');
+      if (error.code !== 'ENOENT')
+        console.error(label + ' could not remove link ' + path + ' (' + error.code + ')');
     }
   }
   for (const path of [...created.files].reverse()) {
@@ -260,7 +273,8 @@ function rollback() {
       unlinkSync(path);
       files += 1;
     } catch (error) {
-      if (error.code !== 'ENOENT') console.error(label + ' could not remove ' + path + ' (' + error.code + ')');
+      if (error.code !== 'ENOENT')
+        console.error(label + ' could not remove ' + path + ' (' + error.code + ')');
     }
   }
   for (const path of [...created.dirs].reverse()) {
@@ -277,8 +291,14 @@ function rollback() {
   }
   if (links + files + dirs > 0) {
     console.error(
-      label + ' rolled back ' + String(links) + ' link(s), ' + String(files) + ' file(s) and ' +
-        String(dirs) + ' director(ies): a failed run leaves no half-installed profile',
+      label +
+        ' rolled back ' +
+        String(links) +
+        ' link(s), ' +
+        String(files) +
+        ' file(s) and ' +
+        String(dirs) +
+        ' director(ies): a failed run leaves no half-installed profile',
     );
   }
 }
@@ -329,27 +349,53 @@ function readManifest() {
     if (typeof bundle !== 'string' || bundle.trim() === '') {
       fail(at + ': "bundle" must be a non-empty package name, got ' + JSON.stringify(bundle));
     }
-    if (entry.origin !== 'own' && entry.origin !== 'third-party' && entry.origin !== 'installation') {
+    if (
+      entry.origin !== 'own' &&
+      entry.origin !== 'third-party' &&
+      entry.origin !== 'installation'
+    ) {
       fail(
-        at + ' (' + JSON.stringify(bundle) + '): "origin" must be "own", "third-party" or "installation", got ' +
+        at +
+          ' (' +
+          JSON.stringify(bundle) +
+          '): "origin" must be "own", "third-party" or "installation", got ' +
           JSON.stringify(entry.origin),
       );
     }
     if (typeof entry.version !== 'string' || entry.version.trim() === '') {
-      fail(at + ' (' + JSON.stringify(bundle) + '): "version" must be the one version this delivery pins');
+      fail(
+        at +
+          ' (' +
+          JSON.stringify(bundle) +
+          '): "version" must be the one version this delivery pins',
+      );
     }
     if (!Array.isArray(entry.profiles) || entry.profiles.length === 0) {
-      fail(at + ' (' + JSON.stringify(bundle) + '): "profiles" must be a non-empty list of profile names');
+      fail(
+        at +
+          ' (' +
+          JSON.stringify(bundle) +
+          '): "profiles" must be a non-empty list of profile names',
+      );
     }
     for (const profileName of entry.profiles) {
       if (!profiles.includes(profileName)) {
         fail(
-          at + ' (' + JSON.stringify(bundle) + '): profile ' + JSON.stringify(profileName) +
+          at +
+            ' (' +
+            JSON.stringify(bundle) +
+            '): profile ' +
+            JSON.stringify(profileName) +
             ' is not declared in "profiles"',
         );
       }
     }
-    read.push({ bundle, version: entry.version, origin: entry.origin, profiles: [...entry.profiles] });
+    read.push({
+      bundle,
+      version: entry.version,
+      origin: entry.origin,
+      profiles: [...entry.profiles],
+    });
   }
   return { profiles: [...profiles], members: read };
 }
@@ -373,7 +419,10 @@ function readProfileSource(profileName) {
     fail('generated profile manifest is not valid JSON: ' + path + ' (' + error.message + ')');
   }
   const bundles = parsed?.dsh?.profile?.bundles;
-  if (!Array.isArray(bundles) || !bundles.every(name => typeof name === 'string' && name !== '')) {
+  if (
+    !Array.isArray(bundles) ||
+    !bundles.every((name) => typeof name === 'string' && name !== '')
+  ) {
     fail(path + ': "dsh.profile.bundles" must be a list of bundle package names');
   }
   return { text, bundles: [...bundles] };
@@ -431,7 +480,8 @@ function expandHomePath(path) {
 function resolveHome(configured) {
   if (configured !== undefined) return resolve(expandHomePath(configured));
   const fromEnv = process.env.DSH_HOME;
-  const selected = fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);
+  const selected =
+    fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : join(homedir(), homeDirName);
   return resolve(expandHomePath(selected));
 }
 
@@ -545,11 +595,16 @@ function declaredDependencyNames(profileDir) {
 function missingBundles(plan, members) {
   const declared = declaredDependencyNames(plan.dir);
   return members
-    .filter(member => member.origin === 'third-party'
-      && member.profiles.includes(plan.name)
-      && declared.includes(member.bundle))
-    .map(member => member.bundle)
-    .filter(bundle => !existsSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename)));
+    .filter(
+      (member) =>
+        member.origin === 'third-party' &&
+        member.profiles.includes(plan.name) &&
+        declared.includes(member.bundle),
+    )
+    .map((member) => member.bundle)
+    .filter(
+      (bundle) => !existsSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename)),
+    );
 }
 
 /**
@@ -561,8 +616,12 @@ function missingBundles(plan, members) {
  */
 function installedVersionAt(plan, bundle) {
   try {
-    const manifest = JSON.parse(readFileSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename), 'utf8'));
-    return isPlainObject(manifest) && typeof manifest.version === 'string' ? manifest.version : undefined;
+    const manifest = JSON.parse(
+      readFileSync(join(packagePathIn(plan.dir, bundle), profileManifestFilename), 'utf8'),
+    );
+    return isPlainObject(manifest) && typeof manifest.version === 'string'
+      ? manifest.version
+      : undefined;
   } catch {
     return undefined;
   }
@@ -637,7 +696,10 @@ function lockfileVersions(profileDir) {
     if (dependencyIndent === undefined) {
       if (!line.endsWith(':')) continue;
       dependencyIndent = indent;
-      bundle = line.slice(0, -1).trim().replace(/^['"]|['"]$/gu, '');
+      bundle = line
+        .slice(0, -1)
+        .trim()
+        .replace(/^['"]|['"]$/gu, '');
       continue;
     }
     if (indent <= dependencyIndent) {
@@ -718,10 +780,11 @@ function staleBundles(plan, members) {
   const stale = [];
   for (const member of members) {
     if (
-      member.origin !== 'third-party'
-      || !member.profiles.includes(plan.name)
-      || !declared.includes(member.bundle)
-    ) continue;
+      member.origin !== 'third-party' ||
+      !member.profiles.includes(plan.name) ||
+      !declared.includes(member.bundle)
+    )
+      continue;
     const installed = installedVersionAt(plan, member.bundle);
     if (installed === undefined || installed === member.version) continue;
     stale.push({ bundle: member.bundle, installed, pinned: member.version });
@@ -745,10 +808,15 @@ function findLauncher() {
   if (probe.error === undefined && probe.status === 0) {
     return { version: probe.stdout.trim(), display: launcher.display };
   }
-  const reason = probe.error === undefined
-    ? 'exit ' + String(probe.status) + (probe.stderr.trim() === '' ? '' : ': ' + probe.stderr.trim())
-    : probe.error.message;
-  console.error(label + ' the dsh launcher ' + launcher.display + ' did not answer "-V" (' + reason + ')');
+  const reason =
+    probe.error === undefined
+      ? 'exit ' +
+        String(probe.status) +
+        (probe.stderr.trim() === '' ? '' : ': ' + probe.stderr.trim())
+      : probe.error.message;
+  console.error(
+    label + ' the dsh launcher ' + launcher.display + ' did not answer "-V" (' + reason + ')',
+  );
   return undefined;
 }
 
@@ -780,35 +848,61 @@ function runProfileInstall(plan, work, home) {
   // Both states therefore take the invocation the forwarder would have run, so
   // this run can pass the flag that makes pnpm look at the tree. It is the same
   // `pnpm install` either way; only the caller changes.
-  const direct = reserved || work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
+  const direct =
+    reserved || work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
   const command = direct
     ? 'pnpm install'
     : launcher.display + ' plugin --profile ' + plan.name + ' install';
   const because = reserved
     ? ' in the profile directory, because the launcher reserves the ' + plan.name + ' profile'
     : direct
-      ? ' in the profile directory, because the launcher\'s forwarder would run a plain install that cannot repair what this profile needs'
+      ? " in the profile directory, because the launcher's forwarder would run a plain install that cannot repair what this profile needs"
       : '';
   const reasons = [];
   if (work.missing.length > 0) {
-    reasons.push(String(work.missing.length) + ' declared bundle(s) not installed (' + work.missing.join(', ') + ')');
+    reasons.push(
+      String(work.missing.length) +
+        ' declared bundle(s) not installed (' +
+        work.missing.join(', ') +
+        ')',
+    );
   }
   if (work.stale.length > 0) {
     reasons.push(
-      String(work.stale.length) + ' at another version (' +
-        work.stale.map(entry => entry.bundle + ' ' + entry.installed + ' -> ' + entry.pinned).join(', ') + ')',
+      String(work.stale.length) +
+        ' at another version (' +
+        work.stale
+          .map((entry) => entry.bundle + ' ' + entry.installed + ' -> ' + entry.pinned)
+          .join(', ') +
+        ')',
     );
   }
   if (work.locked.length > 0) {
     reasons.push(
-      String(work.locked.length) + ' locked at another version (' +
-        work.locked.map(entry => entry.bundle + ' ' + entry.locked + ' -> ' + entry.declared).join(', ') + ')',
+      String(work.locked.length) +
+        ' locked at another version (' +
+        work.locked
+          .map((entry) => entry.bundle + ' ' + entry.locked + ' -> ' + entry.declared)
+          .join(', ') +
+        ')',
     );
   }
-  const unaccounted = [...work.missing, ...work.stale.map(entry => entry.bundle), ...work.locked.map(entry => entry.bundle)].join(', ');
+  const unaccounted = [
+    ...work.missing,
+    ...work.stale.map((entry) => entry.bundle),
+    ...work.locked.map((entry) => entry.bundle),
+  ].join(', ');
   console.log(
-    label + ' ' + profilesDirName + '/' + plan.name + ': ' + reasons.join('; ') +
-      "; running '" + command + '\'' +
+    label +
+      ' ' +
+      profilesDirName +
+      '/' +
+      plan.name +
+      ': ' +
+      reasons.join('; ') +
+      "; running '" +
+      command +
+      "'" +
       because,
   );
   // `--config.confirmModulesPurge=false`: reconciling a profile whose modules
@@ -839,31 +933,55 @@ function runProfileInstall(plan, work, home) {
       rmSync(join(plan.dir, lockfileName), { force: true });
     } catch (error) {
       installFailed(
-        profilesDirName + '/' + plan.name + ': the lockfile records ' +
-          work.locked.map(entry => entry.bundle + ' at ' + entry.locked).join(', ') +
-          ' but the manifest asks for ' + work.locked.map(entry => entry.declared).join(', ') +
-          ', and it could not be removed so pnpm can resolve again: ' + (error?.message ?? String(error)),
+        profilesDirName +
+          '/' +
+          plan.name +
+          ': the lockfile records ' +
+          work.locked.map((entry) => entry.bundle + ' at ' + entry.locked).join(', ') +
+          ' but the manifest asks for ' +
+          work.locked.map((entry) => entry.declared).join(', ') +
+          ', and it could not be removed so pnpm can resolve again: ' +
+          (error?.message ?? String(error)),
       );
     }
   }
   const installArgs = ['install', confirmPurge, ...(needsForce ? ['--force'] : [])];
   const result = direct
     ? spawnSync('pnpm', installArgs, { cwd: plan.dir, stdio: 'inherit' })
-    : spawnSync(launcher.command, [...launcher.prefix, 'plugin', '--profile', plan.name, 'install', confirmPurge], {
-      stdio: 'inherit',
-      env: { ...process.env, DSH_HOME: home },
-    });
+    : spawnSync(
+        launcher.command,
+        [...launcher.prefix, 'plugin', '--profile', plan.name, 'install', confirmPurge],
+        {
+          stdio: 'inherit',
+          env: { ...process.env, DSH_HOME: home },
+        },
+      );
   if (result.error !== undefined) {
     installFailed(
-      profilesDirName + '/' + plan.name + ": could not run '" + command + "': " + result.error.message +
-        '; declared bundles not reconciled: ' + unaccounted,
+      profilesDirName +
+        '/' +
+        plan.name +
+        ": could not run '" +
+        command +
+        "': " +
+        result.error.message +
+        '; declared bundles not reconciled: ' +
+        unaccounted,
     );
   }
   if (result.status !== 0) {
     installFailed(
-      profilesDirName + '/' + plan.name + ": '" + command + "' failed (" +
-        (result.status === null ? 'killed by ' + String(result.signal) : 'exit ' + String(result.status)) +
-        '); declared bundles not reconciled: ' + unaccounted,
+      profilesDirName +
+        '/' +
+        plan.name +
+        ": '" +
+        command +
+        "' failed (" +
+        (result.status === null
+          ? 'killed by ' + String(result.signal)
+          : 'exit ' + String(result.status)) +
+        '); declared bundles not reconciled: ' +
+        unaccounted,
     );
   }
 }
@@ -892,11 +1010,27 @@ function planLink(profileDir, bundle, packageDir) {
         return { action: 'conflict', bundle, path, reason: 'a dangling link to ' + target };
       }
       return packageDir === undefined
-        ? { action: 'remove-dangling', bundle, path, reason: 'its package is no longer in this tree' }
-        : { action: 'replace', bundle, path, packageDir, reason: 'it pointed at a package this tree no longer carries' };
+        ? {
+            action: 'remove-dangling',
+            bundle,
+            path,
+            reason: 'its package is no longer in this tree',
+          }
+        : {
+            action: 'replace',
+            bundle,
+            path,
+            packageDir,
+            reason: 'it pointed at a package this tree no longer carries',
+          };
     }
     if (packageNameAt(target) !== bundle) {
-      return { action: 'conflict', bundle, path, reason: 'a link to ' + target + ', which is not ' + bundle };
+      return {
+        action: 'conflict',
+        bundle,
+        path,
+        reason: 'a link to ' + target + ', which is not ' + bundle,
+      };
     }
     if (packageDir !== undefined && realpathSync(target) === realpathSync(packageDir)) {
       return { action: 'present', bundle, path, packageDir };
@@ -908,7 +1042,11 @@ function planLink(profileDir, bundle, packageDir) {
     // let a stale tree shadow a fresh one: the profile would load that tree's
     // bundle while this delivery is the one the home belongs to.
     return {
-      action: 'replace', bundle, path, packageDir, remove: 'link',
+      action: 'replace',
+      bundle,
+      path,
+      packageDir,
+      remove: 'link',
       reason: 'it resolved from ' + target + ', not this tree',
     };
   }
@@ -920,11 +1058,20 @@ function planLink(profileDir, bundle, packageDir) {
       return { action: 'present-other', bundle, path, reason: 'already installed at ' + path };
     }
     return {
-      action: 'replace', bundle, path, packageDir, remove: 'tree',
+      action: 'replace',
+      bundle,
+      path,
+      packageDir,
+      remove: 'tree',
       reason: 'it held ' + bundle + ' from elsewhere, not this tree',
     };
   }
-  return { action: 'conflict', bundle, path, reason: 'occupied by something that is not a package named ' + bundle };
+  return {
+    action: 'conflict',
+    bundle,
+    path,
+    reason: 'occupied by something that is not a package named ' + bundle,
+  };
 }
 
 /**
@@ -951,12 +1098,19 @@ function judgeEnvironment(home) {
   }
   if (!isPlainObject(record)) return recordPath + ' is not a JSON object';
   if (record.schemaVersion !== environmentSchemaVersion) {
-    return recordPath + ' has schemaVersion ' + JSON.stringify(record.schemaVersion) +
-      ', this installer understands ' + String(environmentSchemaVersion);
+    return (
+      recordPath +
+      ' has schemaVersion ' +
+      JSON.stringify(record.schemaVersion) +
+      ', this installer understands ' +
+      String(environmentSchemaVersion)
+    );
   }
   const node = record.node;
   if (
-    !isPlainObject(node) || typeof node.version !== 'string' || typeof node.root !== 'string' ||
+    !isPlainObject(node) ||
+    typeof node.version !== 'string' ||
+    typeof node.root !== 'string' ||
     !isAbsolute(node.root)
   ) {
     return recordPath + ' names no node with an absolute "root" and a "version"';
@@ -967,7 +1121,9 @@ function judgeEnvironment(home) {
   }
   const probe = spawnSync(nodeBinary, ['--version'], { encoding: 'utf8' });
   if (probe.error !== undefined) {
-    return 'the recorded node binary does not run: ' + nodeBinary + ' (' + probe.error.message + ')';
+    return (
+      'the recorded node binary does not run: ' + nodeBinary + ' (' + probe.error.message + ')'
+    );
   }
   if (probe.status !== 0) {
     return 'the recorded node binary failed --version: ' + nodeBinary;
@@ -975,12 +1131,19 @@ function judgeEnvironment(home) {
   const actual = (probe.stdout ?? '').trim().replace(/^v/, '');
   const expected = node.version.replace(/^v/, '');
   if (actual !== expected) {
-    return 'the recorded node binary ' + nodeBinary + ' answers ' + JSON.stringify(actual) +
-      ', not the recorded ' + JSON.stringify(node.version);
+    return (
+      'the recorded node binary ' +
+      nodeBinary +
+      ' answers ' +
+      JSON.stringify(actual) +
+      ', not the recorded ' +
+      JSON.stringify(node.version)
+    );
   }
   const packageManager = record.packageManager;
   if (
-    !isPlainObject(packageManager) || typeof packageManager.command !== 'string' ||
+    !isPlainObject(packageManager) ||
+    typeof packageManager.command !== 'string' ||
     !isAbsolute(packageManager.command)
   ) {
     return recordPath + ' names no package manager with an absolute "command"';
@@ -1005,18 +1168,28 @@ function judgeEnvironment(home) {
  */
 function install(home) {
   const { profiles, members } = readManifest();
-  const sources = new Map(profiles.map(name => [name, readProfileSource(name)]));
+  const sources = new Map(profiles.map((name) => [name, readProfileSource(name)]));
   const ownPackages = ownPackageDirs();
-  const ownMembers = members.filter(member => member.origin === 'own');
+  const ownMembers = members.filter((member) => member.origin === 'own');
   const profilesPath = join(home, profilesDirName);
 
   const tally = { installation: 0, own: 0, 'third-party': 0 };
   for (const member of members) tally[member.origin] += 1;
   console.log(
-    label + ' manifests/bundled.json: ' + String(members.length) + ' members (' +
-      String(tally.installation) + ' installation, ' + String(tally.own) + ' own, ' +
-      String(tally['third-party']) + ' third-party), ' + String(profiles.length) + ' profiles (' +
-      profiles.join(', ') + ')',
+    label +
+      ' manifests/bundled.json: ' +
+      String(members.length) +
+      ' members (' +
+      String(tally.installation) +
+      ' installation, ' +
+      String(tally.own) +
+      ' own, ' +
+      String(tally['third-party']) +
+      ' third-party), ' +
+      String(profiles.length) +
+      ' profiles (' +
+      profiles.join(', ') +
+      ')',
   );
   console.log(label + ' home: ' + home);
   if (existsSync(home) && !statSync(home).isDirectory()) {
@@ -1035,14 +1208,15 @@ function install(home) {
   const environmentRefusal = judgeEnvironment(home);
   if (environmentRefusal !== undefined) {
     fail(
-      'environment-broken: ' + environmentRefusal +
+      'environment-broken: ' +
+        environmentRefusal +
         ' — the environment has to be provisioned again, and this step does not repair it in place',
     );
   }
 
   // Every decision is taken before the first write, so a home this run cannot
   // make usable fails before it is touched at all.
-  const plans = profiles.map(name => {
+  const plans = profiles.map((name) => {
     const dir = join(profilesPath, name);
     const manifest = join(dir, profileManifestFilename);
     return {
@@ -1052,25 +1226,33 @@ function install(home) {
       source: sources.get(name),
       installed: existsSync(manifest),
       links: ownMembers
-        .filter(member => member.profiles.includes(name))
-        .map(member => planLink(dir, member.bundle, ownPackages.get(member.bundle))),
+        .filter((member) => member.profiles.includes(name))
+        .map((member) => planLink(dir, member.bundle, ownPackages.get(member.bundle))),
     };
   });
 
-  const conflicts = plans.flatMap(plan => plan.links
-    .filter(link => link.action === 'conflict')
-    .map(link => '  ' + link.path + ': ' + link.reason));
+  const conflicts = plans.flatMap((plan) =>
+    plan.links
+      .filter((link) => link.action === 'conflict')
+      .map((link) => '  ' + link.path + ': ' + link.reason),
+  );
   if (conflicts.length > 0) {
     abort(
       'a profile package path is occupied by something that is not that package, so the profile would look ' +
-        'installed while resolving elsewhere:\n' + conflicts.join('\n'),
+        'installed while resolving elsewhere:\n' +
+        conflicts.join('\n'),
     );
   }
 
   // 1. Seed each profile that is absent; leave an installed profile alone.
   for (const plan of plans) {
     if (plan.installed) {
-      console.log(label + ' profiles/' + plan.name + ': already installed, its bundle list is left to the generator');
+      console.log(
+        label +
+          ' profiles/' +
+          plan.name +
+          ': already installed, its bundle list is left to the generator',
+      );
       continue;
     }
     ensureDir(plan.dir);
@@ -1082,28 +1264,45 @@ function install(home) {
     created.files.push(plan.manifest);
     const seeded = seedProfileFiles(plan.dir);
     console.log(
-      label + ' profiles/' + plan.name + ': created from profiles/' + plan.name + '/' + profileManifestFilename +
-        ' (' + String(plan.source.bundles.length) + ' bundles)' +
+      label +
+        ' profiles/' +
+        plan.name +
+        ': created from profiles/' +
+        plan.name +
+        '/' +
+        profileManifestFilename +
+        ' (' +
+        String(plan.source.bundles.length) +
+        ' bundles)' +
         (seeded.length === 0 ? '' : ', seeded ' + seeded.join(', ')),
     );
   }
 
   // 2. Reconcile every installed bundle list with the manifest. The generator
   //    owns this; it reports `unchanged` when there is nothing to write.
-  const manifestsBefore = new Map(plans.map(plan => [plan.manifest, readFileSync(plan.manifest, 'utf8')]));
+  const manifestsBefore = new Map(
+    plans.map((plan) => [plan.manifest, readFileSync(plan.manifest, 'utf8')]),
+  );
   console.log(label + ' syncing manifests/bundled.json into ' + home);
-  const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], { stdio: 'inherit' });
+  const sync = spawnSync(process.execPath, [generatorPath, '--sync', '--home', home], {
+    stdio: 'inherit',
+  });
   if (sync.error !== undefined) {
     abort('could not run ' + generatorEntry + ': ' + sync.error.message);
   }
   if (sync.status !== 0) {
     abort(
-      generatorEntry + ' --sync failed (' +
-        (sync.status === null ? 'killed by ' + String(sync.signal) : 'exit ' + String(sync.status)) +
+      generatorEntry +
+        ' --sync failed (' +
+        (sync.status === null
+          ? 'killed by ' + String(sync.signal)
+          : 'exit ' + String(sync.status)) +
         '); no profile was made usable',
     );
   }
-  const rewritten = plans.filter(plan => readFileSync(plan.manifest, 'utf8') !== manifestsBefore.get(plan.manifest));
+  const rewritten = plans.filter(
+    (plan) => readFileSync(plan.manifest, 'utf8') !== manifestsBefore.get(plan.manifest),
+  );
   for (const plan of rewritten) {
     console.log(label + ' profiles/' + plan.name + ': the sync rewrote its bundle list');
   }
@@ -1119,25 +1318,28 @@ function install(home) {
   //    delivery that made it) is replaced. The startup check still owns the
   //    refusal; this step exists so that a home the user already has is not a
   //    reason for that refusal.
-  const missingByProfile = new Map(plans.map(plan => [plan.name, missingBundles(plan, members)]));
-  const staleByProfile = new Map(plans.map(plan => [plan.name, staleBundles(plan, members)]));
-  const lockfileByProfile = new Map(plans.map(plan => [plan.name, lockfileMismatches(plan, members)]));
-  const workOf = plan => ({
+  const missingByProfile = new Map(plans.map((plan) => [plan.name, missingBundles(plan, members)]));
+  const staleByProfile = new Map(plans.map((plan) => [plan.name, staleBundles(plan, members)]));
+  const lockfileByProfile = new Map(
+    plans.map((plan) => [plan.name, lockfileMismatches(plan, members)]),
+  );
+  const workOf = (plan) => ({
     missing: missingByProfile.get(plan.name),
     stale: staleByProfile.get(plan.name),
     locked: lockfileByProfile.get(plan.name),
   });
-  const needsWork = plan => {
+  const needsWork = (plan) => {
     const work = workOf(plan);
     return work.missing.length > 0 || work.stale.length > 0 || work.locked.length > 0;
   };
-  const firstInstalls = plans.filter(plan => !plan.installed);
+  const firstInstalls = plans.filter((plan) => !plan.installed);
   const needingInstall = plans.filter(needsWork);
   if (needingInstall.length > 0) {
     const launcher = findLauncher();
     if (launcher === undefined) {
       installFailed(
-        'profiles/' + needingInstall.map(plan => plan.name).join(', profiles/') +
+        'profiles/' +
+          needingInstall.map((plan) => plan.name).join(', profiles/') +
           ' declare bundles that are not installed at the pinned version, and this run will not ' +
           're-implement the install without the dsh launcher',
       );
@@ -1150,7 +1352,11 @@ function install(home) {
     const created = !plan.installed;
     if (!needsWork(plan)) {
       console.log(
-        label + ' profiles/' + plan.name + ': ' + (created ? 'created' : 'already installed') +
+        label +
+          ' profiles/' +
+          plan.name +
+          ': ' +
+          (created ? 'created' : 'already installed') +
           '; declared dependencies present at the pinned versions, no install run',
       );
       continue;
@@ -1159,16 +1365,22 @@ function install(home) {
     const stillMissing = missingBundles(plan, members);
     if (stillMissing.length > 0) {
       installFailed(
-        'profiles/' + plan.name + ': the install finished, but these declared bundles still do not resolve: ' +
+        'profiles/' +
+          plan.name +
+          ': the install finished, but these declared bundles still do not resolve: ' +
           stillMissing.join(', '),
       );
     }
     const stillStale = staleBundles(plan, members);
     if (stillStale.length > 0) {
       installFailed(
-        'profiles/' + plan.name + ': the install finished, but these declared bundles are still not at the ' +
+        'profiles/' +
+          plan.name +
+          ': the install finished, but these declared bundles are still not at the ' +
           'version manifests/bundled.json pins: ' +
-          stillStale.map(entry => entry.bundle + ' ' + entry.installed + ' (pinned ' + entry.pinned + ')').join(', '),
+          stillStale
+            .map((entry) => entry.bundle + ' ' + entry.installed + ' (pinned ' + entry.pinned + ')')
+            .join(', '),
       );
     }
     // The lockfile is the third half of the same claim: an install that left it
@@ -1178,13 +1390,29 @@ function install(home) {
     const stillLocked = lockfileMismatches(plan, members);
     if (stillLocked.length > 0) {
       installFailed(
-        'profiles/' + plan.name + ': the install finished, but the lockfile still records another version: ' +
-          stillLocked.map(entry => entry.bundle + ' ' + entry.locked + ' (the manifest asks for ' + entry.declared + ')').join(', '),
+        'profiles/' +
+          plan.name +
+          ': the install finished, but the lockfile still records another version: ' +
+          stillLocked
+            .map(
+              (entry) =>
+                entry.bundle +
+                ' ' +
+                entry.locked +
+                ' (the manifest asks for ' +
+                entry.declared +
+                ')',
+            )
+            .join(', '),
       );
     }
     installActions += 1;
     console.log(
-      label + ' profiles/' + plan.name + ': ' + (created ? 'first install' : 'reconcile') +
+      label +
+        ' profiles/' +
+        plan.name +
+        ': ' +
+        (created ? 'first install' : 'reconcile') +
         ' finished; every declared bundle resolves at the pinned version',
     );
   }
@@ -1200,13 +1428,14 @@ function install(home) {
   for (const plan of plans) {
     const buckets = { create: [], replace: [], present: [], other: [], removed: [], skip: [] };
     const links = ownMembers
-      .filter(member => member.profiles.includes(plan.name))
-      .map(member => planLink(plan.dir, member.bundle, ownPackages.get(member.bundle)));
-    const conflicted = links.filter(link => link.action === 'conflict');
+      .filter((member) => member.profiles.includes(plan.name))
+      .map((member) => planLink(plan.dir, member.bundle, ownPackages.get(member.bundle)));
+    const conflicted = links.filter((link) => link.action === 'conflict');
     if (conflicted.length > 0) {
       abort(
         'a profile package path is occupied by something that is not that package, so the profile would look ' +
-        'installed while resolving elsewhere:\n' + conflicted.map(link => '  ' + link.path + ': ' + link.reason).join('\n'),
+          'installed while resolving elsewhere:\n' +
+          conflicted.map((link) => '  ' + link.path + ': ' + link.reason).join('\n'),
       );
     }
     for (const link of links) {
@@ -1262,19 +1491,28 @@ function install(home) {
     const parts = [];
     if (buckets.create.length > 0) parts.push('linked [' + buckets.create.join(', ') + ']');
     if (buckets.replace.length > 0) parts.push('relinked [' + buckets.replace.join(', ') + ']');
-    if (buckets.present.length > 0) parts.push('already linked [' + buckets.present.join(', ') + ']');
-    if (buckets.other.length > 0) parts.push('resolvable elsewhere [' + buckets.other.join(', ') + ']');
-    if (buckets.removed.length > 0) parts.push('removed a dangling link [' + buckets.removed.join(', ') + ']');
+    if (buckets.present.length > 0)
+      parts.push('already linked [' + buckets.present.join(', ') + ']');
+    if (buckets.other.length > 0)
+      parts.push('resolvable elsewhere [' + buckets.other.join(', ') + ']');
+    if (buckets.removed.length > 0)
+      parts.push('removed a dangling link [' + buckets.removed.join(', ') + ']');
     if (buckets.skip.length > 0) parts.push(String(buckets.skip.length) + ' absent from this tree');
     console.log(
-      label + ' profiles/' + plan.name + ': ' + (plan.installed ? 'installed' : 'created') +
-        '; own bundles: ' + (parts.length === 0 ? 'none declared' : parts.join(', ')),
+      label +
+        ' profiles/' +
+        plan.name +
+        ': ' +
+        (plan.installed ? 'installed' : 'created') +
+        '; own bundles: ' +
+        (parts.length === 0 ? 'none declared' : parts.join(', ')),
     );
   }
 
   if (skipped.length > 0) {
     console.log(
-      label + ' own bundles this tree does not carry yet (skipped, not faked): ' +
+      label +
+        ' own bundles this tree does not carry yet (skipped, not faked): ' +
         [...new Set(skipped)].join(', '),
     );
   }
@@ -1290,7 +1528,9 @@ function install(home) {
       if (member.origin !== 'third-party' || !member.profiles.includes(plan.name)) continue;
       const installed = installedVersionAt(plan, member.bundle);
       if (installed !== undefined && installed !== member.version) {
-        unpinned.push(plan.name + '/' + member.bundle + ' ' + installed + ' (pinned ' + member.version + ')');
+        unpinned.push(
+          plan.name + '/' + member.bundle + ' ' + installed + ' (pinned ' + member.version + ')',
+        );
       }
     }
   }
@@ -1300,7 +1540,10 @@ function install(home) {
     );
   }
 
-  if (firstInstalls.length + linkActions + removedDangling + rewritten.length + installActions === 0) {
+  if (
+    firstInstalls.length + linkActions + removedDangling + rewritten.length + installActions ===
+    0
+  ) {
     console.log(label + ' nothing changed: the home already matched manifests/bundled.json');
   }
   console.log(label + ' home usable: ' + home + ' (' + String(plans.length) + ' profiles)');

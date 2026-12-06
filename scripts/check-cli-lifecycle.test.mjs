@@ -13,13 +13,13 @@
  * teardown asserts it is gone.
  */
 
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -92,8 +92,13 @@ test('a command the help offers but the entry does not dispatch is refused', () 
   // word exists, and `uniterra <word>` would be refused as an unknown command.
   const root = scratchTree();
   try {
-    edit(root, 'bin/lib/help.mjs', "  'space', 'remote', 'plugin', 'help', 'version',",
-      "  'space', 'remote', 'plugin', 'help', 'version', 'phantom',");
+    edit(
+      root,
+      'bin/lib/help.mjs',
+      // The last entry of the list, whatever the formatter made of the rest.
+      "  'version',\n];",
+      "  'version',\n  'phantom',\n];",
+    );
     const result = runGate(root);
     assert.equal(result.status, 1, 'the gate accepted a command that is listed but not dispatched');
     assert.match(result.stderr, /command-dispatch/u);
@@ -108,8 +113,12 @@ test('a command the entry dispatches but the help does not offer is refused', ()
   // reads the help. A gate checking only one direction misses this one.
   const root = scratchTree();
   try {
-    edit(root, 'bin/uniterra', "    case 'remote': return commandRemote(rest, { home });",
-      "    case 'remote': return commandRemote(rest, { home });\n    case 'phantom': return 0;");
+    edit(
+      root,
+      'bin/uniterra',
+      "    case 'remote': return commandRemote(rest, { home });",
+      "    case 'remote': return commandRemote(rest, { home });\n    case 'phantom': return 0;",
+    );
     const result = runGate(root);
     assert.equal(result.status, 1, 'the gate accepted a command that is dispatched but not listed');
     assert.match(result.stderr, /command-undocumented/u);
@@ -141,8 +150,12 @@ test('a mutable field of the record that no subcommand changes is refused', () =
   // subcommand the command module does not implement.
   const root = scratchTree();
   try {
-    edit(root, 'packages/uniterra/src/remote-record.js', "  { field: 'host', changedBy: ['add', 'edit'] },",
-      "  { field: 'host', changedBy: ['add', 'edit'] },\n  { field: 'nickname', changedBy: [] },");
+    edit(
+      root,
+      'packages/uniterra/src/remote-record.js',
+      "  { field: 'host', changedBy: ['add', 'edit'] },",
+      "  { field: 'host', changedBy: ['add', 'edit'] },\n  { field: 'nickname', changedBy: [] },",
+    );
     const result = runGate(root);
     assert.equal(result.status, 1, 'the gate accepted a field no subcommand can change');
     assert.match(result.stderr, /remote-fields/u);
@@ -155,10 +168,18 @@ test('a mutable field of the record that no subcommand changes is refused', () =
 test('a field said to be changed by a subcommand that does not exist is refused', () => {
   const root = scratchTree();
   try {
-    edit(root, 'packages/uniterra/src/remote-record.js', "  { field: 'host', changedBy: ['add', 'edit'] },",
-      "  { field: 'host', changedBy: ['add', 'nickname'] },");
+    edit(
+      root,
+      'packages/uniterra/src/remote-record.js',
+      "  { field: 'host', changedBy: ['add', 'edit'] },",
+      "  { field: 'host', changedBy: ['add', 'nickname'] },",
+    );
     const result = runGate(root);
-    assert.equal(result.status, 1, 'the gate accepted a field owned by a subcommand that is not implemented');
+    assert.equal(
+      result.status,
+      1,
+      'the gate accepted a field owned by a subcommand that is not implemented',
+    );
     assert.match(result.stderr, /remote-fields/u);
     assert.match(result.stderr, /nickname/u);
   } finally {
@@ -176,7 +197,9 @@ test('a remote feature that stops reading the record, or the shared sentences, i
   // indistinguishable from its own bug.
   const root = scratchTree();
   try {
-    const modules = readdirSync(join(root, 'bin/lib/remote')).filter(name => name.endsWith('.mjs'));
+    const modules = readdirSync(join(root, 'bin/lib/remote')).filter((name) =>
+      name.endsWith('.mjs'),
+    );
     assert.ok(modules.length > 1, 'the remote feature should be more than one module');
     for (const name of modules) {
       const path = join(root, 'bin/lib/remote', name);
@@ -188,13 +211,23 @@ test('a remote feature that stops reading the record, or the shared sentences, i
       if (stripped !== source) writeFileSync(path, stripped);
     }
     const result = runGate(root);
-    assert.equal(result.status, 1, 'the gate did not refuse a remote feature that reads neither owner');
-    assert.doesNotMatch(result.stderr, /TypeError|ERR_INVALID_ARG_TYPE/u,
-      `the gate crashed instead of reporting:\n${result.stderr}`);
+    assert.equal(
+      result.status,
+      1,
+      'the gate did not refuse a remote feature that reads neither owner',
+    );
+    assert.doesNotMatch(
+      result.stderr,
+      /TypeError|ERR_INVALID_ARG_TYPE/u,
+      `the gate crashed instead of reporting:\n${result.stderr}`,
+    );
     assert.match(result.stderr, /remote-owner/u);
     assert.match(result.stderr, /remote-sentences/u);
-    assert.match(result.stderr, /bin\/lib\/remote\/[a-z-]+\.mjs:\d+/u,
-      'the refusal does not name the module it read');
+    assert.match(
+      result.stderr,
+      /bin\/lib\/remote\/[a-z-]+\.mjs:\d+/u,
+      'the refusal does not name the module it read',
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -210,8 +243,11 @@ test('the gate reports the count it actually read, not a number it carries', () 
     const help = readFileSync(join(root, 'bin/lib/help.mjs'), 'utf8');
     const match = /export const COMMANDS = \[([\s\S]*?)\]/u.exec(help);
     const declared = [...match[1].matchAll(/'[a-z][a-z-]*'/gu)].length;
-    assert.match(result.stdout, new RegExp(`\\b${String(declared)} commands\\b`, 'u'),
-      `the gate did not report the ${String(declared)} commands the help declares:\n${result.stdout}`);
+    assert.match(
+      result.stdout,
+      new RegExp(`\\b${String(declared)} commands\\b`, 'u'),
+      `the gate did not report the ${String(declared)} commands the help declares:\n${result.stdout}`,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

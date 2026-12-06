@@ -32,8 +32,17 @@ export const RECLAIM_WORD = 'REMOVE';
  */
 export function reclaimKinds() {
   return [
-    { id: 'rebuildable', title: 'Build output', offer: 'the next package build takes about 2.5 minutes longer; no download is needed' },
-    { id: 'download', title: 'Download cache', offer: 'the next package build downloads about 234 MB of Electron plus 803 MB of packages again' },
+    {
+      id: 'rebuildable',
+      title: 'Build output',
+      offer: 'the next package build takes about 2.5 minutes longer; no download is needed',
+    },
+    {
+      id: 'download',
+      title: 'Download cache',
+      offer:
+        'the next package build downloads about 234 MB of Electron plus 803 MB of packages again',
+    },
   ];
 }
 
@@ -51,20 +60,22 @@ export function reclaimPlanOf({ home, what = 'all' }) {
     // prove from a record it can read (I7, REQ-A-C-3).
     return {
       ok: false,
-      reason: reading.kind === 'absent'
-        ? 'nothing has been measured on this machine yet, so there is nothing it can prove is safe to remove'
-        : `the footprint record cannot be used, so nothing can be proven safe to remove`,
+      reason:
+        reading.kind === 'absent'
+          ? 'nothing has been measured on this machine yet, so there is nothing it can prove is safe to remove'
+          : `the footprint record cannot be used, so nothing can be proven safe to remove`,
       items: [],
       bytes: 0,
     };
   }
   const offers = offersOf(reading.record);
-  const chosen = what === 'rebuildable'
-    ? offers.rebuildable
-    : what === 'download'
-      ? offers.download
-      : [...offers.rebuildable, ...offers.download];
-  const items = chosen.map(entry => ({
+  const chosen =
+    what === 'rebuildable'
+      ? offers.rebuildable
+      : what === 'download'
+        ? offers.download
+        : [...offers.rebuildable, ...offers.download];
+  const items = chosen.map((entry) => ({
     id: entry.id,
     label: entry.label,
     path: entry.path,
@@ -83,13 +94,18 @@ export function reclaimPlanOf({ home, what = 'all' }) {
 export function reclaimListingOf(items, sizeText) {
   if (items.length === 0) return ['There is nothing that can be removed right now.'];
   const total = items.reduce((sum, item) => sum + item.bytes, 0);
-  const width = Math.max(...items.map(item => item.path.length));
+  const width = Math.max(...items.map((item) => item.path.length));
   const lines = [`This will delete ${sizeText(total)}:`];
   for (const item of items) {
     lines.push(`  ${item.path.padEnd(width)}  ${sizeText(item.bytes).padStart(9)}  ${item.label}`);
   }
   for (const kind of reclaimKinds()) {
-    if (!items.some(item => (kind.id === 'rebuildable' ? item.kind === 'rebuildable' : item.kind === 'download-cache'))) continue;
+    if (
+      !items.some((item) =>
+        kind.id === 'rebuildable' ? item.kind === 'rebuildable' : item.kind === 'download-cache',
+      )
+    )
+      continue;
     lines.push(`  After it, ${kind.offer}.`);
   }
   lines.push('Nothing you are using is in this list.');
@@ -118,8 +134,11 @@ export function reclaimVerdictOf({ terminal, confirmedFlag, answer }) {
  * @returns {string[]} the lines.
  */
 export function reclaimRefusalLinesOf(reason, listing) {
-  const head = reason === 'cancelled'
-    ? ['Cancelled. Nothing was deleted.']
-    : ['This would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted.'];
+  const head =
+    reason === 'cancelled'
+      ? ['Cancelled. Nothing was deleted.']
+      : [
+          'This would delete everything above, so it needs a confirmation this terminal cannot ask for. Nothing was deleted.',
+        ];
   return [...head, ...listing];
 }

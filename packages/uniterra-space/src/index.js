@@ -21,23 +21,28 @@
  * (REQ-F-F6-3).
  */
 
-import { readSpaceState, recordShown } from '../../../bin/lib/banner.mjs'
-import { spaceModelOf } from '../../../bin/lib/space.mjs'
-import { bannerOf, bannerVerdictOf, dismissBanner } from '../../../bin/lib/banner.mjs'
-import { sizeText } from '../../../bin/lib/footprint.mjs'
-import { unmeasuredTextOf } from '../../../bin/lib/overview.mjs'
+import {
+  bannerOf,
+  bannerVerdictOf,
+  dismissBanner,
+  readSpaceState,
+  recordShown,
+} from '../../../bin/lib/banner.mjs';
+import { sizeText } from '../../../bin/lib/footprint.mjs';
+import { unmeasuredTextOf } from '../../../bin/lib/overview.mjs';
+import { spaceModelOf } from '../../../bin/lib/space.mjs';
 
 /** The plugin's name, used by the loader in diagnostics; equal to the package name. */
-export const name = 'uniterra-space'
+export const name = 'uniterra-space';
 
 /** The launcher facts every read starts from. */
-export const inject = ['profileContext']
+export const inject = ['profileContext'];
 
 /** Where the window asks whether this launch owes a sentence. */
-const BANNER_PATH = '/uniterra/space/banner'
+const BANNER_PATH = '/uniterra/space/banner';
 
 /** Where the window says "not now". */
-const DISMISS_PATH = '/uniterra/space/dismiss'
+const DISMISS_PATH = '/uniterra/space/dismiss';
 
 /**
  * One JSON response; the model is small and never cached, so a window reload
@@ -50,7 +55,7 @@ function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  })
+  });
 }
 
 /**
@@ -59,13 +64,17 @@ function jsonResponse(body, status = 200) {
  * @returns the model the window renders.
  */
 function bannerModelOf(home) {
-  let model
+  let model;
   try {
-    model = spaceModelOf({ home })
+    model = spaceModelOf({ home });
   } catch (error) {
     // A headless call path with no home still has to answer, and it answers with
     // nothing to show rather than a failed page.
-    return { status: 'refused', reason: `this window cannot read its disk use (${error?.message ?? String(error)})`, show: false }
+    return {
+      status: 'refused',
+      reason: `this window cannot read its disk use (${error?.message ?? String(error)})`,
+      show: false,
+    };
   }
   if (model.reading.kind !== 'ok') {
     // Never measured, or measured and damaged: no banner is owed, because a
@@ -73,29 +82,29 @@ function bannerModelOf(home) {
     // are different facts and the window has to say which (I8, REQ-F-F2-5): a
     // person whose record is damaged would otherwise be told to measure again
     // over a record that is broken.
-    const notice = unmeasuredTextOf(model.reading)
+    const notice = unmeasuredTextOf(model.reading);
     return {
       status: model.reading.kind === 'absent' ? 'unmeasured' : 'damaged',
       show: false,
       notice: { heading: notice.heading, detail: notice.detail, next: notice.command },
-    }
+    };
   }
   const verdict = bannerVerdictOf({
     totalBytes: model.totalBytes,
     reclaimableBytes: model.reclaimableBytes,
     volume: model.volume,
     state: readSpaceState(home),
-  })
-  if (!verdict.show) return { status: 'quiet', show: false, reason: verdict.reason }
+  });
+  if (!verdict.show) return { status: 'quiet', show: false, reason: verdict.reason };
   const banner = bannerOf(
     { totalBytes: model.totalBytes, reclaimableBytes: model.reclaimableBytes },
     sizeText,
-  )
+  );
   // Record that it was shown, so a person who never presses the button is not
   // asked again on the next launch (REQ-F-F6-1). Failing to record costs one
   // extra showing, never the banner.
   try {
-    recordShown(home)
+    recordShown(home);
   } catch {
     // The banner is still owed to this launch.
   }
@@ -112,7 +121,7 @@ function bannerModelOf(home) {
     body: banner.body,
     takeALook: banner.takeALook,
     notNow: banner.notNow,
-  }
+  };
 }
 
 /**
@@ -120,38 +129,54 @@ function bannerModelOf(home) {
  * @param ctx - the plugin context injected with `profileContext`.
  */
 export function apply(ctx) {
-  const home = ctx.profileContext?.home
-  if (typeof home !== 'string' || home === '') return
+  const home = ctx.profileContext?.home;
+  if (typeof home !== 'string' || home === '') return;
 
-  ctx.inject(['webServer'], webCtx => {
-    webCtx.effect(() => webCtx.webServer.register({
-      kind: 'exact',
-      path: BANNER_PATH,
-      resource: async () => jsonResponse(bannerModelOf(home)),
-    }), `${name}: banner route`)
+  ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: BANNER_PATH,
+          resource: async () => jsonResponse(bannerModelOf(home)),
+        }),
+      `${name}: banner route`,
+    );
 
-    webCtx.effect(() => webCtx.webServer.register({
-      kind: 'exact',
-      path: DISMISS_PATH,
-      resource: async request => {
-        if (request.method !== 'POST') return jsonResponse({ status: 'refused', reason: 'method' }, 405)
-        let model
-        try {
-          model = spaceModelOf({ home })
-        } catch (error) {
-          return jsonResponse({ status: 'failed', detail: error?.message ?? String(error) }, 502)
-        }
-        if (model.reading.kind !== 'ok') return jsonResponse({ status: 'refused', reason: 'unmeasured' }, 409)
-        try {
-          // The footprint at dismissal is recorded with it, because "grew by
-          // another 2 GB" cannot be computed without the number the person saw
-          // (D7, REQ-F-F6-2).
-          dismissBanner(home, { totalBytes: model.totalBytes })
-        } catch (error) {
-          return jsonResponse({ status: 'failed', detail: error?.message ?? String(error) }, 502)
-        }
-        return jsonResponse({ status: 'ok', show: false })
-      },
-    }), `${name}: dismissal route`)
-  })
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: DISMISS_PATH,
+          resource: async (request) => {
+            if (request.method !== 'POST')
+              return jsonResponse({ status: 'refused', reason: 'method' }, 405);
+            let model;
+            try {
+              model = spaceModelOf({ home });
+            } catch (error) {
+              return jsonResponse(
+                { status: 'failed', detail: error?.message ?? String(error) },
+                502,
+              );
+            }
+            if (model.reading.kind !== 'ok')
+              return jsonResponse({ status: 'refused', reason: 'unmeasured' }, 409);
+            try {
+              // The footprint at dismissal is recorded with it, because "grew by
+              // another 2 GB" cannot be computed without the number the person saw
+              // (D7, REQ-F-F6-2).
+              dismissBanner(home, { totalBytes: model.totalBytes });
+            } catch (error) {
+              return jsonResponse(
+                { status: 'failed', detail: error?.message ?? String(error) },
+                502,
+              );
+            }
+            return jsonResponse({ status: 'ok', show: false });
+          },
+        }),
+      `${name}: dismissal route`,
+    );
+  });
 }

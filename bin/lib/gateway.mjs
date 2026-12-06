@@ -8,12 +8,28 @@
  * never invents a record for a gateway that did not reach ready.
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { CliError } from './errors.mjs';
-import { isAlive, commandOf, runInherit, spawnDetached, waitFor, readTail, sleep } from './process.mjs';
-import { childEnvironment, launcherOf, logPathOf, statePathOf } from './paths.mjs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { readState, removeStateOf } from '../../packages/uniterra-gateway/src/state.js';
+import { CliError } from './errors.mjs';
+import { childEnvironment, launcherOf, logPathOf, statePathOf } from './paths.mjs';
+import {
+  commandOf,
+  isAlive,
+  readTail,
+  runInherit,
+  sleep,
+  spawnDetached,
+  waitFor,
+} from './process.mjs';
 
 /** The directory the gateway owns inside the home. */
 function gatewayDirOf(home) {
@@ -82,12 +98,18 @@ function acquireStartLock(home) {
       if (error?.code !== 'EEXIST') throw error;
       const holder = Number(readFileSync(path, 'utf8').trim());
       if (Number.isSafeInteger(holder) && isAlive(holder)) {
-        throw new CliError('start-in-progress', 'another uniterra command is already starting the background service');
+        throw new CliError(
+          'start-in-progress',
+          'another uniterra command is already starting the background service',
+        );
       }
       rmSync(path, { force: true });
     }
   }
-  throw new CliError('start-in-progress', 'another uniterra command is already starting the background service');
+  throw new CliError(
+    'start-in-progress',
+    'another uniterra command is already starting the background service',
+  );
 }
 
 /**
@@ -100,15 +122,24 @@ export async function readGateway(home) {
   if (read.kind === 'absent') return { kind: 'stopped', stale: false };
   if (read.kind === 'unreadable') return { kind: 'unreadable', detail: read.detail };
   const state = read.state;
-  if (state.home !== home) return { kind: 'stopped', stale: true, detail: 'the background service belongs to a different installation' };
-  if (!isAlive(state.pid)) return { kind: 'stopped', stale: true, detail: 'the background service is no longer running' };
+  if (state.home !== home)
+    return {
+      kind: 'stopped',
+      stale: true,
+      detail: 'the background service belongs to a different installation',
+    };
+  if (!isAlive(state.pid))
+    return { kind: 'stopped', stale: true, detail: 'the background service is no longer running' };
   const answered = await probeGateway(state);
   if (answered === true) return { kind: 'running', state };
   if (answered === false) {
     return { kind: 'stopped', stale: true, detail: 'the background service stopped answering' };
   }
   if (isGatewayCommand(commandOf(state.pid))) return { kind: 'running', state };
-  return { kind: 'unverified', detail: 'uniterra cannot read the state of its background service.' };
+  return {
+    kind: 'unverified',
+    detail: 'uniterra cannot read the state of its background service.',
+  };
 }
 
 /**
@@ -151,7 +182,9 @@ export function prepareHome(root, home) {
  */
 export async function startGateway(options) {
   const {
-    root, home, version,
+    root,
+    home,
+    version,
     host = '127.0.0.1',
     port = 0,
     foreground = false,
@@ -174,65 +207,89 @@ export async function startGateway(options) {
   const directory = gatewayDirOf(home);
   const release = acquireStartLock(home);
   try {
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const log = logPathOf(home);
-  const target = statePathOf(home);
-  // The bundle reads this one launch fact and removes it; the record itself is
-  // the gateway's to write, never the CLI's.
-  // `startedBy` is what lets `status` answer "who opened this one": the gateway
-  // is the only process that knows it was started at all, so the fact travels
-  // with the one launch file it already reads (D11, REQ-F-F9-1).
-  writeFileSync(join(directory, 'launch.json'), JSON.stringify({
-    schemaVersion: 1,
-    version,
-    startedBy: options.startedBy ?? 'unknown',
-  }) + '\n', { mode: 0o600 });
-  const env = childEnvironment(home);
-  const launcher = launcherOf(root, home);
-  const args = [
-    ...launcher.args,
-    '--profile', 'gateway',
-    '--no-open',
-    '--host', host,
-    '--port', String(port),
-  ];
-  if (foreground) {
-    const result = runInherit(launcher.command, args, { cwd: root, env });
-    return { kind: 'exited', status: result.status ?? 1 };
-  }
-  const fd = openSync(log, 'a', 0o600);
-  let child;
-  try {
-    child = spawnDetached(launcher.command, args, { cwd: root, env, fd });
-  } finally {
-    closeSync(fd);
-  }
-  const ready = await waitFor(() => {
-    const read = readState(target);
-    return read.kind === 'ok' && read.state.pid === child.pid && isAlive(child.pid);
-  }, timeoutMs, 150);
-  if (ready) {
-    const read = readState(target);
-    if (read.kind === 'ok') return { kind: 'running', state: read.state };
-  }
-  const exited = !isAlive(child.pid);
-  if (!exited) {
-    try { process.kill(child.pid, 'SIGTERM'); } catch { /* already gone */ }
-    await sleep(1_000);
-    if (isAlive(child.pid)) {
-      try { process.kill(child.pid, 'SIGKILL'); } catch { /* already gone */ }
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const log = logPathOf(home);
+    const target = statePathOf(home);
+    // The bundle reads this one launch fact and removes it; the record itself is
+    // the gateway's to write, never the CLI's.
+    // `startedBy` is what lets `status` answer "who opened this one": the gateway
+    // is the only process that knows it was started at all, so the fact travels
+    // with the one launch file it already reads (D11, REQ-F-F9-1).
+    writeFileSync(
+      join(directory, 'launch.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        version,
+        startedBy: options.startedBy ?? 'unknown',
+      }) + '\n',
+      { mode: 0o600 },
+    );
+    const env = childEnvironment(home);
+    const launcher = launcherOf(root, home);
+    const args = [
+      ...launcher.args,
+      '--profile',
+      'gateway',
+      '--no-open',
+      '--host',
+      host,
+      '--port',
+      String(port),
+    ];
+    if (foreground) {
+      const result = runInherit(launcher.command, args, { cwd: root, env });
+      return { kind: 'exited', status: result.status ?? 1 };
     }
-  }
-  removeStateOf(target, child.pid);
-  const tail = readTail(log, 20);
-  const detail = tail.kind === 'ok' && tail.lines.length > 0
-    ? tail.lines.join('\n')
-    : tail.kind === 'unreadable' ? tail.detail : undefined;
-  throw new CliError(exited ? 'gateway-exited' : 'gateway-not-ready',
-    exited
-      ? 'the gateway exited before it published an address'
-      : `the gateway did not publish an address within ${String(Math.round(timeoutMs / 1000))}s`,
-    detail === undefined ? {} : { detail });
+    const fd = openSync(log, 'a', 0o600);
+    let child;
+    try {
+      child = spawnDetached(launcher.command, args, { cwd: root, env, fd });
+    } finally {
+      closeSync(fd);
+    }
+    const ready = await waitFor(
+      () => {
+        const read = readState(target);
+        return read.kind === 'ok' && read.state.pid === child.pid && isAlive(child.pid);
+      },
+      timeoutMs,
+      150,
+    );
+    if (ready) {
+      const read = readState(target);
+      if (read.kind === 'ok') return { kind: 'running', state: read.state };
+    }
+    const exited = !isAlive(child.pid);
+    if (!exited) {
+      try {
+        process.kill(child.pid, 'SIGTERM');
+      } catch {
+        /* already gone */
+      }
+      await sleep(1_000);
+      if (isAlive(child.pid)) {
+        try {
+          process.kill(child.pid, 'SIGKILL');
+        } catch {
+          /* already gone */
+        }
+      }
+    }
+    removeStateOf(target, child.pid);
+    const tail = readTail(log, 20);
+    const detail =
+      tail.kind === 'ok' && tail.lines.length > 0
+        ? tail.lines.join('\n')
+        : tail.kind === 'unreadable'
+          ? tail.detail
+          : undefined;
+    throw new CliError(
+      exited ? 'gateway-exited' : 'gateway-not-ready',
+      exited
+        ? 'the gateway exited before it published an address'
+        : `the gateway did not publish an address within ${String(Math.round(timeoutMs / 1000))}s`,
+      detail === undefined ? {} : { detail },
+    );
   } finally {
     release();
   }
@@ -269,14 +326,21 @@ export async function stopGateway(options) {
     process.kill(pid, 'SIGTERM');
   } catch (error) {
     if (error?.code !== 'ESRCH') {
-      throw new CliError('stop-refused', `cannot signal the gateway (pid ${String(pid)}): ${error?.message ?? String(error)}`);
+      throw new CliError(
+        'stop-refused',
+        `cannot signal the gateway (pid ${String(pid)}): ${error?.message ?? String(error)}`,
+      );
     }
   }
   if (await waitFor(() => !isAlive(pid), graceMs, 100)) {
     removeStateOf(statePathOf(home), pid);
     return { kind: 'stopped' };
   }
-  try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    /* already gone */
+  }
   await waitFor(() => !isAlive(pid), killMs, 100);
   removeStateOf(statePathOf(home), pid);
   return { kind: 'forced' };

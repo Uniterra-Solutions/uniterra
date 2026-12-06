@@ -18,8 +18,14 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import {
-  FOOTPRINT_SCHEMA_VERSION, acquireFootprintLock, ageText, freshnessOf, footprintPathOf,
-  readFootprint, sizeText, writeFootprint,
+  acquireFootprintLock,
+  ageText,
+  FOOTPRINT_SCHEMA_VERSION,
+  footprintPathOf,
+  freshnessOf,
+  readFootprint,
+  sizeText,
+  writeFootprint,
 } from './footprint.mjs';
 import { measure } from './walk.mjs';
 
@@ -56,10 +62,17 @@ describe('the footprint record', () => {
     const productHome = home();
     writeFootprint(productHome, {
       measuredAt: '2026-12-05T00:00:00.000Z',
-      entries: [{
-        id: 'app', label: 'Application', path: '/tmp/x', kind: 'in-use',
-        bytes: 1024, entries: 3, measuredAt: '2026-12-05T00:00:00.000Z',
-      }],
+      entries: [
+        {
+          id: 'app',
+          label: 'Application',
+          path: '/tmp/x',
+          kind: 'in-use',
+          bytes: 1024,
+          entries: 3,
+          measuredAt: '2026-12-05T00:00:00.000Z',
+        },
+      ],
     });
     const reading = readFootprint(productHome);
     assert.equal(reading.kind, 'ok');
@@ -79,14 +92,18 @@ describe('the footprint record', () => {
   it('calls a record with a missing field corrupt', () => {
     const productHome = home();
     mkdirSync(join(productHome, 'occupancy'), { recursive: true });
-    writeFileSync(footprintPathOf(productHome), JSON.stringify({ schemaVersion: 1, measuredAt: 'x', entries: [{ id: 'a' }] }));
+    writeFileSync(
+      footprintPathOf(productHome),
+      JSON.stringify({ schemaVersion: 1, measuredAt: 'x', entries: [{ id: 'a' }] }),
+    );
     assert.equal(readFootprint(productHome).kind, 'corrupt');
   });
 
   it('refuses a record from a later release and leaves every byte of it alone', () => {
     const productHome = home();
     mkdirSync(join(productHome, 'occupancy'), { recursive: true });
-    const body = '{\n  "schemaVersion": 99,\n  "measuredAt": "2030-01-01T00:00:00.000Z",\n  "entries": [],\n  "somethingNew": true\n}\n';
+    const body =
+      '{\n  "schemaVersion": 99,\n  "measuredAt": "2030-01-01T00:00:00.000Z",\n  "entries": [],\n  "somethingNew": true\n}\n';
     writeFileSync(footprintPathOf(productHome), body);
     const reading = readFootprint(productHome);
     assert.equal(reading.kind, 'unknown-version');
@@ -122,7 +139,12 @@ describe('measuring', () => {
     // The tree is complete before it is measured, which is the only order in
     // which "measured" means what it says.
     const measured = measure(path);
-    const entry = { path, bytes: measured.bytes, entries: measured.entries, measuredAt: measured.measuredAt };
+    const entry = {
+      path,
+      bytes: measured.bytes,
+      entries: measured.entries,
+      measuredAt: measured.measuredAt,
+    };
     assert.equal(freshnessOf(entry).fresh, true);
   });
 
@@ -132,7 +154,12 @@ describe('measuring', () => {
     const later = new Date(Date.now() + 2000);
     writeFileSync(join(path, 'added.bin'), 'x');
     utimesSync(path, later, later);
-    const entry = { path, bytes: measured.bytes, entries: measured.entries, measuredAt: measured.measuredAt };
+    const entry = {
+      path,
+      bytes: measured.bytes,
+      entries: measured.entries,
+      measuredAt: measured.measuredAt,
+    };
     assert.equal(freshnessOf(entry).fresh, false);
     assert.match(freshnessOf(entry).detail, /changed since it was measured/u);
   });
@@ -141,7 +168,12 @@ describe('measuring', () => {
     const path = tree('removed', 1, 10);
     const measured = measure(path);
     rmSync(path, { recursive: true, force: true });
-    const verdict = freshnessOf({ path, bytes: measured.bytes, entries: measured.entries, measuredAt: measured.measuredAt });
+    const verdict = freshnessOf({
+      path,
+      bytes: measured.bytes,
+      entries: measured.entries,
+      measuredAt: measured.measuredAt,
+    });
     assert.equal(verdict.fresh, false);
     assert.match(verdict.detail, /no longer there/u);
   });

@@ -30,7 +30,7 @@
 const PASSPHRASE_PROBLEMS = {
   'Encrypted private OpenSSH key detected, but no passphrase given': 'passphrase-required',
   'OpenSSH key integrity check failed -- bad passphrase?': 'passphrase-invalid',
-}
+};
 
 /**
  * What `ssh2` answered when asked to parse a private key.
@@ -46,20 +46,20 @@ const PASSPHRASE_PROBLEMS = {
  * @returns what was learned about the key.
  */
 export async function inspectKey({ openKey, keyPath, passphrase }) {
-  if (typeof keyPath !== 'string' || keyPath === '') return { kind: 'usable' }
-  let key
+  if (typeof keyPath !== 'string' || keyPath === '') return { kind: 'usable' };
+  let key;
   try {
-    key = await openKey({ path: keyPath, passphrase })
+    key = await openKey({ path: keyPath, passphrase });
   } catch {
     // A key file that cannot be opened at all (missing, unreadable) is not a
     // passphrase problem, and saying it is would send the person to type a
     // secret that changes nothing.
-    return { kind: 'usable' }
+    return { kind: 'usable' };
   }
-  if (!(key instanceof Error)) return { kind: 'usable' }
-  const named = PASSPHRASE_PROBLEMS[key.message]
-  if (named !== undefined) return { kind: 'passphrase', reason: named }
+  if (!(key instanceof Error)) return { kind: 'usable' };
+  const named = PASSPHRASE_PROBLEMS[key.message];
+  if (named !== undefined) return { kind: 'passphrase', reason: named };
   // Any other parse failure is a key problem this cannot name. It is left to
   // the connection, whose sentence may fit better than a guess here.
-  return { kind: 'usable' }
+  return { kind: 'usable' };
 }

@@ -21,8 +21,8 @@
 import { homedir } from 'node:os';
 
 import { acquireFootprintLock, readFootprint, writeFootprint } from './footprint.mjs';
-import { measure } from './walk.mjs';
 import { boundLocationsOf } from './locations.mjs';
+import { measure } from './walk.mjs';
 
 /**
  * Measure every location the product owns on this machine and write the record.
@@ -36,10 +36,17 @@ import { boundLocationsOf } from './locations.mjs';
  * @returns {{record: object, written: boolean, reason?: string, interrupted?: boolean}} the measurement.
  */
 export function measureFootprint({
-  home, env = process.env, now = new Date(), report = () => {}, applicationPath, signal,
+  home,
+  env = process.env,
+  now = new Date(),
+  report = () => {},
+  applicationPath,
+  signal,
 }) {
   const locations = boundLocationsOf({ home, env, userHome: homedir(), applicationPath });
-  report(`measuring ${String(locations.length)} locations (this takes a few seconds and changes nothing)`);
+  report(
+    `measuring ${String(locations.length)} locations (this takes a few seconds and changes nothing)`,
+  );
   const entries = [];
   for (const location of locations) {
     // A measurement is allowed to take tens of seconds, so it is allowed to be
@@ -53,7 +60,10 @@ export function measureFootprint({
         interrupted: true,
       };
     }
-    const measured = measure(location.path, location.excludes === undefined ? {} : { excludes: location.excludes });
+    const measured = measure(
+      location.path,
+      location.excludes === undefined ? {} : { excludes: location.excludes },
+    );
     if (measured.entries === 0 && measured.bytes === 0) continue;
     entries.push({
       id: location.id,

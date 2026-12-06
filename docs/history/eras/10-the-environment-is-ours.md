@@ -183,18 +183,18 @@
 Verbatim from `PRD.md`. The plan is deleted; every line below resolves at `d1f60347`:
 `git show d1f60347:.plan/02-12-2026/isolated-dependency-environment/PRD.md`.
 
-| id | statement | line |
-| --- | --- | --- |
-| `REQ-F-F1-1` | A start whose environment is absent or made for another version provisions the pinned one before any build runs. | `PRD.md:100` |
-| `REQ-F-F1-2` | A provisioning step that fails ends the start as `provision-failed`, naming the step and the direction, and leaves no record. | `PRD.md:104` |
-| `REQ-F-F1-3` | A start that arrives while provisioning is running waits for the same environment and never observes a partially made one. | `PRD.md:108` |
-| `REQ-F-F2-1` | In every start after the provisioning one, the kernel itself runs on the environment's node. | `PRD.md:112` |
+| id           | statement                                                                                                                                                               | line         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `REQ-F-F1-1` | A start whose environment is absent or made for another version provisions the pinned one before any build runs.                                                        | `PRD.md:100` |
+| `REQ-F-F1-2` | A provisioning step that fails ends the start as `provision-failed`, naming the step and the direction, and leaves no record.                                           | `PRD.md:104` |
+| `REQ-F-F1-3` | A start that arrives while provisioning is running waits for the same environment and never observes a partially made one.                                              | `PRD.md:108` |
+| `REQ-F-F2-1` | In every start after the provisioning one, the kernel itself runs on the environment's node.                                                                            | `PRD.md:112` |
 | `REQ-F-F2-2` | Every child process the product's bundles start receives the environment's path and variables, with the machine's node, Electron and package-manager overrides removed. | `PRD.md:116` |
-| `REQ-F-F2-3` | A configured environment with a piece missing or not running is refused as `environment-broken`, naming the piece, and is not repaired in place. | `PRD.md:120` |
-| `REQ-F-F3-1` | The build runs on the environment's node and package manager, and no build runs in any other state. | `PRD.md:124` |
-| `REQ-F-F3-2` | A declared dependency resolves from the product home, and a global installation of the same member never shadows it. | `PRD.md:128` |
-| `REQ-F-F3-3` | A missing machine-only tool fails the build as `machine-tool-missing`, naming the tool and what it is used for. | `PRD.md:132` |
-| `REQ-A-C-1` | No module outside the environment bundle assembles a child process's environment from the ambient one. | `PRD.md:138` |
-| `REQ-A-C-2` | The shell keeps exactly one sync and one handover, and the only environment change it makes is the path prefix the product home's environment provides. | `PRD.md:144` |
-| `REQ-A-J-1` | The environment is a bundle of the profile, not application code in the shell or in the desktop verb. | `PRD.md:150` |
-| `REQ-A-J-2` | The install step refuses a broken environment but never provisions or repairs one. | `PRD.md:156` |
+| `REQ-F-F2-3` | A configured environment with a piece missing or not running is refused as `environment-broken`, naming the piece, and is not repaired in place.                        | `PRD.md:120` |
+| `REQ-F-F3-1` | The build runs on the environment's node and package manager, and no build runs in any other state.                                                                     | `PRD.md:124` |
+| `REQ-F-F3-2` | A declared dependency resolves from the product home, and a global installation of the same member never shadows it.                                                    | `PRD.md:128` |
+| `REQ-F-F3-3` | A missing machine-only tool fails the build as `machine-tool-missing`, naming the tool and what it is used for.                                                         | `PRD.md:132` |
+| `REQ-A-C-1`  | No module outside the environment bundle assembles a child process's environment from the ambient one.                                                                  | `PRD.md:138` |
+| `REQ-A-C-2`  | The shell keeps exactly one sync and one handover, and the only environment change it makes is the path prefix the product home's environment provides.                 | `PRD.md:144` |
+| `REQ-A-J-1`  | The environment is a bundle of the profile, not application code in the shell or in the desktop verb.                                                                   | `PRD.md:150` |
+| `REQ-A-J-2`  | The install step refuses a broken environment but never provisions or repairs one.                                                                                      | `PRD.md:156` |

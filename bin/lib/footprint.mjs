@@ -25,7 +25,15 @@
  */
 
 import {
-  closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 
@@ -33,9 +41,7 @@ import { join } from 'node:path';
 export const FOOTPRINT_SCHEMA_VERSION = 1;
 
 /** A footprint kind, as the user is shown it. */
-export const KINDS = Object.freeze([
-  'in-use', 'rebuildable', 'download-cache', 'archive', 'trash',
-]);
+export const KINDS = Object.freeze(['in-use', 'rebuildable', 'download-cache', 'archive', 'trash']);
 
 /**
  * The record's directory inside the product home.
@@ -82,7 +88,11 @@ function isFootprint(value) {
     if (!KINDS.includes(entry.kind)) return false;
     if (!Number.isSafeInteger(entry.bytes) || entry.bytes < 0) return false;
     if (!Number.isSafeInteger(entry.entries) || entry.entries < 0) return false;
-    if (entry.excludes !== undefined && (!Array.isArray(entry.excludes) || entry.excludes.some(path => typeof path !== 'string'))) return false;
+    if (
+      entry.excludes !== undefined &&
+      (!Array.isArray(entry.excludes) || entry.excludes.some((path) => typeof path !== 'string'))
+    )
+      return false;
     if (typeof entry.measuredAt !== 'string' || entry.measuredAt === '') return false;
   }
   return true;
@@ -109,16 +119,26 @@ export function readFootprint(home) {
     text = readFileSync(path, 'utf8');
   } catch (error) {
     if (error?.code === 'ENOENT') return { kind: 'absent' };
-    return { kind: 'corrupt', detail: `the footprint record at ${path} cannot be read: ${error?.message ?? String(error)}` };
+    return {
+      kind: 'corrupt',
+      detail: `the footprint record at ${path} cannot be read: ${error?.message ?? String(error)}`,
+    };
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    return { kind: 'corrupt', detail: `the footprint record at ${path} is not readable JSON (${error?.message ?? String(error)})` };
+    return {
+      kind: 'corrupt',
+      detail: `the footprint record at ${path} is not readable JSON (${error?.message ?? String(error)})`,
+    };
   }
-  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    && parsed.schemaVersion !== FOOTPRINT_SCHEMA_VERSION) {
+  if (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    !Array.isArray(parsed) &&
+    parsed.schemaVersion !== FOOTPRINT_SCHEMA_VERSION
+  ) {
     // A record from another release. It is not damaged and it is not ours to
     // discard: refuse it and leave it exactly as it is (I8, REQ-F-F2-6).
     return {
@@ -128,7 +148,10 @@ export function readFootprint(home) {
     };
   }
   if (!isFootprint(parsed)) {
-    return { kind: 'corrupt', detail: `the footprint record at ${path} is not a schema-${String(FOOTPRINT_SCHEMA_VERSION)} footprint` };
+    return {
+      kind: 'corrupt',
+      detail: `the footprint record at ${path} is not a schema-${String(FOOTPRINT_SCHEMA_VERSION)} footprint`,
+    };
   }
   return { kind: 'ok', record: parsed };
 }
@@ -144,12 +167,20 @@ export function writeFootprint(home, record) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = footprintPathOf(home);
   const temporary = `${path}.${String(process.pid)}.tmp`;
-  const body = { schemaVersion: FOOTPRINT_SCHEMA_VERSION, measuredAt: record.measuredAt, entries: record.entries };
+  const body = {
+    schemaVersion: FOOTPRINT_SCHEMA_VERSION,
+    measuredAt: record.measuredAt,
+    entries: record.entries,
+  };
   try {
     writeFileSync(temporary, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
     renameSync(temporary, path);
   } catch (error) {
-    try { rmSync(temporary, { force: true }); } catch { /* the failure below is the one to report */ }
+    try {
+      rmSync(temporary, { force: true });
+    } catch {
+      /* the failure below is the one to report */
+    }
     throw error;
   }
 }
@@ -188,7 +219,13 @@ export function acquireFootprintLock(home) {
       const fd = openSync(path, 'wx', 0o600);
       writeFileSync(fd, String(process.pid));
       closeSync(fd);
-      return () => { try { rmSync(path, { force: true }); } catch { /* released elsewhere */ } };
+      return () => {
+        try {
+          rmSync(path, { force: true });
+        } catch {
+          /* released elsewhere */
+        }
+      };
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
       let holder;
@@ -198,7 +235,9 @@ export function acquireFootprintLock(home) {
         holder = Number.NaN;
       }
       if (Number.isSafeInteger(holder) && isAlive(holder)) {
-        const busy = new Error(`process ${String(holder)} is already changing the footprint record`);
+        const busy = new Error(
+          `process ${String(holder)} is already changing the footprint record`,
+        );
         busy.code = 'busy';
         busy.holder = holder;
         throw busy;

@@ -17,7 +17,7 @@ import { delimiter, isAbsolute, join } from 'node:path';
  * @returns {Promise<void>} completion.
  */
 export function sleep(milliseconds) {
-  return new Promise(resolve => setTimeout(resolve, milliseconds));
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 /**
@@ -44,13 +44,16 @@ export function isAlive(pid) {
  * @returns {number[]} the live pids, empty when the application is not running.
  */
 export function applicationProcessIds(destination) {
-  const pattern = `${join(destination, 'Contents', 'MacOS')}/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = `${join(destination, 'Contents', 'MacOS')}/`.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
+  );
   const outcome = spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' });
   if (outcome.status !== 0) return [];
   return outcome.stdout
     .split('\n')
-    .map(line => Number(line.trim()))
-    .filter(pid => Number.isSafeInteger(pid) && pid > 0);
+    .map((line) => Number(line.trim()))
+    .filter((pid) => Number.isSafeInteger(pid) && pid > 0);
 }
 
 /**
@@ -67,16 +70,25 @@ export async function quitApplication(destination, { graceMs = 5000, killMs = 30
   const pids = applicationProcessIds(destination);
   if (pids.length === 0) return false;
   for (const pid of pids) {
-    try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      /* already gone */
+    }
   }
   const deadline = Date.now() + graceMs;
   while (Date.now() < deadline && applicationProcessIds(destination).length > 0) await sleep(100);
   const survivors = applicationProcessIds(destination);
   for (const pid of survivors) {
-    try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      /* already gone */
+    }
   }
   const killDeadline = Date.now() + killMs;
-  while (Date.now() < killDeadline && applicationProcessIds(destination).length > 0) await sleep(100);
+  while (Date.now() < killDeadline && applicationProcessIds(destination).length > 0)
+    await sleep(100);
   return true;
 }
 
@@ -90,7 +102,7 @@ export function commandOf(pid) {
   if (process.platform === 'linux') {
     try {
       const raw = readFileSync(`/proc/${String(pid)}/cmdline`, 'utf8');
-      const parts = raw.split('\0').filter(part => part !== '');
+      const parts = raw.split('\0').filter((part) => part !== '');
       return parts.length === 0 ? undefined : parts.join(' ');
     } catch {
       return undefined;
@@ -163,11 +175,15 @@ export function spawnDetached(command, args, options) {
  */
 export function which(command, path = process.env.PATH ?? '') {
   if (isAbsolute(command)) {
-    try { accessSync(command, constants.X_OK); return command; } catch { return undefined; }
+    try {
+      accessSync(command, constants.X_OK);
+      return command;
+    } catch {
+      return undefined;
+    }
   }
-  const extensions = process.platform === 'win32'
-    ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';')
-    : [''];
+  const extensions =
+    process.platform === 'win32' ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';') : [''];
   for (const directory of path.split(delimiter)) {
     if (directory === '') continue;
     for (const extension of extensions) {

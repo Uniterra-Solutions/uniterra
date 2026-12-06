@@ -5,18 +5,12 @@
  * one's disposal.
  */
 
+import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import {
-  isGatewayState,
-  readState,
-  removeStateOf,
-  statePathOf,
-  writeState,
-} from './state.js';
+import { isGatewayState, readState, removeStateOf, statePathOf, writeState } from './state.js';
 
 function scratch() {
   return mkdtempSync(join(tmpdir(), 'uniterra-gateway-test-'));

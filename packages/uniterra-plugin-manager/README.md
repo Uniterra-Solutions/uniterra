@@ -14,10 +14,10 @@ has no build step, and its host half reads `package.json` files from disk.
 One page, two classes, and the class of every plugin comes from **one field** of
 the profile manifest:
 
-| Class | The field that decides | What the page renders |
-| --- | --- | --- |
-| ours | a name in `uniterra.bundled` (written by the profile generator) | name, version, state — **no remove, no switch-off** |
-| the user's | the check's row `source: "user"`, which the check derives from `dependencies` − `uniterra.bundled` | name, version, state, and a remove control |
+| Class      | The field that decides                                                                             | What the page renders                               |
+| ---------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| ours       | a name in `uniterra.bundled` (written by the profile generator)                                    | name, version, state — **no remove, no switch-off** |
+| the user's | the check's row `source: "user"`, which the check derives from `dependencies` − `uniterra.bundled` | name, version, state, and a remove control          |
 
 `uniterra.bundled` is the single source of truth for the split. The check's
 record repeats it in each row's `source`; a row that disagrees with the field is
@@ -66,9 +66,7 @@ One file, and only when the user answers: `<profile>/uniterra-plugin-manager.jso
 ```json
 {
   "schemaVersion": 1,
-  "answers": [
-    { "name": "acme-notes", "disabledAt": "2026-12-01T07:00:00.000Z" }
-  ]
+  "answers": [{ "name": "acme-notes", "disabledAt": "2026-12-01T07:00:00.000Z" }]
 }
 ```
 
@@ -88,16 +86,16 @@ disablements treated as unanswered (so the dialog asks again).
 `readView` answers `unreadable` with the reason instead of a guessed list, and
 writes that reason to stderr:
 
-| reason | meaning |
-| --- | --- |
-| the profile has no `package.json` | nothing to read |
-| `uniterra.startupCheck` is absent | the profile did not start through the check, so no plugin state exists yet |
-| the record is invalid | a field the check validates does not hold |
-| `uniterra.bundled` is not a non-empty list of names | no plugin can be classed as ours |
-| a row's `source` disagrees with `uniterra.bundled` | the two fields that express the split disagree |
-| a bundled plugin is reported disabled | a bundled plugin has no switch, so that state cannot be presented |
-| the manager itself is not in the bundled class | the page would hide its own presence |
-| a disabled name is not a profile dependency | the disablement names no installed plugin |
+| reason                                              | meaning                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------- |
+| the profile has no `package.json`                   | nothing to read                                                            |
+| `uniterra.startupCheck` is absent                   | the profile did not start through the check, so no plugin state exists yet |
+| the record is invalid                               | a field the check validates does not hold                                  |
+| `uniterra.bundled` is not a non-empty list of names | no plugin can be classed as ours                                           |
+| a row's `source` disagrees with `uniterra.bundled`  | the two fields that express the split disagree                             |
+| a bundled plugin is reported disabled               | a bundled plugin has no switch, so that state cannot be presented          |
+| the manager itself is not in the bundled class      | the page would hide its own presence                                       |
+| a disabled name is not a profile dependency         | the disablement names no installed plugin                                  |
 
 The page shows that reason as **the plugin list could not be loaded**, with a
 retry. The start is not refused: refusing is the check's decision
@@ -118,10 +116,10 @@ tokens; it is not a build artifact.
 Both read one model through one store in this plugin's client context. The model
 arrives over two same-origin routes the host half registers:
 
-| Route | Method | Answer |
-| --- | --- | --- |
-| `/uniterra/plugin-manager` | GET | the model, read fresh from the profile |
-| `/uniterra/plugin-manager/disposition` | POST | applies `remove` or `keep`, answers with the fresh model |
+| Route                                  | Method | Answer                                                   |
+| -------------------------------------- | ------ | -------------------------------------------------------- |
+| `/uniterra/plugin-manager`             | GET    | the model, read fresh from the profile                   |
+| `/uniterra/plugin-manager/disposition` | POST   | applies `remove` or `keep`, answers with the fresh model |
 
 The model carries data (`class`, `state`, `reason`, `controls`), never copy: every
 sentence is this plugin's own dictionary (`en`, `zh`), and display metadata for
@@ -167,13 +165,13 @@ this application cannot post one.
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `package.json` | The bundle package: `dsh.bundle.patch`, `dsh.client.platform`, and the page export. |
-| `cordis.patch.yml` | Inserts the manager's row, third bundle layer. |
-| `src/index.js` | The plugin: reads the model on demand, provides `uniterraPlugins`, registers the two routes, applies a disposition. |
-| `src/profile.js` | The profile manifest and the check's record, in the shape `uniterra-startup-check` writes. |
-| `src/view.js` | The screen model: two classes, no control for ours, two dispositions for a disabled one, the dialog. |
-| `src/decisions.js` | The manager's own answer file. |
-| `client/client.js` | The page, the sidebar entry and the dialog. |
-| `locale/en.json`, `locale/zh.json` | Display metadata for the plugin inventory. |
+| File                               | Role                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                     | The bundle package: `dsh.bundle.patch`, `dsh.client.platform`, and the page export.                                 |
+| `cordis.patch.yml`                 | Inserts the manager's row, third bundle layer.                                                                      |
+| `src/index.js`                     | The plugin: reads the model on demand, provides `uniterraPlugins`, registers the two routes, applies a disposition. |
+| `src/profile.js`                   | The profile manifest and the check's record, in the shape `uniterra-startup-check` writes.                          |
+| `src/view.js`                      | The screen model: two classes, no control for ours, two dispositions for a disabled one, the dialog.                |
+| `src/decisions.js`                 | The manager's own answer file.                                                                                      |
+| `client/client.js`                 | The page, the sidebar entry and the dialog.                                                                         |
+| `locale/en.json`, `locale/zh.json` | Display metadata for the plugin inventory.                                                                          |

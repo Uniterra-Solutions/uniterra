@@ -210,7 +210,7 @@ issue 自己寫的依賴是：#72 是全部的前置，其餘五張「Related to
 
 **風險**
 
-1. **`ssh2` 引入要進 `pnpm-lock.yaml`**，且要驗 `check-vendor-audit.mjs` 與 `check-bench-monopoly.mjs` 不會因此紅。**先跑一次 gate 再加依賴**，才能分清是不是自己弄紅的。
+1. **`ssh2` 引入要進 `pnpm-lock.yaml`**，且要驗 `check-vendor-audit.mjs` 不會因此紅。（原文另提 `check-bench-monopoly.mjs`，該 gate 與 `testing/` 已於 2026-12-06 一併刪除。）**先跑一次 gate 再加依賴**，才能分清是不是自己弄紅的。
 2. **遠端 gateway 的 parent 驗證（A27）**：本機 CLI 經 SSH 執行遠端 `uniterra start`，遠端 CLI 再 detach 一個 gateway。**A27 要求遠端 gateway 的 parent 是遠端 CLI**——但 `startGateway` 是 detached spawn（`bin/lib/gateway.mjs` 的 `spawnDetached`），detach 後 parent 會變成 `launchd`/`init`。**這條驗收標準今天的實作方式根本不可能滿足**（本機的 gateway 也同樣是 detached）。見 §4.4。
 3. **token 不得進 SSH 參數或磁碟**（A25）。SSH 參數只含 host／user／port，token 在 HTTP 請求行內，這條天然成立；但**若實作把 URL 存進隧道狀態檔以求「重連不必重取」，就違反 PRD §4.6**。實作時**不要**寫任何隧道狀態檔。
 
@@ -299,13 +299,13 @@ issue 自己寫的依賴是：#72 是全部的前置，其餘五張「Related to
 
 **改哪個模組**：**不改產品碼**。產出是一份結果文件＋可重跑的腳本。
 
-- **新增** `testing/remote/`（repo 內，非產品碼）：
+- **新增** `testing/remote/`（repo 內，非產品碼）——**註（2026-12-06 後續調整）：`testing/` 整個目錄已刪除，這批腳本從未建立；下述驗證實際是在 `/tmp/shimbin` 與臨時 home 上做的，見 `VERIFICATION.md`。**：
   - `V4.mjs`：`net.createServer().listen(52304)` → 印 `address().port`。**一行**。
   - `V6.mjs`：scratch `DSH_HOME` 起 gateway `--port 52304` → 讀 `state.json` → 印 `origin`。
   - `V7.mjs`：兩個 scratch home 各起一個 gateway → 印兩邊 `origin`。
   - `V1.mjs` / `V3.mjs` / `V2.mjs`：需要測試 sshd。
   - `V5.mjs`：`ssh -L`，可用系統 ssh（驗伺服器政策，不驗我們的實作）。
-- **執行環境**：V4／V6／V7 用 `testing/docker/run.sh` 的既有容器——它已經保證「不碰 `~/.uniterra` 或 `~/.dsh`」（`testing/docker/README.md`）。**這是既有基建，不必新建**。V5／V1／V2／V3 需要一台真 sshd（Linux 容器內起 sshd 即可）。
+- **執行環境**：V4／V6／V7 原定用 `testing/docker/run.sh` 的既有容器（**該容器已於 2026-12-06 隨 `testing/` 刪除**；實際做法是臨時 `HOME` 與 `/tmp/shimbin` 的 shim，見 `VERIFICATION.md`）。V5／V1／V2／V3 需要一台真 sshd（Linux 容器內起 sshd 即可）。
 - **產出**：`proposals/uniterra/_verification/…`——**不，** 那是 Ergon 的地盤。**給我**：`reports/2026-12-XX_SSH七項驗證_REPORT.md`；或交 Ergon 產 `_verification/`。
 
 **規模**：**M**（腳本 S，真正的成本在取得一台可任意改 sshd 的測試機）。
@@ -504,7 +504,7 @@ PRD §3.4 寫：`ssh <host> 'uniterra start --port <remotePort>'`。但**遠端�
 | #76 第 6 條（密碼不入 `remote.json`） | 掃 `remote.json` 全文找已知測試密碼字串 | PRD A6 |
 | #77 第 3 條（不產生第二個進程） | 切換前後 `ps` 計數（必要時人工看） | PRD A22 |
 | #77 第 9 條（無遠端時介面不變） | 無 `remote.json` 時的 renderer 測試 | issue #77 |
-| #72 全部七項 | `testing/docker/run.sh` 容器（V4、V6、V7、V1、V3、V5）；V2 另需 macOS | issue #72 |
+| #72 全部七項 | 原定 `testing/docker/run.sh` 容器（已於 2026-12-06 刪除；實際以臨時 `HOME` + 系統 `sshd` 完成）；V2 另需 macOS | issue #72 |
 | #71 全部 | `manifests/bundled.json` 無 `im-bridge`；三個 profile 無 dsh-im；`node_modules` 無 dsh-im；四個 gate exit 0 | issue #71 |
 
 ### 5.2 必須人工或測試機的
@@ -523,7 +523,6 @@ PRD §3.4 寫：`ssh <host> 'uniterra start --port <remotePort>'`。但**遠端�
 ```
 node scripts/check-cli-lifecycle.mjs
 node scripts/check-runtime-environment.mjs
-node scripts/check-bench-monopoly.mjs
 node scripts/check-vendor-audit.mjs
 node scripts/check-user-messages.mjs
 node --test bin/lib/*.test.mjs packages/*/src/*.test.mjs
@@ -648,7 +647,7 @@ bin/lib/remote/seek.mjs          44  這次嘗試給哪一個 secret
 ### 8.7 驗證（全在 main 上跑）
 
 - `npm run test:unit`：**484 pass, 0 fail**（重構前 477；+7 是 `bin/lib/remote.test.mjs` 6 條與 `bin/lib/remote/credential.test.mjs` 17 條，扣掉原來的 1 條搬移後重寫 → 淨 +7）。
-- 四道 gate（`check-cli-lifecycle`、`check-runtime-environment`、`check-user-messages`、`check-bench-monopoly`）→ exit 0。
+- 四道 gate（`check-cli-lifecycle`、`check-runtime-environment`、`check-user-messages`、`check-bench-monopoly`）→ exit 0。**（2026-12-06 後續調整：`check-bench-monopoly` 已隨 `testing/` 刪除，現為三道。）**
 - `check-vendor-audit` 在乾淨 worktree → exit 0（主工作區因 `.desktop-build` 的 rsync 警告而 exit 2，動工前就存在）。
 - `apps/desktop` 的 `remote-switch.spec` + `gateway-ensure.spec` → 25 passed。
 - mutation：指紋、主機金鑰、金鑰清單、憑證決定、門本身，共 15+ 種注入全部轉紅。

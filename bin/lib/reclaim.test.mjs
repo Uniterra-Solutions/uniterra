@@ -16,17 +16,28 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-
-import { appendLaunch } from './launches.mjs';
-import {
-  DEFAULT_KEEP_VERSIONS, planRetention, removalLogPathOf, runRetention, tooDangerousToRemove,
-} from './reclaim.mjs';
-import { TRASH_PREFIX } from './locations.mjs';
 import { footprintPathOf, writeFootprint } from './footprint.mjs';
+import { appendLaunch } from './launches.mjs';
+import { TRASH_PREFIX } from './locations.mjs';
+import {
+  DEFAULT_KEEP_VERSIONS,
+  planRetention,
+  removalLogPathOf,
+  runRetention,
+  tooDangerousToRemove,
+} from './reclaim.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'uniterra-reclaim-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -52,8 +63,14 @@ function machine() {
 function deliver(m, version, installedAt, bytes = 100) {
   const tree = join(m.sourceRoot, version);
   mkdirSync(join(tree, 'packages', 'uniterra'), { recursive: true });
-  writeFileSync(join(tree, 'packages', 'uniterra', 'package.json'), JSON.stringify({ name: '@uniterra-solutions/uniterra', version }));
-  writeFileSync(join(tree, '.uniterra-source.json'), JSON.stringify({ version, url: 'u', sha256: '', installedAt }));
+  writeFileSync(
+    join(tree, 'packages', 'uniterra', 'package.json'),
+    JSON.stringify({ name: '@uniterra-solutions/uniterra', version }),
+  );
+  writeFileSync(
+    join(tree, '.uniterra-source.json'),
+    JSON.stringify({ version, url: 'u', sha256: '', installedAt }),
+  );
   writeFileSync(join(tree, 'payload.bin'), 'x'.repeat(bytes));
   return tree;
 }
@@ -75,7 +92,7 @@ function measured(m, versions) {
   mkdirSync(join(m.home, 'occupancy'), { recursive: true });
   writeFootprint(m.home, {
     measuredAt: '2026-12-05T00:00:00.000Z',
-    entries: versions.map(version => ({
+    entries: versions.map((version) => ({
       id: `tree/${version}`,
       label: `Source ${version}`,
       path: join(m.sourceRoot, version),
@@ -94,11 +111,16 @@ describe('choosing what to remove', () => {
     const mid = deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     const now = deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
     const plan = planRetention({
-      home: m.home, sourceRoot: m.sourceRoot, delivery: { version: '1.0.2', source: now },
+      home: m.home,
+      sourceRoot: m.sourceRoot,
+      delivery: { version: '1.0.2', source: now },
     });
     assert.equal(DEFAULT_KEEP_VERSIONS, 2);
-    assert.deepEqual(plan.remove.map(tree => tree.version), ['1.0.0']);
-    assert.deepEqual(plan.keep.map(tree => tree.version).sort(), ['1.0.1', '1.0.2']);
+    assert.deepEqual(
+      plan.remove.map((tree) => tree.version),
+      ['1.0.0'],
+    );
+    assert.deepEqual(plan.keep.map((tree) => tree.version).sort(), ['1.0.1', '1.0.2']);
     assert.equal(existsSync(old), true, 'planning removes nothing');
     assert.equal(existsSync(mid), true);
   });
@@ -110,9 +132,21 @@ describe('choosing what to remove', () => {
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
     // The user deliberately went back to 1.0.0.
     start(m, '1.0.0', back, '2026-12-05T10:00:00.000Z');
-    const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot, delivery: { version: '1.0.0', source: back } });
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.0'), false);
-    assert.equal(plan.keep.some(tree => tree.version === '1.0.0' && tree.reason === 'in use or the rollback point'), true);
+    const plan = planRetention({
+      home: m.home,
+      sourceRoot: m.sourceRoot,
+      delivery: { version: '1.0.0', source: back },
+    });
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.0'),
+      false,
+    );
+    assert.equal(
+      plan.keep.some(
+        (tree) => tree.version === '1.0.0' && tree.reason === 'in use or the rollback point',
+      ),
+      true,
+    );
   });
 
   it('keeps the rollback point, which is the last start of a different version', () => {
@@ -122,9 +156,19 @@ describe('choosing what to remove', () => {
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     start(m, '1.0.0', rollback, '2026-12-04T09:00:00.000Z');
     start(m, '1.0.2', current, '2026-12-05T09:00:00.000Z');
-    const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot, delivery: { version: '1.0.2', source: current } });
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.0'), false);
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.2'), false);
+    const plan = planRetention({
+      home: m.home,
+      sourceRoot: m.sourceRoot,
+      delivery: { version: '1.0.2', source: current },
+    });
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.0'),
+      false,
+    );
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.2'),
+      false,
+    );
   });
 
   it('does not treat two starts of one version as a rollback point', () => {
@@ -134,10 +178,20 @@ describe('choosing what to remove', () => {
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
     start(m, '1.0.1', current, '2026-12-05T09:00:00.000Z');
     start(m, '1.0.1', current, '2026-12-05T09:05:00.000Z');
-    const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot, delivery: { version: '1.0.1', source: current } });
+    const plan = planRetention({
+      home: m.home,
+      sourceRoot: m.sourceRoot,
+      delivery: { version: '1.0.1', source: current },
+    });
     // 1.0.1 is in use; the other two are candidates, newest first keeps 1.0.2.
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.1'), false);
-    assert.deepEqual(plan.remove.map(tree => tree.version), ['1.0.0']);
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.1'),
+      false,
+    );
+    assert.deepEqual(
+      plan.remove.map((tree) => tree.version),
+      ['1.0.0'],
+    );
   });
 
   it('never removes a tree whose own record disagrees with its manifest', () => {
@@ -146,9 +200,15 @@ describe('choosing what to remove', () => {
     deliver(m, '1.0.1', '2026-12-03T00:00:00.000Z');
     deliver(m, '1.0.2', '2026-12-05T00:00:00.000Z');
     const liar = join(m.sourceRoot, '1.0.0');
-    writeFileSync(join(liar, '.uniterra-source.json'), JSON.stringify({ version: '9.9.9', installedAt: '2026-12-01T00:00:00.000Z' }));
+    writeFileSync(
+      join(liar, '.uniterra-source.json'),
+      JSON.stringify({ version: '9.9.9', installedAt: '2026-12-01T00:00:00.000Z' }),
+    );
     const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot });
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.0'), false);
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.0'),
+      false,
+    );
     assert.equal(plan.skipped.length, 1);
     assert.match(plan.skipped[0].reason, /cannot be proven/u);
     assert.equal(existsSync(liar), true);
@@ -156,16 +216,24 @@ describe('choosing what to remove', () => {
 
   it('never removes a tree that carries no record at all', () => {
     const m = machine();
-    for (const version of ['1.0.0', '1.0.1', '1.0.2']) deliver(m, version, `2026-12-0${String(Number(version.at(-1)) + 1)}T00:00:00.000Z`);
+    for (const version of ['1.0.0', '1.0.1', '1.0.2'])
+      deliver(m, version, `2026-12-0${String(Number(version.at(-1)) + 1)}T00:00:00.000Z`);
     rmSync(join(m.sourceRoot, '1.0.0', '.uniterra-source.json'));
     const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot });
-    assert.equal(plan.remove.some(tree => tree.version === '1.0.0'), false);
-    assert.equal(plan.skipped.some(tree => tree.version === '1.0.0'), true);
+    assert.equal(
+      plan.remove.some((tree) => tree.version === '1.0.0'),
+      false,
+    );
+    assert.equal(
+      plan.skipped.some((tree) => tree.version === '1.0.0'),
+      true,
+    );
   });
 
   it('keeps more when the user asks for more', () => {
     const m = machine();
-    for (const version of ['1.0.0', '1.0.1', '1.0.2']) deliver(m, version, `2026-12-0${String(Number(version.at(-1)) + 1)}T00:00:00.000Z`);
+    for (const version of ['1.0.0', '1.0.1', '1.0.2'])
+      deliver(m, version, `2026-12-0${String(Number(version.at(-1)) + 1)}T00:00:00.000Z`);
     const plan = planRetention({ home: m.home, sourceRoot: m.sourceRoot, keepVersions: 3 });
     assert.deepEqual(plan.remove, []);
   });
@@ -187,7 +255,10 @@ describe('removing a tree', () => {
     measured(m, ['1.0.0', '1.0.1', '1.0.2']);
     const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
     assert.equal(outcome.busy, false);
-    assert.deepEqual(outcome.removed.map(tree => tree.version), ['1.0.0']);
+    assert.deepEqual(
+      outcome.removed.map((tree) => tree.version),
+      ['1.0.0'],
+    );
     assert.equal(outcome.removed[0].removed, true);
     assert.equal(existsSync(join(m.sourceRoot, '1.0.0')), false);
     assert.equal(existsSync(join(m.sourceRoot, '1.0.1')), true);
@@ -202,7 +273,9 @@ describe('removing a tree', () => {
     measured(m, ['1.0.0', '1.0.1', '1.0.2']);
     runRetention({ home: m.home, sourceRoot: m.sourceRoot });
     const lines = readFileSync(removalLogPathOf(m.home), 'utf8')
-      .trim().split('\n').filter(line => line.includes('removed 1.0.0'));
+      .trim()
+      .split('\n')
+      .filter((line) => line.includes('removed 1.0.0'));
     assert.equal(lines.length, 1);
     // Kept trees are named newest first, the order the plan keeps them in.
     assert.match(lines[0], /removed 1\.0\.0 \(4 MB\) — not in use; kept 1\.0\.2, 1\.0\.1/u);
@@ -243,7 +316,7 @@ describe('removing a tree', () => {
     assert.deepEqual(plan.keep, []);
     assert.deepEqual(plan.remove, []);
     const names = readdirSync(m.sourceRoot);
-    assert.equal(names.filter(name => !name.startsWith('.')).length, 0);
+    assert.equal(names.filter((name) => !name.startsWith('.')).length, 0);
   });
 });
 
@@ -283,7 +356,10 @@ describe('paths this must never touch', () => {
   });
 
   it('allows a version tree below a source root', () => {
-    assert.equal(tooDangerousToRemove('/Users/x/.local/share/uniterra/source/1.0.0', '/Users/x/.uniterra'), false);
+    assert.equal(
+      tooDangerousToRemove('/Users/x/.local/share/uniterra/source/1.0.0', '/Users/x/.uniterra'),
+      false,
+    );
   });
 });
 
@@ -307,7 +383,7 @@ describe('a machine this product cannot account for', () => {
     mkdirSync(join(m.home, 'occupancy'), { recursive: true });
     writeFootprint(m.home, {
       measuredAt: '2026-12-05T00:00:00.000Z',
-      entries: ['1.0.0', '1.0.1', '1.0.2'].map(version => ({
+      entries: ['1.0.0', '1.0.1', '1.0.2'].map((version) => ({
         id: `tree/${version}`,
         label: `Source ${version}`,
         path: join(m.sourceRoot, version),
@@ -354,7 +430,10 @@ describe('a machine this product cannot account for', () => {
     recordFor(m);
     const outcome = runRetention({ home: m.home, sourceRoot: m.sourceRoot });
     assert.notEqual(outcome.refused, true);
-    assert.deepEqual(outcome.removed.map(tree => tree.version), ['1.0.0']);
+    assert.deepEqual(
+      outcome.removed.map((tree) => tree.version),
+      ['1.0.0'],
+    );
     assert.deepEqual(readdirSync(m.sourceRoot).sort(), ['1.0.1', '1.0.2']);
   });
 

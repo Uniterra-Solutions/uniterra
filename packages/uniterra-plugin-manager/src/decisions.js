@@ -17,14 +17,14 @@
  * one — and only when the answer is new.
  */
 
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** The file format this module writes; another number is another format. */
-const ANSWER_SCHEMA_VERSION = 1
+const ANSWER_SCHEMA_VERSION = 1;
 
 /** The file's name inside the profile directory. */
-const ANSWER_FILENAME = 'uniterra-plugin-manager.json'
+const ANSWER_FILENAME = 'uniterra-plugin-manager.json';
 
 /**
  * One answered disablement.
@@ -45,7 +45,7 @@ const ANSWER_FILENAME = 'uniterra-plugin-manager.json'
  * @returns whether it is a non-null, non-array object.
  */
 function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -54,9 +54,13 @@ function isPlainObject(value) {
  * @returns whether it is an answer.
  */
 function isAnswer(value) {
-  return isPlainObject(value)
-    && typeof value.name === 'string' && value.name !== ''
-    && typeof value.disabledAt === 'string' && value.disabledAt !== ''
+  return (
+    isPlainObject(value) &&
+    typeof value.name === 'string' &&
+    value.name !== '' &&
+    typeof value.disabledAt === 'string' &&
+    value.disabledAt !== ''
+  );
 }
 
 /**
@@ -65,7 +69,7 @@ function isAnswer(value) {
  * @returns the path.
  */
 function answerPathOf(profileDir) {
-  return join(profileDir, ANSWER_FILENAME)
+  return join(profileDir, ANSWER_FILENAME);
 }
 
 /**
@@ -75,28 +79,35 @@ function answerPathOf(profileDir) {
  * never treated as empty: writing over it would silently drop earlier answers.
  */
 export function readAnswers(profileDir) {
-  const path = answerPathOf(profileDir)
-  let raw
+  const path = answerPathOf(profileDir);
+  let raw;
   try {
-    raw = readFileSync(path, 'utf8')
+    raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') return { kind: 'absent' }
-    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` }
+    if (error?.code === 'ENOENT') return { kind: 'absent' };
+    return { kind: 'unreadable', detail: `${path} cannot be read (${String(error)})` };
   }
-  let parsed
+  let parsed;
   try {
-    parsed = JSON.parse(raw)
+    parsed = JSON.parse(raw);
   } catch (error) {
-    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` }
+    return { kind: 'unreadable', detail: `${path} is not valid JSON (${String(error)})` };
   }
-  if (!isPlainObject(parsed)) return { kind: 'unreadable', detail: `${path} must hold a JSON object` }
+  if (!isPlainObject(parsed))
+    return { kind: 'unreadable', detail: `${path} must hold a JSON object` };
   if (parsed.schemaVersion !== ANSWER_SCHEMA_VERSION) {
-    return { kind: 'unreadable', detail: `${path} declares schemaVersion ${JSON.stringify(parsed.schemaVersion)} instead of ${String(ANSWER_SCHEMA_VERSION)}` }
+    return {
+      kind: 'unreadable',
+      detail: `${path} declares schemaVersion ${JSON.stringify(parsed.schemaVersion)} instead of ${String(ANSWER_SCHEMA_VERSION)}`,
+    };
   }
   if (!Array.isArray(parsed.answers) || !parsed.answers.every(isAnswer)) {
-    return { kind: 'unreadable', detail: `${path} must hold an "answers" list of { name, disabledAt } entries` }
+    return {
+      kind: 'unreadable',
+      detail: `${path} must hold an "answers" list of { name, disabledAt } entries`,
+    };
   }
-  return { kind: 'ok', answers: parsed.answers }
+  return { kind: 'ok', answers: parsed.answers };
 }
 
 /**
@@ -106,7 +117,7 @@ export function readAnswers(profileDir) {
  * @returns the stamp, or undefined when this disablement is unanswered.
  */
 export function answeredStampOf(answers, name) {
-  return answers.find(answer => answer.name === name)?.disabledAt
+  return answers.find((answer) => answer.name === name)?.disabledAt;
 }
 
 /**
@@ -116,23 +127,33 @@ export function answeredStampOf(answers, name) {
  * @returns whether the file changed, or the reason it could not be written.
  */
 export function writeAnswer(profileDir, answer) {
-  const current = readAnswers(profileDir)
+  const current = readAnswers(profileDir);
   if (current.kind === 'unreadable') {
-    return { kind: 'failed', detail: `the answers already in ${answerPathOf(profileDir)} cannot be read, so this answer was not written over them: ${current.detail}` }
+    return {
+      kind: 'failed',
+      detail: `the answers already in ${answerPathOf(profileDir)} cannot be read, so this answer was not written over them: ${current.detail}`,
+    };
   }
-  const answers = current.kind === 'ok' ? current.answers : []
-  const existing = answers.find(candidate => candidate.name === answer.name)
-  if (existing !== undefined && existing.disabledAt === answer.disabledAt) return { kind: 'unchanged' }
-  const next = [...answers.filter(candidate => candidate.name !== answer.name), { name: answer.name, disabledAt: answer.disabledAt }]
-    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
-  const path = answerPathOf(profileDir)
-  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600
-  const temporary = `${path}.uniterra-plugin-manager.tmp`
+  const answers = current.kind === 'ok' ? current.answers : [];
+  const existing = answers.find((candidate) => candidate.name === answer.name);
+  if (existing !== undefined && existing.disabledAt === answer.disabledAt)
+    return { kind: 'unchanged' };
+  const next = [
+    ...answers.filter((candidate) => candidate.name !== answer.name),
+    { name: answer.name, disabledAt: answer.disabledAt },
+  ].sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+  const path = answerPathOf(profileDir);
+  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
+  const temporary = `${path}.uniterra-plugin-manager.tmp`;
   try {
-    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: ANSWER_SCHEMA_VERSION, answers: next }, undefined, 2)}\n`, { mode })
-    renameSync(temporary, path)
+    writeFileSync(
+      temporary,
+      `${JSON.stringify({ schemaVersion: ANSWER_SCHEMA_VERSION, answers: next }, undefined, 2)}\n`,
+      { mode },
+    );
+    renameSync(temporary, path);
   } catch (error) {
-    return { kind: 'failed', detail: `${path} cannot be written (${String(error)})` }
+    return { kind: 'failed', detail: `${path} cannot be written (${String(error)})` };
   }
-  return { kind: 'written' }
+  return { kind: 'written' };
 }

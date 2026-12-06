@@ -40,7 +40,13 @@ function machine() {
   const sourceRoot = join(base, 'src');
   mkdirSync(home, { recursive: true });
   mkdirSync(sourceRoot, { recursive: true });
-  return { base, home, sourceRoot, env: { UNITERRA_SOURCE_DIR: sourceRoot }, applicationPath: join(base, 'app') };
+  return {
+    base,
+    home,
+    sourceRoot,
+    env: { UNITERRA_SOURCE_DIR: sourceRoot },
+    applicationPath: join(base, 'app'),
+  };
 }
 
 /** A record that names one location with a size the disk does not have. */
@@ -51,7 +57,13 @@ function recordOf(home, entries) {
 /** One entry for a record. */
 function entryOf(path, kind, bytes) {
   return {
-    id: `e/${kind}`, label: kind, path, kind, bytes, entries: 1, measuredAt: '2026-12-05T00:00:00.000Z',
+    id: `e/${kind}`,
+    label: kind,
+    path,
+    kind,
+    bytes,
+    entries: 1,
+    measuredAt: '2026-12-05T00:00:00.000Z',
   };
 }
 
@@ -68,8 +80,12 @@ describe('a surface with a record reads it', () => {
     recordOf(m.home, [entryOf(tree, 'in-use', 1234)]);
     const out = [];
     commandSpace({
-      args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: () => {},
+      args: ['--json'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: () => {},
     });
     const parsed = JSON.parse(out.join(''));
     assert.equal(parsed.totalBytes, 1234);
@@ -86,8 +102,12 @@ describe('a surface with a record reads it', () => {
     const readOnce = () => {
       const out = [];
       commandSpace({
-        args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-        stdout: text => out.push(text), stderr: () => {},
+        args: ['--json'],
+        home: m.home,
+        env: m.env,
+        applicationPath: m.applicationPath,
+        stdout: (text) => out.push(text),
+        stderr: () => {},
       });
       return JSON.parse(out.join(''));
     };
@@ -99,8 +119,12 @@ describe('a surface with a record reads it', () => {
     const after = readOnce();
     // `volume` is the free-space reading, which is one `statfs` call and changes
     // between any two calls; it is not a measurement of the product's own size.
-    const withoutVolume = body => ({ ...body, volume: undefined });
-    assert.deepEqual(withoutVolume(after), withoutVolume(before), 'the presentation changed when only the disk changed');
+    const withoutVolume = (body) => ({ ...body, volume: undefined });
+    assert.deepEqual(
+      withoutVolume(after),
+      withoutVolume(before),
+      'the presentation changed when only the disk changed',
+    );
   });
 
   it('is unaffected by a tree disappearing from disk', () => {
@@ -111,14 +135,18 @@ describe('a surface with a record reads it', () => {
     const readOnce = () => {
       const out = [];
       commandSpace({
-        args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-        stdout: text => out.push(text), stderr: () => {},
+        args: ['--json'],
+        home: m.home,
+        env: m.env,
+        applicationPath: m.applicationPath,
+        stdout: (text) => out.push(text),
+        stderr: () => {},
       });
       return JSON.parse(out.join(''));
     };
     const before = readOnce();
     rmSync(known, { recursive: true, force: true });
-    const withoutVolume = body => ({ ...body, volume: undefined });
+    const withoutVolume = (body) => ({ ...body, volume: undefined });
     assert.deepEqual(withoutVolume(readOnce()), withoutVolume(before));
   });
 
@@ -130,8 +158,12 @@ describe('a surface with a record reads it', () => {
     mkdirSync(join(tree, 'packages', 'uniterra'), { recursive: true });
     const out = [];
     commandSpace({
-      args: ['--json'], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: () => {},
+      args: ['--json'],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: () => {},
     });
     const parsed = JSON.parse(out.join(''));
     assert.deepEqual(parsed.covers, []);
@@ -148,8 +180,12 @@ describe('a surface with a record reads it', () => {
     recordOf(m.home, [entryOf(tree, 'in-use', 100)]);
     const out = [];
     commandSpace({
-      args: [], home: m.home, env: m.env, applicationPath: m.applicationPath,
-      stdout: text => out.push(text), stderr: () => {},
+      args: [],
+      home: m.home,
+      env: m.env,
+      applicationPath: m.applicationPath,
+      stdout: (text) => out.push(text),
+      stderr: () => {},
     });
     const text = out.join('');
     assert.equal(text.includes(tree), true);
@@ -197,9 +233,9 @@ function reachableFrom(entry) {
 }
 
 describe('the presenting module cannot reach anything that measures', () => {
-  const here = process.getBuiltinModule('node:path').dirname(
-    process.getBuiltinModule('node:url').fileURLToPath(import.meta.url),
-  );
+  const here = process
+    .getBuiltinModule('node:path')
+    .dirname(process.getBuiltinModule('node:url').fileURLToPath(import.meta.url));
 
   it('does not import the measuring module, directly or transitively', () => {
     // The behavioural witness above proves the presentation does not go stale
@@ -207,7 +243,7 @@ describe('the presenting module cannot reach anything that measures', () => {
     // that changes no output at all. This is the half that can: the module every
     // surface goes through must not be able to reach a walker.
     const reachable = reachableFrom(join(here, 'space.mjs'));
-    const names = [...reachable].map(path => path.split('/').at(-1));
+    const names = [...reachable].map((path) => path.split('/').at(-1));
     assert.equal(
       names.includes('footprint-write.mjs'),
       false,
@@ -231,7 +267,9 @@ describe('the presenting module cannot reach anything that measures', () => {
   });
 
   it('does not use a measuring function even if it could import one', () => {
-    const source = process.getBuiltinModule('node:fs').readFileSync(join(here, 'space.mjs'), 'utf8');
+    const source = process
+      .getBuiltinModule('node:fs')
+      .readFileSync(join(here, 'space.mjs'), 'utf8');
     // A dynamic import would be a reachable walker that the static walk cannot see.
     assert.equal(/import\s*\(/u.test(source), false, 'space.mjs uses a dynamic import');
     // And the functions themselves must not be called here.
@@ -241,7 +279,12 @@ describe('the presenting module cannot reach anything that measures', () => {
     for (const forbidden of ['boundLocationsOf(', 'acquireFootprintLock(', 'writeFootprint(']) {
       assert.equal(source.includes(forbidden), false, `space.mjs calls ${forbidden}`);
     }
-    for (const forbidden of ["from './walk.mjs'", "from './footprint-write.mjs'", "from './reclaim-space-write.mjs'", "from './locations.mjs'"]) {
+    for (const forbidden of [
+      "from './walk.mjs'",
+      "from './footprint-write.mjs'",
+      "from './reclaim-space-write.mjs'",
+      "from './locations.mjs'",
+    ]) {
       assert.equal(source.includes(forbidden), false, `space.mjs imports ${forbidden}`);
     }
   });
@@ -253,9 +296,15 @@ describe('the presenting module cannot reach anything that measures', () => {
     const { join: joinPath, dirname: dirnameOf } = process.getBuiltinModule('node:path');
     const lib = dirnameOf(joinPath(here, 'space.mjs'));
     const inLib = readdirSync(lib)
-      .filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
-      .filter(name => readFileSync(joinPath(lib, name), 'utf8').includes("from './footprint-write.mjs'"));
-    assert.deepEqual(inLib, [], 'no module inside bin/lib may wire the writer in; the entry does it');
+      .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
+      .filter((name) =>
+        readFileSync(joinPath(lib, name), 'utf8').includes("from './footprint-write.mjs'"),
+      );
+    assert.deepEqual(
+      inLib,
+      [],
+      'no module inside bin/lib may wire the writer in; the entry does it',
+    );
     const entry = joinPath(dirnameOf(lib), 'uniterra');
     assert.equal(
       readFileSync(entry, 'utf8').includes("from './lib/footprint-write.mjs'"),

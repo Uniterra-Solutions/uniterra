@@ -14,15 +14,15 @@
  * outside the product home's `runtime/` directory.
  */
 
-import { join } from 'node:path'
-import { environment } from './environment.js'
-import { ensure } from './provision.js'
+import { join } from 'node:path';
+import { environment } from './environment.js';
+import { ensure } from './provision.js';
 
 /** The plugin's name, used by the loader in diagnostics; equal to the package name. */
-export const name = 'uniterra-runtime'
+export const name = 'uniterra-runtime';
 
 /** The launcher fact the environment is derived from: the product home. */
-export const inject = ['profileContext']
+export const inject = ['profileContext'];
 
 /**
  * Describe a thrown value without losing its stack. A refusal carries its own
@@ -31,8 +31,8 @@ export const inject = ['profileContext']
  * @returns the message plus the stack when the value carries one.
  */
 function describe(error) {
-  if (error instanceof Error === false) return String(error)
-  return error.refusal === undefined ? (error.stack ?? error.message) : error.message
+  if (error instanceof Error === false) return String(error);
+  return error.refusal === undefined ? (error.stack ?? error.message) : error.message;
 }
 
 /**
@@ -41,7 +41,7 @@ function describe(error) {
  * @param message - the complete line, without the newline.
  */
 function print(message) {
-  process.stderr.write(`${message}\n`)
+  process.stderr.write(`${message}\n`);
 }
 
 /**
@@ -53,13 +53,13 @@ function print(message) {
  * @param message - the complete refusal message.
  */
 function refuseStart(ctx, message) {
-  print(message)
-  const exit = ctx.get('appExit')
+  print(message);
+  const exit = ctx.get('appExit');
   if (typeof exit === 'function') {
-    exit(1)
-    return
+    exit(1);
+    return;
   }
-  throw new Error(message)
+  throw new Error(message);
 }
 
 /**
@@ -68,7 +68,7 @@ function refuseStart(ctx, message) {
  * @param ctx - the plugin context injected with `profileContext`.
  */
 export function apply(ctx) {
-  const home = ctx.profileContext.home
+  const home = ctx.profileContext.home;
   const service = {
     home,
     node: undefined,
@@ -79,9 +79,9 @@ export function apply(ctx) {
      * @returns the complete environment.
      */
     environment(extra) {
-      return environment(home, extra)
+      return environment(home, extra);
     },
-  }
+  };
   // The environment is made when something needs it, not when the row mounts.
   // A start that refuses before it needs one — the startup check's refusal, a
   // desktop verb with no checkout to build from, a host that supplies no
@@ -90,36 +90,42 @@ export function apply(ctx) {
   // the terminal to read. Two callers can start it, and both share one promise:
   // the launcher's readiness signal for an ordinary start, and any consumer
   // that awaits `ready` (the desktop verb does, before it builds).
-  let started
+  let started;
   const startThisStart = () => {
-    if (started !== undefined) return started
-    started = ensure(home, { onLine: print }).then(result => {
-      service.node = join(result.record.node.root, 'bin', 'node')
-      service.packageManager = { command: result.record.packageManager.command, args: [] }
-    })
+    if (started !== undefined) return started;
+    started = ensure(home, { onLine: print }).then((result) => {
+      service.node = join(result.record.node.root, 'bin', 'node');
+      service.packageManager = { command: result.record.packageManager.command, args: [] };
+    });
     started.then(
       () => {
-        print(`uniterra-runtime: this start's kernel runs on node ${process.version} (${process.execPath})`)
+        print(
+          `uniterra-runtime: this start's kernel runs on node ${process.version} (${process.execPath})`,
+        );
       },
-      error => {
-        refuseStart(ctx, `uniterra-runtime: ${describe(error)}`)
+      (error) => {
+        refuseStart(ctx, `uniterra-runtime: ${describe(error)}`);
       },
-    )
-    return started
-  }
+    );
+    return started;
+  };
   // `ready` is the contract's `Promise<void>`: the promise settles only after
   // `node` and `packageManager` are filled in, so a consumer that awaits it can
   // read them, and it rejects with the refusal a refused start ends on. It is a
   // getter because the work starts on first need; the service is provided
   // synchronously, so a consumer that runs first still finds it.
-  Object.defineProperty(service, 'ready', { enumerable: true, get: startThisStart })
-  ctx.provide('uniterraRuntime', service)
-  const appReady = ctx.get('appReady')
+  Object.defineProperty(service, 'ready', { enumerable: true, get: startThisStart });
+  ctx.provide('uniterraRuntime', service);
+  const appReady = ctx.get('appReady');
   if (appReady === undefined || typeof appReady.onReady !== 'function') {
-    void startThisStart()
-    return
+    void startThisStart();
+    return;
   }
   // The launcher commits this only after boot and host setup succeeded, so a
   // start that was refused on the way there never provisions (`REQ-F-F1-1`).
-  ctx.effect(() => appReady.onReady(() => { void startThisStart() }))
+  ctx.effect(() =>
+    appReady.onReady(() => {
+      void startThisStart();
+    }),
+  );
 }

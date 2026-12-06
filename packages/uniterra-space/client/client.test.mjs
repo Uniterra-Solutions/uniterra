@@ -15,8 +15,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,10 +42,13 @@ function fakeReact(record) {
       const index = cursor;
       cursor += 1;
       if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial;
-      return [slots[index], next => {
-        slots[index] = typeof next === 'function' ? next(slots[index]) : next;
-        record.pendingRender = true;
-      }];
+      return [
+        slots[index],
+        (next) => {
+          slots[index] = typeof next === 'function' ? next(slots[index]) : next;
+          record.pendingRender = true;
+        },
+      ];
     },
     useEffect(effect) {
       const index = cursor;
@@ -75,7 +78,7 @@ function loadClient({ fetch }) {
   const React = record.React;
   const loader = {
     load({ id, factory }) {
-      const exports = factory(name => {
+      const exports = factory((name) => {
         if (name === 'react') return React;
         throw new Error(`unexpected module ${name}`);
       });
@@ -86,7 +89,9 @@ function loadClient({ fetch }) {
   const context = {
     window: {
       __ModuleLoader__: loader,
-      open(url) { record.opened.push(url); },
+      open(url) {
+        record.opened.push(url);
+      },
     },
     fetch,
     console,
@@ -138,13 +143,17 @@ function fakeShell(record) {
  */
 describe('the browser half loads at all', () => {
   it('registers under the module id the manifest names', () => {
-    const { record } = loadClient({ fetch: async () => ({ ok: true, json: async () => ({ show: false }) }) });
+    const { record } = loadClient({
+      fetch: async () => ({ ok: true, json: async () => ({ show: false }) }),
+    });
     assert.equal(record.id, 'uniterra-space');
     assert.equal(typeof record.exports.apply, 'function');
   });
 
   it('registers into the frame-wide overlay slot', () => {
-    const { exports, record } = loadClient({ fetch: async () => ({ ok: true, json: async () => ({ show: false }) }) });
+    const { exports, record } = loadClient({
+      fetch: async () => ({ ok: true, json: async () => ({ show: false }) }),
+    });
     const shell = fakeShell(record);
     exports.apply({ slots: shell.slots });
     assert.equal(record.registration.name, 'shell.overlay');
@@ -183,7 +192,7 @@ async function mountAndSettle({ fetch }) {
   render(record, shell);
   // Run the effect, which asks the host.
   for (const effect of record.effects) effect();
-  await new Promise(resolvePending => setTimeout(resolvePending, 0));
+  await new Promise((resolvePending) => setTimeout(resolvePending, 0));
   return { record, shell };
 }
 
@@ -201,19 +210,23 @@ describe('the banner appears when the host says it should', () => {
   };
 
   it('renders nothing before the host answers, and the banner after', async () => {
-    const { exports, record } = loadClient({ fetch: async () => ({ ok: true, json: async () => showing }) });
+    const { exports, record } = loadClient({
+      fetch: async () => ({ ok: true, json: async () => showing }),
+    });
     const shell = fakeShell(record);
     exports.apply({ slots: shell.slots });
     // Before the answer arrives, there is nothing to draw.
     assert.equal(render(record, shell), null);
     for (const effect of record.effects) effect();
-    await new Promise(resolvePending => setTimeout(resolvePending, 0));
+    await new Promise((resolvePending) => setTimeout(resolvePending, 0));
     // After it, the banner is drawn.
     assert.notEqual(render(record, shell), null, 'the banner must render when the threshold holds');
   });
 
   it('draws the host title and body, not its own figures', async () => {
-    const { record, shell } = await mountAndSettle({ fetch: async () => ({ ok: true, json: async () => showing }) });
+    const { record, shell } = await mountAndSettle({
+      fetch: async () => ({ ok: true, json: async () => showing }),
+    });
     const drawn = render(record, shell);
     const text = JSON.stringify(collect(drawn));
     assert.equal(text.includes('uniterra is using 9.4 GB'), true);
@@ -223,18 +236,26 @@ describe('the banner appears when the host says it should', () => {
   });
 
   it('does not block the page: the banner is a status region, not a dialog', async () => {
-    const { record, shell } = await mountAndSettle({ fetch: async () => ({ ok: true, json: async () => showing }) });
+    const { record, shell } = await mountAndSettle({
+      fetch: async () => ({ ok: true, json: async () => showing }),
+    });
     const drawn = render(record, shell);
     assert.equal(drawn.props.role, 'status');
   });
 
   it('says nothing when the host says nothing', async () => {
-    const { record, shell } = await mountAndSettle({ fetch: async () => ({ ok: true, json: async () => ({ show: false }) }) });
+    const { record, shell } = await mountAndSettle({
+      fetch: async () => ({ ok: true, json: async () => ({ show: false }) }),
+    });
     assert.equal(render(record, shell), null);
   });
 
   it('says nothing when the host cannot be reached', async () => {
-    const { record, shell } = await mountAndSettle({ fetch: async () => { throw new Error('offline'); } });
+    const { record, shell } = await mountAndSettle({
+      fetch: async () => {
+        throw new Error('offline');
+      },
+    });
     assert.equal(render(record, shell), null);
   });
 });
@@ -245,35 +266,48 @@ describe('the two buttons', () => {
     const { exports, record } = loadClient({
       fetch: async (url, init) => {
         calls.push({ url, method: init?.method });
-        return { ok: true, json: async () => ({ show: true, title: 't', body: 'b', takeALook: 'x', notNow: 'y' }) };
+        return {
+          ok: true,
+          json: async () => ({ show: true, title: 't', body: 'b', takeALook: 'x', notNow: 'y' }),
+        };
       },
     });
     const shell = fakeShell(record);
     exports.apply({ slots: shell.slots });
     render(record, shell);
     for (const effect of record.effects) effect();
-    await new Promise(resolvePending => setTimeout(resolvePending, 0));
+    await new Promise((resolvePending) => setTimeout(resolvePending, 0));
     const drawn = render(record, shell);
-    const buttons = collect(drawn).filter(node => node !== null && typeof node === 'object' && node.type === 'button');
-    const later = buttons.find(button => button.children === 'y');
+    const buttons = collect(drawn).filter(
+      (node) => node !== null && typeof node === 'object' && node.type === 'button',
+    );
+    const later = buttons.find((button) => button.children === 'y');
     assert.notEqual(later, undefined, 'the dismissal button must be drawn');
     assert.equal(buttons.length, 2);
     later.props.onClick();
-    assert.equal(calls.some(call => call.url === '/uniterra/space/dismiss' && call.method === 'POST'), true);
+    assert.equal(
+      calls.some((call) => call.url === '/uniterra/space/dismiss' && call.method === 'POST'),
+      true,
+    );
   });
 
   it('Take a look opens the host answer rather than computing one', async () => {
     const { exports, record } = loadClient({
-      fetch: async () => ({ ok: true, json: async () => ({ show: true, title: 't', body: 'b', takeALook: 'x', notNow: 'y' }) }),
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ show: true, title: 't', body: 'b', takeALook: 'x', notNow: 'y' }),
+      }),
     });
     const shell = fakeShell(record);
     exports.apply({ slots: shell.slots });
     render(record, shell);
     for (const effect of record.effects) effect();
-    await new Promise(resolvePending => setTimeout(resolvePending, 0));
+    await new Promise((resolvePending) => setTimeout(resolvePending, 0));
     const drawn = render(record, shell);
-    const buttons = collect(drawn).filter(node => node !== null && typeof node === 'object' && node.type === 'button');
-    const look = buttons.find(button => button.children === 'x');
+    const buttons = collect(drawn).filter(
+      (node) => node !== null && typeof node === 'object' && node.type === 'button',
+    );
+    const look = buttons.find((button) => button.children === 'x');
     look.props.onClick();
     assert.deepEqual(record.opened, ['/uniterra/space/banner']);
   });

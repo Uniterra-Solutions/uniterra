@@ -39,19 +39,19 @@
  * scratch directory — lists the keys it was pointed at and never the owner's.
  */
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
-import ssh2 from 'ssh2'
+import ssh2 from 'ssh2';
 
-import { fingerprintOf } from './remote-fingerprint.js'
+import { fingerprintOf } from './remote-fingerprint.js';
 
-const { utils } = ssh2
+const { utils } = ssh2;
 
 /** Where the key tools keep keys when nothing says otherwise. */
 export function defaultKeyDirectory() {
-  return join(homedir(), '.ssh')
+  return join(homedir(), '.ssh');
 }
 
 /**
@@ -67,23 +67,23 @@ export function defaultKeyDirectory() {
  * @returns the file names, or an empty list when there is no such directory.
  */
 function candidateNames({ directory }) {
-  let entries
+  let entries;
   try {
-    entries = readdirSync(directory, { withFileTypes: true })
+    entries = readdirSync(directory, { withFileTypes: true });
   } catch {
     // A machine that has never used SSH has no such directory at all. That is
     // the ordinary "no keys" state, not an error to report.
-    return { names: [], readable: false }
+    return { names: [], readable: false };
   }
   const names = entries
-    .filter(entry => entry.isFile() || entry.isSymbolicLink())
-    .map(entry => entry.name)
-  const publicOnes = names.filter(name => name.endsWith('.pub'))
-  const privateOnes = names.filter(name => {
-    if (name.endsWith('.pub')) return false
-    return /^(id_|identity)/u.test(name)
-  })
-  return { names: [...privateOnes, ...publicOnes], readable: true }
+    .filter((entry) => entry.isFile() || entry.isSymbolicLink())
+    .map((entry) => entry.name);
+  const publicOnes = names.filter((name) => name.endsWith('.pub'));
+  const privateOnes = names.filter((name) => {
+    if (name.endsWith('.pub')) return false;
+    return /^(id_|identity)/u.test(name);
+  });
+  return { names: [...privateOnes, ...publicOnes], readable: true };
 }
 
 /**
@@ -92,29 +92,29 @@ function candidateNames({ directory }) {
  * @returns the fingerprint and the key's type.
  */
 function fromPublicFile({ path }) {
-  let text
+  let text;
   try {
-    text = readFileSync(path, 'utf8').trim()
+    text = readFileSync(path, 'utf8').trim();
   } catch {
-    return undefined
+    return undefined;
   }
   // The line is `type base64 comment`, which is the wire format in text form.
-  const field = text.split(/\s+/u)[1]
-  if (field === undefined) return undefined
-  let bytes
+  const field = text.split(/\s+/u)[1];
+  if (field === undefined) return undefined;
+  let bytes;
   try {
-    bytes = Buffer.from(field, 'base64')
+    bytes = Buffer.from(field, 'base64');
   } catch {
-    return undefined
+    return undefined;
   }
-  return { fingerprint: fingerprintOf(bytes), type: text.split(/\s+/u)[0] ?? 'key' }
+  return { fingerprint: fingerprintOf(bytes), type: text.split(/\s+/u)[0] ?? 'key' };
 }
 
 /** The only two things `ssh2` says when a key is protected by a passphrase. */
 const PASSPHRASE_MESSAGES = [
   'Encrypted private OpenSSH key detected, but no passphrase given',
   'OpenSSH key integrity check failed -- bad passphrase?',
-]
+];
 
 /**
  * The fingerprint of a private key, read the way the connection reads it.
@@ -129,20 +129,18 @@ const PASSPHRASE_MESSAGES = [
  * @returns the fingerprint and the key's type, or undefined when it cannot be read.
  */
 function fromPrivateFile({ path }) {
-  let parsed
+  let parsed;
   try {
-    parsed = utils.parseKey(readFileSync(path))
+    parsed = utils.parseKey(readFileSync(path));
   } catch {
-    return undefined
+    return undefined;
   }
   if (parsed instanceof Error) {
-    return PASSPHRASE_MESSAGES.includes(parsed.message)
-      ? { needsPassphrase: true }
-      : undefined
+    return PASSPHRASE_MESSAGES.includes(parsed.message) ? { needsPassphrase: true } : undefined;
   }
-  const key = Array.isArray(parsed) ? parsed[0] : parsed
-  if (key === undefined || typeof key.getPublicSSH !== 'function') return undefined
-  return { fingerprint: fingerprintOf(key.getPublicSSH()), type: key.type, needsPassphrase: false }
+  const key = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (key === undefined || typeof key.getPublicSSH !== 'function') return undefined;
+  return { fingerprint: fingerprintOf(key.getPublicSSH()), type: key.type, needsPassphrase: false };
 }
 
 /**
@@ -156,34 +154,34 @@ function fromPrivateFile({ path }) {
  * @returns the keys, and whether the directory could be read at all.
  */
 export function listKeys({ directory = defaultKeyDirectory() } = {}) {
-  const { names, readable } = candidateNames({ directory })
-  const seen = new Set()
-  const keys = []
+  const { names, readable } = candidateNames({ directory });
+  const seen = new Set();
+  const keys = [];
   for (const name of names) {
-    const path = join(directory, name)
+    const path = join(directory, name);
     try {
-      if (!statSync(path).isFile()) continue
+      if (!statSync(path).isFile()) continue;
     } catch {
-      continue
+      continue;
     }
-    const isPublic = name.endsWith('.pub')
-    const read = isPublic ? fromPublicFile({ path }) : fromPrivateFile({ path })
-    if (read === undefined) continue
+    const isPublic = name.endsWith('.pub');
+    const read = isPublic ? fromPublicFile({ path }) : fromPrivateFile({ path });
+    if (read === undefined) continue;
     // The private half is read first. Its public half is the same key and the
     // same fingerprint, so the `.pub` only fills in what the private file could
     // not say — the fingerprint of a key nobody can open without its passphrase.
-    const stem = name.replace(/\.pub$/u, '')
-    const held = keys.find(one => one.stem === stem)
+    const stem = name.replace(/\.pub$/u, '');
+    const held = keys.find((one) => one.stem === stem);
     if (held !== undefined) {
       if (isPublic && (held.fingerprint === undefined || held.fingerprint === null)) {
-        held.fingerprint = read.fingerprint
-        held.type = read.type ?? held.type
+        held.fingerprint = read.fingerprint;
+        held.type = read.type ?? held.type;
       }
-      continue
+      continue;
     }
-    const identity = read.fingerprint ?? stem
-    if (seen.has(identity)) continue
-    seen.add(identity)
+    const identity = read.fingerprint ?? stem;
+    if (seen.has(identity)) continue;
+    seen.add(identity);
     keys.push({
       name,
       stem,
@@ -191,10 +189,10 @@ export function listKeys({ directory = defaultKeyDirectory() } = {}) {
       type: read.type ?? 'key',
       fingerprint: read.fingerprint ?? null,
       needsPassphrase: read.needsPassphrase === true,
-    })
+    });
   }
   return {
-    keys: keys.map(one => ({
+    keys: keys.map((one) => ({
       name: one.name,
       path: one.path,
       type: one.type,
@@ -202,7 +200,7 @@ export function listKeys({ directory = defaultKeyDirectory() } = {}) {
       needsPassphrase: one.needsPassphrase,
     })),
     readable,
-  }
+  };
 }
 
 /**
@@ -219,5 +217,5 @@ export function noKeysSentence() {
     sentence: '這台機器上找不到 SSH key。你可以先建立一個，或指定既有的 key 檔。',
     hint: '建立一個 key，或指定既有的 key 檔',
     nextStep: '建立一個 key，或指定既有的 key 檔',
-  }
+  };
 }

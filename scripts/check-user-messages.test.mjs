@@ -15,8 +15,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const gatePath = join(repoRoot, 'scripts', 'check-user-messages.mjs');
@@ -40,8 +40,10 @@ function arrayEntriesOf(name) {
   const start = source.indexOf(`const ${name} = [`);
   assert.notEqual(start, -1, `${name} is not declared`);
   const block = source.slice(start, source.indexOf(']', start));
-  const lines = block.split('\n').filter(line => !line.trim().startsWith('//') && !line.trim().startsWith('*'));
-  return [...lines.join('\n').matchAll(/'([^']+)'/gu)].map(match => match[1]);
+  const lines = block
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//') && !line.trim().startsWith('*'));
+  return [...lines.join('\n').matchAll(/'([^']+)'/gu)].map((match) => match[1]);
 }
 
 /** The words the gate scans with. */
@@ -57,9 +59,19 @@ function requiredWords() {
 describe('the gate scans the whole list the requirement names', () => {
   it('has all eight of them', () => {
     const words = requiredWords();
-    assert.deepEqual(words.sort(), [
-      'home', 'loopback', 'process <pid>', 'profile', 'record', 'state.json', 'the vendored tree', 'gateway-unverified',
-    ].sort());
+    assert.deepEqual(
+      words.sort(),
+      [
+        'home',
+        'loopback',
+        'process <pid>',
+        'profile',
+        'record',
+        'state.json',
+        'the vendored tree',
+        'gateway-unverified',
+      ].sort(),
+    );
   });
 
   it('does not scan a shorter list than the requirement states', () => {
@@ -87,8 +99,15 @@ describe('the gate reads sentences that start with the product name', () => {
     // The bug that made the first version pass while skipping most of the tree:
     // nearly every sentence this product prints opens with its own name.
     const source = gateSource();
-    const prose = source.slice(source.indexOf('function isProse'), source.indexOf('/**\n * Whether a sentence is prose'));
-    assert.equal(prose.includes('^(uniterra|'), false, 'the gate must not skip a sentence for starting with the product name');
+    const prose = source.slice(
+      source.indexOf('function isProse'),
+      source.indexOf('/**\n * Whether a sentence is prose'),
+    );
+    assert.equal(
+      prose.includes('^(uniterra|'),
+      false,
+      'the gate must not skip a sentence for starting with the product name',
+    );
   });
 });
 

@@ -18,8 +18,8 @@
  * failed.
  */
 
-import { readRemoteRecord } from '../../../packages/uniterra/src/remote-record.js';
 import { remoteSentence } from '../../../packages/uniterra/src/remote-messages.js';
+import { readRemoteRecord } from '../../../packages/uniterra/src/remote-record.js';
 
 /** Exit status for a refused subcommand. */
 export const FAILED = 1;
@@ -106,11 +106,14 @@ export function printResult(args, body, lines) {
 export function fail(args, reason, facts, extra = {}) {
   const answer = remoteSentence(reason, facts);
   if (wantsJson(args)) {
-    process.stdout.write(`${JSON.stringify({ ok: false, ...extra, reason, message: answer.sentence, hint: answer.hint }, null, 2)}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, ...extra, reason, message: answer.sentence, hint: answer.hint }, null, 2)}\n`,
+    );
   } else {
     process.stderr.write(`uniterra: ${answer.sentence}\n`);
     process.stderr.write(`uniterra: ${answer.hint}\n`);
-    if (typeof extra.detail === 'string' && extra.detail !== '') process.stderr.write(`uniterra: ${extra.detail}\n`);
+    if (typeof extra.detail === 'string' && extra.detail !== '')
+      process.stderr.write(`uniterra: ${extra.detail}\n`);
   }
   return FAILED;
 }
