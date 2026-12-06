@@ -7,3 +7,12 @@ packages:
 # monorepo with its own pnpm-workspace.yaml, its own pnpm-lock.yaml, and its own
 # install/build lifecycle (`pnpm run build:vendored-dsh`). Adding it here would
 # merge its ~370 packages into this workspace's dependency graph and lockfile.
+
+# ssh2's optional native crypto accelerator (ssh2 declared cpu-features as an
+# optionalDependency). pnpm 11 fails an install that leaves a build script
+# unaccounted for, and it fails on a *denied* build as well as an ignored one, so
+# both are allowed here: the build is optional (ssh2 falls back to pure JS) but
+# recording the decision is not.
+allowBuilds:
+  ssh2: true
+  cpu-features: true
