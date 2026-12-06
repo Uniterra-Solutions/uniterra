@@ -249,7 +249,14 @@ async function checkCommandOwners() {
   const remoteFiles = remoteCommandFiles();
   const remoteSource = remoteFiles.map(path => read(path)).join('\n');
   if (remoteSource !== '') {
-    const named = { file: remoteFiles[0] ?? join(repoRoot, 'bin', 'lib', 'remote'), line: 0 };
+    // The subject is the feature, not one file of it: a rule broken in the
+    // second module is still this feature's, and `require` names the path it is
+    // told. This used to pass an object here (`{ file, line }`), which the
+    // reporting path cannot turn into a relative name — so the first tree that
+    // broke either rule crashed the gate instead of failing it.
+    const named = remoteFiles.find(path => !read(path).includes('../../../packages/uniterra/src/remote-record.js'))
+      ?? remoteFiles[0]
+      ?? join(repoRoot, 'bin', 'lib', 'remote');
     require(remoteSource, "../../../packages/uniterra/src/remote-record.js'", named,
       'remote-owner', 'the remote command does not read the one module that owns the record');
     require(remoteSource, "from '../../../packages/uniterra/src/remote-messages.js'", named,

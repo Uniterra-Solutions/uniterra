@@ -14,7 +14,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -161,6 +161,40 @@ test('a field said to be changed by a subcommand that does not exist is refused'
     assert.equal(result.status, 1, 'the gate accepted a field owned by a subcommand that is not implemented');
     assert.match(result.stderr, /remote-fields/u);
     assert.match(result.stderr, /nickname/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a remote feature that stops reading the record, or the shared sentences, is refused by name', () => {
+  // The feature is a directory, and the gate reads every module of it as one
+  // body of source. Two rules over that body — the record is read from its one
+  // owner, and the sentences come from the shared table — used to be reported
+  // through an object instead of a path, so the first tree that broke either
+  // one crashed the gate (`relative()` was handed `{ file, line }`) rather than
+  // failing it. A gate that crashes instead of refusing is a gate whose red is
+  // indistinguishable from its own bug.
+  const root = scratchTree();
+  try {
+    const modules = readdirSync(join(root, 'bin/lib/remote')).filter(name => name.endsWith('.mjs'));
+    assert.ok(modules.length > 1, 'the remote feature should be more than one module');
+    for (const name of modules) {
+      const path = join(root, 'bin/lib/remote', name);
+      const source = readFileSync(path, 'utf8');
+      const stripped = source.replace(
+        /(\bfrom\s+')\.\.\/\.\.\/\.\.\/packages\/uniterra\/src\/(?:remote-record|remote-messages)\.js'/gu,
+        "$1./removed.js'",
+      );
+      if (stripped !== source) writeFileSync(path, stripped);
+    }
+    const result = runGate(root);
+    assert.equal(result.status, 1, 'the gate did not refuse a remote feature that reads neither owner');
+    assert.doesNotMatch(result.stderr, /TypeError|ERR_INVALID_ARG_TYPE/u,
+      `the gate crashed instead of reporting:\n${result.stderr}`);
+    assert.match(result.stderr, /remote-owner/u);
+    assert.match(result.stderr, /remote-sentences/u);
+    assert.match(result.stderr, /bin\/lib\/remote\/[a-z-]+\.mjs:\d+/u,
+      'the refusal does not name the module it read');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
