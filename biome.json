@@ -1,5 +1,4 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -28,6 +27,9 @@
       "semicolons": "always",
       "trailingCommas": "all"
     }
+  },
+  "assist": {
+    "enabled": false
   },
   "linter": {
     "enabled": true,
